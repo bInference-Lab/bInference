@@ -12,8 +12,10 @@ Rules for this package:
   `maxJsonDepth` is dropped with `telegram.update_too_deep` and acknowledged, before anything
   walks it (decision 0417); the poll worker hands one on as its id alone. After 120 seconds with
   no `getUpdates` sent or answered and no update stored, outside a flood wait, `runPolling` polls
-  again on a new poll worker with the same offset (`src/polling/poll-watch.ts`), logging
-  `telegram.poll_stalled` once per stall and `telegram.poll_resumed` at the next answer.
+  again on a new poll worker with the same offset (`src/polling/poll-watch.ts`); so it does
+  after a poll worker's thread fails or exits (`src/polling/poll-on-workers.ts`), backing off 1
+  to 30 seconds. Each trouble is logged once (`telegram.poll_stalled`,
+  `telegram.poller_restarted`) until a `getUpdates` succeeds, which logs `telegram.poll_resumed`.
 - Screening runs before anything stores, logs or hands on an update. A text that looks like a
   secret never reaches the inbox, a log, an error or the agent: the inbox keeps the update's ids
   only, and the owner's message is deleted with a warning.

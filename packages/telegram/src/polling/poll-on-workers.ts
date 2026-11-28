@@ -25,6 +25,9 @@ interface Cycle {
   readonly stop: AbortController;
 }
 
+/** Starts polling again on a new poll worker, ending the calls under way on the old one. */
+type Restart = (reason: BinferenceError) => void;
+
 function stalled(): BinferenceError {
   return new BinferenceError({
     code: "telegram.poll_stalled",
@@ -33,25 +36,63 @@ function stalled(): BinferenceError {
   });
 }
 
+// The codes of a poll worker whose thread failed or exited: no call to it can succeed again.
+const workerEnds: ReadonlySet<string> = new Set([
+  "telegram.poller_failed",
+  "telegram.poller_closed",
+]);
+
+function restarted(ended: BinferenceError): BinferenceError {
+  return new BinferenceError({
+    code: "telegram.poller_restarted",
+    message: "The poll worker ended; polling starts again on a new one.",
+    retryable: true,
+    details: { errorCode: ended.code },
+  });
+}
+
+// A fault of the worker itself, not of Telegram, starts a new worker and comes back retryable,
+// so the poller backs off and asks the new one from the same offset.
+function afterFault(error: Error, worker: PollWorker, parts: CycleParts): Error {
+  const waitMs = floodWaitMs(error);
+  if (waitMs !== undefined) {
+    parts.watch.waitsUntil(parts.clock.now() + waitMs);
+  }
+  if (!(error instanceof BinferenceError) || !workerEnds.has(error.code)) {
+    return error;
+  }
+  parts.watch.troubled("telegram.poller_restarted", { errorCode: error.code });
+  const again = restarted(error);
+  if (parts.cycle.current.worker === worker) {
+    parts.restart(again);
+  }
+  return again;
+}
+
+/** What the poller's fetcher works with. */
+interface CycleParts {
+  readonly cycle: { readonly current: Cycle };
+  readonly watch: PollWatch;
+  readonly clock: Clock;
+  readonly restart: Restart;
+}
+
 // The poller's fetches go to the worker of the current cycle; a restart ends the call under way
 // on the old one as a retryable fault, so the poller tries again on the new one with its offset.
-function cycleFetcher(
-  cycle: { readonly current: Cycle },
-  watch: PollWatch,
-  clock: Clock,
-): UpdateFetcher {
+function cycleFetcher(parts: CycleParts): UpdateFetcher {
   const fetcher: UpdateFetcher = {
     fetch: async (offset, call) => {
-      const { worker, stop } = cycle.current;
-      watch.moved();
+      const { worker, stop } = parts.cycle.current;
+      parts.watch.moved();
       try {
-        return await worker.fetch(offset, { signal: AbortSignal.any([call.signal, stop.signal]) });
+        const signal = AbortSignal.any([call.signal, stop.signal]);
+        const updates = await worker.fetch(offset, { signal });
+        parts.watch.succeeded();
+        return updates;
       } catch (error) {
-        const waitMs = error instanceof Error ? floodWaitMs(error) : undefined;
-        if (waitMs !== undefined) {
-          watch.waitsUntil(clock.now() + waitMs);
-        }
-        throw error;
+        throw error instanceof Error && !call.signal.aborted
+          ? afterFault(error, worker, parts)
+          : error;
       }
     },
   };
@@ -61,8 +102,11 @@ function cycleFetcher(
 /**
  * Long-polls on poll workers until the signal aborts or a fault no retry fixes. A watch starts
  * polling again on a new worker after 120 seconds with no `getUpdates` answered and no update
- * stored (`telegram.poll_stalled`, then `telegram.poll_resumed`); the offset carries over, so
- * nothing is lost or acknowledged unstored. Every worker it opened ends however the run ends.
+ * stored (`telegram.poll_stalled`), and at once after a worker's thread failed or exited
+ * (`telegram.poller_failed` or `telegram.poller_closed`, logged as `telegram.poller_restarted`),
+ * the poller backing off 1 to 30 seconds. The offset carries over, so nothing is lost or
+ * acknowledged unstored. Each trouble is logged once until a `getUpdates` succeeds
+ * (`telegram.poll_resumed`). Every worker it opened ends however the run ends.
  */
 export async function pollOnWorkers(options: PollOnWorkersOptions): Promise<never> {
   const closing = new Set<Promise<void>>();
@@ -70,17 +114,17 @@ export async function pollOnWorkers(options: PollOnWorkersOptions): Promise<neve
     worker: options.openWorker({ onAnswer: () => watch.answered() }),
     stop: new AbortController(),
   });
-  const restart = (): void => {
+  const restart: Restart = (reason) => {
     const old = cycle.current;
     cycle.current = open();
-    old.stop.abort(stalled());
+    old.stop.abort(reason);
     const closed: Promise<void> = old.worker
       .close()
       .catch(() => undefined)
       .finally(() => closing.delete(closed));
     closing.add(closed);
   };
-  const watch: PollWatch = createPollWatch({ ...options, restart });
+  const watch: PollWatch = createPollWatch({ ...options, restart: () => restart(stalled()) });
   const cycle = { current: open() };
   const watching = new AbortController();
   const watched = watch
@@ -93,7 +137,7 @@ export async function pollOnWorkers(options: PollOnWorkersOptions): Promise<neve
     },
   };
   try {
-    const fetcher = cycleFetcher(cycle, watch, options.clock);
+    const fetcher = cycleFetcher({ cycle, watch, clock: options.clock, restart });
     return await pollUpdates({ ...options, intake, fetcher });
   } finally {
     watching.abort();

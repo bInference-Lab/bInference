@@ -45,6 +45,8 @@ describe("createPollWatch", () => {
     expect(restarts).toStrictEqual([150_001, 300_001]);
     expect(events()).toStrictEqual(["telegram.poll_stalled"]);
     watch.answered();
+    expect(events()).toStrictEqual(["telegram.poll_stalled"]);
+    watch.succeeded();
     expect(events()).toStrictEqual(["telegram.poll_stalled", "telegram.poll_resumed"]);
     await end();
   });
