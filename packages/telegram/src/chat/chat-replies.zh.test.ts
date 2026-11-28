@@ -58,7 +58,9 @@ describe("the agent's Chinese replies in Telegram", () => {
     await replies.show({ kind: "chat/progress", data: progress }, live);
     await clock.advance(0);
     await replies.idle();
-    expect(botApi.messages()).toMatchObject([{ text: "处理中", entities: [{ type: "bold" }] }]);
+    expect(botApi.messages()).toMatchObject([
+      { text: "处理中\n正在读取投资组合…", entities: [{ type: "bold" }] },
+    ]);
     const draft = {
       kind: "chat/message",
       data: { ...at, text: "我先看看**持仓**。", final: false },
@@ -68,7 +70,10 @@ describe("the agent's Chinese replies in Telegram", () => {
     await clock.advance(1_000);
     await replies.idle();
     expect(botApi.messages()).toMatchObject([
-      { text: "我先看看持仓。", entities: [{ type: "bold", offset: 0, length: 7 }] },
+      {
+        text: "我先看看持仓。\n正在读取投资组合…",
+        entities: [{ type: "bold", offset: 0, length: 7 }],
+      },
     ]);
   });
 

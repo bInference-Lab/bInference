@@ -223,7 +223,7 @@ async function status(parts: Parts, push: StatusPush, call: Call): Promise<void>
 type ProgressPush = Extract<ChatPush, { readonly kind: "chat/progress" }>;
 
 function progress(parts: Parts, push: ProgressPush): void {
-  parts.turns.get(keyOf(push))?.status.work();
+  parts.turns.get(keyOf(push))?.status.work(words(parts, push.progressKey, push.values));
 }
 
 // What a tool shows mid-turn goes below the turn's message so far, which closes and goes, so what

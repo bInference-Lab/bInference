@@ -94,14 +94,17 @@ describe("the agent's status message in Telegram", () => {
     expect(botApi.edits()).toStrictEqual([]);
   });
 
-  it("shows a bold fixed label at once when a tool starts, never the tool's line", async () => {
+  it("shows a bold fixed label and the tool's line at once when a tool starts", async () => {
     const { botApi, clock, replies } = await setUp();
     await replies.show(started, live);
     await replies.show(tool("turn.tool.portfolio"), live);
     await clock.advance(0);
     await replies.idle();
     expect(botApi.messages()).toMatchObject([
-      { text: "Working", entities: [{ type: "bold", offset: 0, length: 7 }] },
+      {
+        text: "Working\nReading the portfolio…",
+        entities: [{ type: "bold", offset: 0, length: 7 }],
+      },
     ]);
     const shown = replies.show(answer("Bought 0.1 BNB of FAKE on paper."), live);
     await clock.advance(1_000);
@@ -112,7 +115,7 @@ describe("the agent's status message in Telegram", () => {
     await clock.advance(100);
     await replies.idle();
     expect(botApi.sent().map(({ text }) => text)).toStrictEqual([
-      "Working",
+      "Working\nReading the portfolio…",
       "Bought 0.1 BNB of FAKE on paper.",
     ]);
     expect(botApi.deleted()).toStrictEqual([{ chatId: ownerId, messageId: 1001 }]);
@@ -129,9 +132,34 @@ describe("the agent's status message in Telegram", () => {
     await replies.idle();
     expect(botApi.messages()).toMatchObject([
       {
-        text: "Let me look at your wallet.",
+        text: "Let me look at your wallet.\nReading the portfolio…",
         entities: [{ type: "bold", offset: 0, length: 27 }],
       },
+    ]);
+  });
+
+  it("lists the newest 8 tool lines under the label, a line repeated in a row once", async () => {
+    const { botApi, clock, replies } = await setUp();
+    await replies.show(started, live);
+    const keys = ["addresses", "tokenSearch", "tokenSearch", "bridgeQuote", "quote", "orders"];
+    for (const key of [...keys, "txStatus", "intents", "chart", "bridge"]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- the tools start one after another
+      await replies.show(tool(`turn.tool.${key}`), live);
+    }
+    await clock.advance(1_000);
+    await replies.idle();
+    expect(botApi.messages().map(({ text }) => text.split("\n"))).toStrictEqual([
+      [
+        "Working",
+        "Searching tokens…",
+        "Getting a bridge quote…",
+        "Getting a quote…",
+        "Reading the auto orders…",
+        "Checking a transaction…",
+        "Reading the agent's proposals…",
+        "Reading a chart…",
+        "Preparing the bridge…",
+      ],
     ]);
   });
 
@@ -151,7 +179,9 @@ describe("the agent's status message in Telegram", () => {
     await clock.advance(10_000);
     await replies.idle();
     expect(botApi.edits()).toHaveLength(1);
-    expect(botApi.messages().map(({ text }) => text)).toStrictEqual(["Now the risk."]);
+    expect(botApi.messages().map(({ text }) => text)).toStrictEqual([
+      "Now the risk.\nReading the portfolio…\nChecking the token's risk…",
+    ]);
   });
 
   it("cuts a long headline to 120 characters", async () => {
@@ -162,9 +192,11 @@ describe("the agent's status message in Telegram", () => {
     await replies.show(tool("turn.tool.quote"), live);
     await clock.advance(0);
     await replies.idle();
-    const [shown] = botApi.messages().map(({ text }) => Array.from(text));
-    expect(shown).toHaveLength(116);
-    expect(shown?.at(-1)).toBe("…");
+    const [headline] = botApi
+      .messages()
+      .map(({ text }) => Array.from(text.slice(0, text.indexOf("\n"))));
+    expect(headline).toHaveLength(116);
+    expect(headline?.at(-1)).toBe("…");
   });
 
   it("sends the status message as plain text when Telegram cannot parse its HTML", async () => {
@@ -176,7 +208,7 @@ describe("the agent's status message in Telegram", () => {
     await replies.show(tool("turn.tool.quote"), live);
     await clock.advance(1_000);
     await replies.idle();
-    expect(botApi.messages()).toMatchObject([{ text: "Checking", entities: [] }]);
+    expect(botApi.messages()).toMatchObject([{ text: "Checking\nGetting a quote…", entities: [] }]);
   });
 
   it("stops editing after Telegram refuses an edit, and still answers and cleans up", async () => {

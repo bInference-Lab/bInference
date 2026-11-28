@@ -92,7 +92,7 @@ describe("the model's reasoning in Telegram", () => {
     await test.clock.advance(2_000);
     await test.replies.idle();
     expect(test.botApi.messages().map(({ text }) => text)).toStrictEqual([
-      "Let me check the pool.",
+      "Let me check the pool.\nGetting a quote…",
     ]);
   });
 

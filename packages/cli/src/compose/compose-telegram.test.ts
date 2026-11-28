@@ -231,7 +231,7 @@ describe("the bot joined to the engine", () => {
     await test.clock.advance(5_000);
     await test.telegram.idle();
     expect(test.botApi.sent().map(({ text }) => text)).toStrictEqual([
-      "Calm: no",
+      "Calm: no\nReading a chart…",
       "Calm: <b>no</b> big moves.",
     ]);
     expect(test.botApi.edits()).toStrictEqual([]);

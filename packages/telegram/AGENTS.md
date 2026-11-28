@@ -71,8 +71,8 @@ Rules for this package:
 - The agent's replies come from the engine's pushes on its chat topic through `createChatReplies`
   (decisions 0371 and 0375): a turn's status message (`src/chat/status-message.ts`, on the edited
   `src/chat/preview-message.ts`) shows only once a `chat/progress` line arrives, with a fixed
-  label or the text written before the latest tool as its headline, and is edited at most once a
-  second when that changes; then the answer goes as new messages and the status message is
+  label or the text written before the latest tool as its headline and the newest 8 tool lines
+  under it (decision 0468), and is edited at most once a second when that changes; then the answer goes as new messages and the status message is
   deleted once it has shown for 4 seconds. With `telegram.replies.stream` at `partial`
   (`ChatRepliesOptions.replies`, read as each turn starts, decision 0376), the turn's message is
   `src/chat/answer-preview.ts` instead: the answer grows in it from 30 characters and it is edited

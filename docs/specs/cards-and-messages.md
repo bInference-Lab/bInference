@@ -1557,12 +1557,14 @@ How the owner's messages reach the agent and its replies reach the owner in Tele
   nor a photo go nowhere and are answered at once.
 - **Photos.** A message carries at most 4 photos of at most 5 MiB each; the others are left out
   and the owner is told how many. Each goes as `tg:<file_id>` of its largest size.
-- **The reply** ([decisions 0371](../DECISIONS.md#d0371) and [0375](../DECISIONS.md#d0375)). A
-  turn that only writes its answer shows the typing indicator alone. The first tool a turn starts
-  shows one status message at once: `telegram.chat.working` in bold, or in its place the text the
-  agent wrote before its latest tool, as one bold headline of at most 120 characters, drawn as an
-  answer is. Tool lines and the answer's draft are not shown. It is edited only when what it shows
-  changes, at most once a second. The final answer goes as new messages, which
+- **The reply** ([decisions 0371](../DECISIONS.md#d0371), [0375](../DECISIONS.md#d0375) and
+  [0468](../DECISIONS.md#d0468)). A turn that only writes its answer shows the typing indicator
+  alone. The first tool a turn starts shows one status message at once: `telegram.chat.working` in
+  bold, or in its place the text the agent wrote before its latest tool, as one bold headline of
+  at most 120 characters, drawn as an answer is. Under it, each tool's `chat/progress` line in the
+  owner's language, as plain text cut to 120 characters, the newest 8, a line repeated in a row
+  once. The answer's draft is not shown. It is edited only when what it shows changes, at most
+  once a second. The final answer goes as new messages, which
   notify where an edit does not, split at 4,000 characters, and the status message is deleted once
   it has shown for 4 seconds. A status line of section 8.1 follows in italics. The agent's words
   show their Markdown as Telegram's rich text by the rules of section 1, with every character a
