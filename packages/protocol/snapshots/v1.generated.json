@@ -8940,6 +8940,37 @@
                 "minLength": 1
               }
             },
+            "signIns": {
+              "maxItems": 64,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "chain": {
+                    "type": "string"
+                  },
+                  "venue": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,31}$"
+                  },
+                  "prefix": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "mostBytes": {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                  }
+                },
+                "required": [
+                  "chain",
+                  "venue",
+                  "prefix",
+                  "mostBytes"
+                ]
+              }
+            },
             "readAt": {
               "type": "integer",
               "minimum": 0,
@@ -9123,6 +9154,37 @@
               "items": {
                 "type": "string",
                 "minLength": 1
+              }
+            },
+            "signIns": {
+              "maxItems": 64,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "chain": {
+                    "type": "string"
+                  },
+                  "venue": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,31}$"
+                  },
+                  "prefix": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "mostBytes": {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                  }
+                },
+                "required": [
+                  "chain",
+                  "venue",
+                  "prefix",
+                  "mostBytes"
+                ]
               }
             },
             "readAt": {

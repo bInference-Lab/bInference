@@ -47,7 +47,9 @@ Every part of binference follows these rules. A rule changes only through a new 
    amount and an expiry, and only towards allowlisted spenders.
 9. <a id="rule-9"></a>**No blind signatures.** No `personal_sign`, no arbitrary EIP-712 and no
    EIP-7702 authorization. The only exceptions are named typed-data domains a venue needs: Permit2
-   towards an allowlisted spender now, and Aster and Predict.fun orders later.
+   towards an allowlisted spender now, and Aster and Predict.fun orders later; and one personal
+   message, a launchpad's sign-in, which a launch wallet signs only when it fits the template the
+   chain registry holds for that launchpad ([decision 0477](DECISIONS.md#d0477)).
 10. <a id="rule-10"></a>**Contract addresses come only from the registry.** Routers, pools, staking
     contracts and bridges are read from `@binference/chain`'s registry, and each was checked on chain
     before it was added. A token address the owner pastes is allowed, and goes through the risk
@@ -503,14 +505,17 @@ interface Signer {
 - **The policy is the ceiling ([rule 18](#rule-18)).** Chain 56 only; each function the agent's
   enabled venues declare, on the contracts that declare it, its receiver pinned to the wallet where
   Privy can read it; a per-transaction value cap; approvals only to declared spenders; sends only to
-  saved addresses; no EIP-7702 except Privy's own; no `personal_sign`. Only the owner changes it.
+  saved addresses; no EIP-7702 except Privy's own; no `personal_sign` but a launch wallet's
+  launchpad sign-in, by its prefix and its most bytes ([decision 0477](DECISIONS.md#d0477)). Only
+  the owner changes it.
   The engine's limits sit under the ceiling and move freely up to it
   ([decision 0089](DECISIONS.md#d0089)). Privy's 24-hour sums cap the BNB the wallets send and
   their approvals of WBNB, USDT, USDC and ETH ([decisions 0149](DECISIONS.md#d0149) and
   [0305](DECISIONS.md#d0305)): disaster limits,
   recorded after signing, at most 10 per app.
 - **The signer process** re-checks the hard rules itself (spec 5, 5.2) before it asks Privy to sign
-  with `eth_signTransaction`. The engine stores the raw transaction and broadcasts it through
+  with `eth_signTransaction`, or, for a launchpad's sign-in, with `personal_sign` once the message
+  fits the template its settings hold. The engine stores the raw transaction and broadcasts it through
   private relays ([rule 6](#rule-6)), so private sends and crash recovery work as before.
 - **Adapters:** `privy-owner` (self-hosted, the owner's app and the agent key) and `privy-service`
   (Cloud, our signer service). Local keys may return later as a third adapter.

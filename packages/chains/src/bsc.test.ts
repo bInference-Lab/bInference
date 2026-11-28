@@ -1,7 +1,9 @@
+import { fitsSignInTemplate, signInTemplateSchema } from "@binference/chain/sign-in";
 import { describe, expect, it } from "vitest";
 import {
   bsc,
   bscCeilingCaps,
+  bscLaunchSignIns,
   bscPoolHooks,
   bscPriceFeeds,
   bscRatePrices,
@@ -116,6 +118,31 @@ describe("bsc ceiling caps", () => {
 describe("bsc launchpads whose first buy runs in the create call", () => {
   it.each(bscUnboundFirstBuys)("lists %s, a venue with contracts in the registry", (venue) => {
     expect(bsc.contracts.some((contract) => contract.venue === venue)).toBe(true);
+  });
+});
+
+describe("bsc launchpad sign-ins", () => {
+  const fourmeme = {
+    venue: "fourmeme",
+    prefix: "You are sign in Meme ",
+    nonceCharacters: "0123456789",
+    nonceMostBytes: 6,
+  };
+
+  it.each(bscLaunchSignIns)(
+    "holds $venue's, a venue with contracts in the registry",
+    (template) => {
+      expect(signInTemplateSchema.parse(template)).toStrictEqual(template);
+      expect(bsc.contracts.some((contract) => contract.venue === template.venue)).toBe(true);
+    },
+  );
+
+  it("holds the fourmeme launchpad's alone, which takes the nonce its API gave and no longer one", () => {
+    expect(bscLaunchSignIns).toStrictEqual([fourmeme]);
+    const nonces = ["648479", "1234567", "64847a"];
+    expect(
+      nonces.map((nonce) => fitsSignInTemplate(fourmeme, `You are sign in Meme ${nonce}`)),
+    ).toStrictEqual([true, false, false]);
   });
 });
 

@@ -122,7 +122,9 @@ function ruleWithValue(
   change: { readonly field: string; readonly value: readonly string[] },
 ): PolicyRule {
   const conditions = rule.conditions.map((condition) =>
-    condition.field_source !== "reference" && condition.field === change.field
+    condition.field_source !== "reference" &&
+    condition.field_source !== "message" &&
+    condition.field === change.field
       ? { ...condition, value: change.value }
       : condition,
   );

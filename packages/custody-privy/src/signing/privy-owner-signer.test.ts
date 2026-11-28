@@ -19,6 +19,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import {
   type CustodySetup,
   setUp,
+  setUpLaunch,
   signRequest,
   type TestCall,
   unsignedCall,
@@ -29,16 +30,19 @@ import {
   createFakeCustodySubject,
   type FakeCustodySubject,
 } from "../testing/fake-custody-subject.js";
+import { isSignedInBy, signInMessage } from "../testing/sign-in-fixtures.js";
 import { createPrivyOwnerSigner } from "./privy-owner-signer.js";
 
 const live = (): { readonly signal: AbortSignal } => ({ signal: new AbortController().signal });
 const otherChain = { ...testChain, ref: chainRefSchema.parse("eip155:97"), chainId: 97 };
-const unknownWallet = "wal_0190f1c2-3b4c-7d5e-8f60-718293a4b5c7" as Id<"wal">;
+const unknownWallet = "wal_0190f1c2-3b4c-7d5e-8f60-718293a4b5c9" as Id<"wal">;
 const call: TestCall = { to: testAddresses.router, valueWei: 1n, data: swapData(5n) };
 
 interface World {
   readonly subject: FakeCustodySubject;
   readonly setup: CustodySetup;
+  /** The suite's launch wallet beside the wallet. */
+  readonly launch: CustodySetup;
   /** The requests that reached Privy after the wallet was made. */
   readonly sent: () => readonly HttpRequest[];
   /** Replaces Privy's next answer to a signing request. */
@@ -66,10 +70,12 @@ async function world(): Promise<World> {
     }),
   };
   const setup = await setUp(subject);
+  const launch = await setUpLaunch(subject);
   const made = sent.length;
   return {
     subject,
     setup,
+    launch,
     sent: () => sent.slice(made),
     answerNext: (reply) => replies.push(reply),
   };
@@ -86,6 +92,22 @@ function adapterWith(
   });
 }
 
+// The adapter over both the wallet and the launch wallet, as the engine's store names them.
+function bothWallets(both: World): ReturnType<typeof createPrivyOwnerSigner> {
+  const { setup, launch } = both;
+  const wallets = new Map([
+    [setup.agentWallet, setup.wallet],
+    [launch.agentWallet, { ...launch.wallet, role: "launch" as const }],
+  ]);
+  return createPrivyOwnerSigner({
+    api: setup.subject.api,
+    signerProcess: setup.subject.signerProcess,
+    walletOf: (id) => wallets.get(id),
+  });
+}
+
+const signInIntent = "int_0190f1c2-3b4c-7d5e-8f60-718293a4b5c6" as Id<"int">;
+
 function only<T>(items: readonly T[]): T {
   const [item, ...more] = items;
   if (item === undefined || more.length > 0) {
@@ -101,6 +123,13 @@ function rawOf(signed: Result<SignedTx, string>): string {
   return signed.value.raw;
 }
 
+function signatureOf(signed: Result<string, string>): string {
+  if (!signed.ok) {
+    throw new Error(`Not signed: ${signed.error}`);
+  }
+  return signed.value;
+}
+
 function requestFor(setup: CustodySetup, payloadCall: TestCall = call): SignRequest {
   return signRequest(setup, unsignedCall(setup, payloadCall), payloadCall);
 }
@@ -111,21 +140,41 @@ describe("privy-owner signer", () => {
     shared = await world();
   });
 
+  const subjectOf = (signer: ReturnType<typeof createPrivyOwnerSigner>) => {
+    const { setup } = shared;
+    const tx = unsignedCall(setup, call);
+    const stranger = accountRefSchema.parse(`${testChain.ref}:${testAddresses.unsaved}`);
+    return {
+      signer,
+      scheme: createEvmSigningScheme(),
+      wallet: setup.agentWallet,
+      account: accountRefSchema.parse(`${testChain.ref}:${setup.wallet.address}`),
+      otherChain: otherChain.ref,
+      unknownWallet,
+      tx,
+      foreignTx: { ...tx, from: stranger },
+    };
+  };
+
   it.each(
     signerContract({
-      create: () => {
-        const { setup } = shared;
-        const tx = unsignedCall(setup, call);
-        const stranger = accountRefSchema.parse(`${testChain.ref}:${testAddresses.unsaved}`);
+      create: () => subjectOf(shared.setup.signer),
+      signIn: () => {
+        const message = signInMessage("648479");
+        const address = shared.launch.wallet.address;
         return {
-          signer: setup.signer,
-          scheme: createEvmSigningScheme(),
-          wallet: setup.agentWallet,
-          account: accountRefSchema.parse(`${testChain.ref}:${setup.wallet.address}`),
-          otherChain: otherChain.ref,
-          unknownWallet,
-          tx,
-          foreignTx: { ...tx, from: stranger },
+          ...subjectOf(bothWallets(shared)),
+          signIn: {
+            request: {
+              wallet: shared.launch.agentWallet,
+              intent: signInIntent,
+              launchpad: "fourmeme",
+              chain: testChain.ref,
+              message,
+            },
+            verifies: async (signature: string) => isSignedInBy(signature, { message, address }),
+            otherMessages: [signInMessage("1234567"), "Sign in to anything 648479", "0x1234"],
+          },
         };
       },
     }),
@@ -226,11 +275,36 @@ describe("privy-owner signer", () => {
     });
   });
 
+  it("throws when Privy answers a sign-in signature of another message than the one asked", async () => {
+    const both = await world();
+    const signer = bothWallets(both);
+    const request = (nonce: string) => ({
+      wallet: both.launch.agentWallet,
+      intent: signInIntent,
+      launchpad: "fourmeme",
+      chain: testChain.ref,
+      message: signInMessage(nonce),
+    });
+    const first = signatureOf(await signer.signLaunchpadSignIn(request("648479"), live()));
+    both.answerNext({
+      status: 200,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        method: "personal_sign",
+        data: { signature: first, encoding: "hex" },
+      }),
+    });
+    await expect(signer.signLaunchpadSignIn(request("112358"), live())).rejects.toMatchObject({
+      code: "custody.signed_other_message",
+    });
+  });
+
   it("throws for a signer answer that is no signature, and sends it nowhere", async () => {
     const { setup, subject, sent } = await world();
     const odd: SignerProcess = {
       publicKey: async (options) => subject.signerProcess.publicKey(options),
       authorize: async () => Promise.resolve({ ok: true, value: "a,b\r\nx" }),
+      authorizeSignIn: async () => Promise.resolve({ ok: true, value: "a,b\r\nx" }),
     };
     await expect(
       adapterWith(setup, odd).signTransaction(requestFor(setup), live()),
@@ -248,6 +322,8 @@ describe("privy-owner signer", () => {
             reject(signal.reason);
           });
         }),
+      authorizeSignIn: async (input, options) =>
+        subject.signerProcess.authorizeSignIn(input, options),
     };
     const signing = adapterWith(setup, silent)
       .signTransaction(requestFor(setup), live())

@@ -5,12 +5,11 @@ import {
   type LaunchOption,
   type LaunchQuoteFailure,
   type LaunchSettingsRefusal,
-  type SimulatedStep,
   type TxSimulator,
   type Venue,
 } from "@binference/chain";
+import { type ChainSignIn, signInMostBytes } from "@binference/chain/sign-in";
 import {
-  createFakeFamily,
   createFakeLauncher,
   createFakeLaunchpad,
   createFakeLinkLauncher,
@@ -36,6 +35,7 @@ import {
   type TestEngine,
   type TestEngineOptions,
 } from "../operations/test-engine.js";
+import { testLaunchSimulator } from "./test-launch-simulator.js";
 
 // Token launches (decision 0234) on a fake launchpad whose launcher pins as each test scripts.
 
@@ -58,46 +58,6 @@ const settings: readonly LaunchOption[] = [
   { name: "buyback", type: "flag", default: false },
 ];
 const pictureLinkSetting: LaunchOption = { name: "pictureLink", type: "link" };
-
-/**
- * What a launch's steps do on the fake chain, for a test's simulator: the create call's value
- * leaves the wallet for the launchpad, and the first buy's minimum of the token arrives.
- */
-export function testLaunchSimulator(
-  launcher: Pick<FakeLauncher, "decodeLaunch">,
-): Pick<TxSimulator, "simulate"> {
-  const family = createFakeFamily();
-  const reverted: SimulatedStep = { status: "reverted", gasUsed: 0n, transfers: [], approvals: [] };
-  return {
-    async simulate(drafts, { signal }) {
-      signal.throwIfAborted();
-      return await Promise.resolve(
-        drafts.map((draft): SimulatedStep => {
-          const call = family.readDraft(draft);
-          const launch = launcher.decodeLaunch(draft);
-          if (!call.ok || !launch.ok) {
-            return reverted;
-          }
-          const to = call.value.target;
-          const paid = {
-            from: draft.from,
-            to,
-            amount: { asset: testCoin, base: call.value.nativeValue },
-          };
-          const bought = launch.value.firstBuy;
-          const token = launch.value.token;
-          // A create call that carries no minimum gets what the fake launchpad quotes.
-          const base = bought?.minOut === 0n ? bought.spend.base * 1_000n : bought?.minOut;
-          const got =
-            bought === undefined || base === undefined
-              ? []
-              : [{ from: to, to: draft.from, amount: { asset: token, base } }];
-          return { status: "success", gasUsed: 21_000n, transfers: [paid, ...got], approvals: [] };
-        }),
-      );
-    },
-  };
-}
 
 /**
  * How the fake launchpad's build goes, when not as the fake builds it: it throws; it stops the
@@ -151,10 +111,46 @@ export interface Launching {
   readonly quoteFails?: LaunchQuoteFailure;
   /** Why the launchpad does not take any settings together (decision 0284); it takes them. */
   readonly refusesSettings?: LaunchSettingsRefusal;
+  /**
+   * The message the launchpad's pin signs in with before it uploads, as its API needs, against
+   * the fake launchpad's template (decision 0477), and the launch wallet's ceiling: a `rule` for
+   * the template, an `older` rule that lets a message take one byte fewer, or `none`. It logs in
+   * to nothing when absent.
+   */
+  readonly signsIn?: { readonly message: string; readonly held: "rule" | "older" | "none" };
 }
 
 // The create call a test launchpad marks as a launch wallet's alone.
 const testCreateAbi: JsonValue = { type: "function", name: "create", inputs: [] };
+
+/** The fake launchpad's sign-in on the fake chain, as the registry would hold it (decision 0477). */
+const testPadSignIn: ChainSignIn = {
+  chain: chainRefSchema.parse("fake:1"),
+  venue: testPad,
+  prefix: "Sign in to pad ",
+  nonceCharacters: "0123456789",
+  nonceMostBytes: 6,
+};
+
+// The launch wallet and the template a launchpad that signs in has, in custody and the registry.
+const testSignIns = { launchWallets: new Set([testLaunchWallet]), signIns: [testPadSignIn] };
+
+// The sign-in rule a test launch wallet's stored ceiling holds, as custody writes one, if any.
+function heldSignInOf(launching: Launching): readonly JsonValue[] {
+  const held = launching.signsIn?.held ?? "none";
+  const bytes = signInMostBytes(testPadSignIn) - (held === "older" ? 1 : 0);
+  const conditions = [{ value: testPadSignIn.prefix }, { value: String(bytes) }];
+  return held === "none" ? [] : [{ method: "personal_sign", conditions }];
+}
+
+// What a test launch wallet's stored ceiling holds: the create call and the sign-in's rule, each
+// when the test says its ceiling holds it.
+function heldPolicyOf(launching: Launching): readonly JsonValue[] {
+  return [
+    ...(launching.createCall?.isHeld === true ? [testCreateAbi] : []),
+    ...heldSignInOf(launching),
+  ];
+}
 
 // The fake launchpad, with a create call only a launch wallet makes when the test asks for one.
 function launchpadOf(launcher: PadLauncher, launching: Launching): Venue {
@@ -214,7 +210,7 @@ function scripted<T extends PadLauncher>(launcher: T, script: BuildScript | unde
 }
 
 /** The launcher a test launchpad uses, which may upload nothing. */
-type PadLauncher = Omit<FakeLauncher, "pin" | "pinStatus" | "uploads" | "statusReads">;
+type PadLauncher = Omit<FakeLauncher, "pin" | "pinStatus" | "uploads" | "statusReads" | "signIns">;
 
 // The launcher a launchpad that uploads nothing uses: one that takes a link, or one that writes
 // the picture into its create call.
@@ -251,6 +247,11 @@ function recipientOf(launching: Launching): {
   };
 }
 
+// The message a test launchpad signs in with, if any.
+function signInOf(launching: Launching): Pick<FakeLauncherOptions, "signsIn"> {
+  return launching.signsIn === undefined ? {} : { signsIn: launching.signsIn.message };
+}
+
 // The fake launchers of a test: the uploading fake that counts uploads and pin reads, and the one
 // the launchpad uses, which uploads nothing for a launchpad that takes a link or writes the
 // picture into its create call.
@@ -271,6 +272,7 @@ function launchersOf(launching: Launching) {
     ...(launching.pin === undefined ? {} : { pin: launching.pin }),
     ...(launching.noFirstBuyMin === true ? { noFirstBuyMin: true } : {}),
     ...(launching.quoteFails === undefined ? {} : { quoteFails: launching.quoteFails }),
+    ...signInOf(launching),
   };
   const counting = scripted(createFakeLauncher(fakeOptions), launching.launcher);
   if (!isLink && launching.writesPicture === undefined) {
@@ -314,6 +316,7 @@ export async function testLaunchEngine(launching: Launching = {}): Promise<TestL
     wallets: [testWallet, testLaunchWallet],
     unboundFirstBuys: new Map([[chainRefSchema.parse("fake:1"), [testPad]]]),
     custodyWallets: new Map([[testLaunchWallet, testLaunchAccount]]),
+    ...(launching.signsIn === undefined ? {} : { signIns: testSignIns }),
     ...options,
     agent: {
       mode: "live",
@@ -329,7 +332,7 @@ export async function testLaunchEngine(launching: Launching = {}): Promise<TestL
       createdAtMs: testNowMs,
       role: "launch",
     });
-    const policy = launching.createCall?.isHeld === true ? [testCreateAbi] : [];
+    const policy = { rules: heldPolicyOf(launching) };
     test.stores.install.addWallet({ ...record, ceiling: { ...record.ceiling, policy } });
   }
   return { test, launcher, built };

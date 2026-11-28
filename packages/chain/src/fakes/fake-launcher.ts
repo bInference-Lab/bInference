@@ -16,6 +16,7 @@ import { type WrittenWords, writtenWordsOf, writtenWordsSchema } from "../venues
 import type { Launcher, UploadingLauncher } from "../venues/ports.js";
 import { fakeApprovalData, fakeCallOf, fakeDraft, isFakeUnsigned } from "./fake-draft.js";
 import { fakePictureOf, fakeWrittenPictureOf } from "./fake-launch-picture.js";
+import { fakeLogIn } from "./fake-launch-sign-in.js";
 import type { FakeLauncherOptions, FakePinScript } from "./fake-launcher-options.js";
 
 /** A fake launcher, which tells a test what it uploaded and how often its pins were read. */
@@ -24,6 +25,8 @@ export interface FakeLauncher extends UploadingLauncher {
   readonly uploads: () => readonly LaunchPinRequest[];
   /** How many times a pin's status was read. */
   readonly statusReads: () => number;
+  /** Every signature its logins got, in order; none for a launcher that logs in to nothing. */
+  readonly signIns: () => readonly string[];
 }
 
 const fakeCoin = assetRefSchema.parse("fake:1/slip44:1");
@@ -251,16 +254,22 @@ function statusOf(script: FakePinScript, reads: number): PinStatus {
 interface PinRecord {
   readonly upload: (request: LaunchPinRequest) => number;
   readonly read: () => number;
+  readonly signedIn: (signature: string) => void;
 }
 
-// The fake's upload and pin status: an upload is kept and named, a pin goes as its script says.
+// The fake's upload and pin status: it logs in first when its options name a sign-in, an upload
+// is kept and named, a pin goes as its script says.
 function pinsOf(
-  script: FakePinScript,
+  options: Pick<FakeLauncherOptions, "signsIn"> & { readonly script: FakePinScript },
   record: PinRecord,
 ): Pick<UploadingLauncher, "pin" | "pinStatus"> {
+  const { script, signsIn } = options;
   return {
-    async pin(request, { signal }) {
-      signal.throwIfAborted();
+    async pin(request, pinOptions) {
+      pinOptions.signal.throwIfAborted();
+      if (signsIn !== undefined) {
+        record.signedIn(await fakeLogIn(signsIn, pinOptions));
+      }
       const upload = record.upload(request);
       return await Promise.resolve({
         metadataUri: `ipfs://fake-${String(upload)}`,
@@ -282,6 +291,8 @@ function pinsOf(
 export function createFakeLauncher(options: FakeLauncherOptions = {}): FakeLauncher {
   const script = options.pin ?? { pinnedAfterReads: 1 };
   const uploads: LaunchPinRequest[] = [];
+  const signatures: string[] = [];
+  const signsIn = options.signsIn === undefined ? {} : { signsIn: options.signsIn };
   const counted = { reads: 0 };
   const record = {
     upload: (request: LaunchPinRequest) => uploads.push(request),
@@ -289,12 +300,14 @@ export function createFakeLauncher(options: FakeLauncherOptions = {}): FakeLaunc
       counted.reads += 1;
       return counted.reads;
     },
+    signedIn: (signature: string) => signatures.push(signature),
   };
   return {
     ...createFakeLinkLauncher(options),
-    ...pinsOf(script, record),
+    ...pinsOf({ script, ...signsIn }, record),
     uploads: () => [...uploads],
     statusReads: () => counted.reads,
+    signIns: () => [...signatures],
   };
 }
 

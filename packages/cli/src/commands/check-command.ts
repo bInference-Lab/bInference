@@ -137,7 +137,8 @@ export async function checkFindings(run: CheckRun): Promise<readonly CheckFindin
  * (a warning naming each extra launch or bridge wallet a rebuild adopted, decisions 0218 and 0307)
  * and `wallets.launch_calls` and `wallets.bridge_calls` (a warning naming each launch or bridge
  * wallet whose ceiling lacks calls its venues need, with the owner key's fix, decisions 0271 and
- * 0307), `remote.funnel`, `remote.loopback` and `remote.serve` (decision 0341), and `shell.wall`
+ * 0307), `wallets.launch_sign_ins` (the same for a launchpad's sign-in, decision 0477),
+ * `remote.funnel`, `remote.loopback` and `remote.serve` (decision 0341), and `shell.wall`
  * (what keeps the agent's commands from binference's own folder, decision 0412). `--fix` moves
  * an older config.json5 to this version after a sealed backup, and makes owner-only every path
  * others can open, the fixes the config spec names. It then says what the wallets' ceiling promises against a machine whose keys are stolen

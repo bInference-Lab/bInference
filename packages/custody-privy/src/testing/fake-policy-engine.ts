@@ -12,6 +12,8 @@ export interface PolicyInput {
   readonly data: Hex;
   /** The address of the wallet that signs, for `{{wallet.address}}`. */
   readonly walletAddress: string;
+  /** A `personal_sign` request's message, decoded, and its length in bytes; absent for any other. */
+  readonly message?: { readonly content: string; readonly byteLength: bigint };
 }
 
 type Compared = string | bigint;
@@ -28,7 +30,7 @@ const aggregationPrefix = "aggregation.";
 const walletVariable = "{{wallet.address}}";
 
 const numeric: Readonly<
-  Record<"gt" | "gte" | "lt" | "lte", (left: bigint, right: bigint) => boolean>
+  Partial<Record<FakeCondition["operator"], (left: bigint, right: bigint) => boolean>>
 > = {
   gt: (left, right) => left > right,
   gte: (left, right) => left >= right,
@@ -67,7 +69,8 @@ function holds(left: Compared, condition: FakeCondition, input: PolicyInput): bo
   if (condition.operator === "in_condition_set") {
     return false;
   }
-  return typeof first === "bigint" && numeric[condition.operator](left, first);
+  const compare = numeric[condition.operator];
+  return typeof first === "bigint" && compare !== undefined && compare(left, first);
 }
 
 function stringHolds(
@@ -107,6 +110,41 @@ function fieldOf(
     : readCalldataField(condition.abi ?? [], condition.field, input.data);
 }
 
+const contentChecks: Readonly<
+  Partial<Record<FakeCondition["operator"], (content: string, value: string) => boolean>>
+> = {
+  eq: (content, value) => content === value,
+  contains: (content, value) => content.includes(value),
+  starts_with: (content, value) => content.startsWith(value),
+  ends_with: (content, value) => content.endsWith(value),
+};
+
+const lengthChecks: Readonly<
+  Partial<Record<FakeCondition["operator"], (left: bigint, right: bigint) => boolean>>
+> = {
+  ...numeric,
+  eq: (left, right) => left === right,
+};
+
+// A message condition, as Privy reads one: its content compared case by case, its length in bytes
+// as a number; a request with no message meets none.
+function messageHolds(condition: FakeCondition, input: PolicyInput): boolean {
+  const { message } = input;
+  const values = [condition.value].flat();
+  if (message === undefined) {
+    return false;
+  }
+  if (condition.field === "content") {
+    const check = contentChecks[condition.operator];
+    return condition.operator === "in"
+      ? values.includes(message.content)
+      : check !== undefined && values.some((value) => check(message.content, value));
+  }
+  const [bound] = values.map(asNumber);
+  const check = lengthChecks[condition.operator];
+  return bound !== undefined && check !== undefined && check(message.byteLength, bound);
+}
+
 // Privy fails closed: a DENY rule's calldata condition that cannot decode the call's data holds,
 // so the rule denies a plain send as well (seen on a Privy app, 2026-10-07).
 function conditionHolds(
@@ -114,6 +152,9 @@ function conditionHolds(
   input: PolicyInput,
   rule: { readonly action: FakeRule["action"]; readonly references?: FakeReferences | undefined },
 ): boolean {
+  if (condition.field_source === "message") {
+    return messageHolds(condition, input);
+  }
   const left = fieldOf(condition, input, rule.references);
   const { action } = rule;
   if (left === undefined) {

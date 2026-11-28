@@ -70,6 +70,7 @@ async function goPaper(bench: ExecutorBench): Promise<void> {
 function faulting(custody: Signer): Signer {
   return {
     account: async (wallet, chain, options) => custody.account(wallet, chain, options),
+    signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
     signTransaction: async () =>
       Promise.reject(new BinferenceError({ code: "custody.sign_unknown", message: "No answer." })),
   };
@@ -79,6 +80,7 @@ function faulting(custody: Signer): Signer {
 function crashingCustody(custody: Signer): Signer {
   return {
     account: async (wallet, chain, options) => custody.account(wallet, chain, options),
+    signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
     signTransaction: async () => Promise.reject(new TypeError("fetch failed")),
   };
 }

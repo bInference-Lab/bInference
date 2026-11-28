@@ -57,6 +57,7 @@ export type { EvmTxPreparerOptions } from "./sending/create-evm-tx-preparer.js";
 export { createEvmSigningScheme } from "./signing/evm-signing-scheme.js";
 export type { EvmSigningScheme } from "./signing/evm-signing-scheme.js";
 export { decodeEvmTransaction, encodeEvmTransaction } from "./signing/evm-transaction.js";
+export { recoverMessageSigner } from "./signing/recover-message-signer.js";
 export type { DecodedEvmTransaction, EvmTransaction } from "./signing/evm-transaction.js";
 export { aggregatorEffectOf } from "./tokens/aggregator-effect.js";
 export type { AggregatorCall } from "./tokens/aggregator-effect.js";

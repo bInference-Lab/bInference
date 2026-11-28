@@ -11,6 +11,7 @@ import { maxLineBytes } from "../process/read-lines.js";
 import { serveSigner } from "../process/serve-signer.js";
 import {
   authorizeFixture,
+  signInFixture,
   fixtureNowMs,
   fixtureSettings,
   fixtureSettingsLine,
@@ -114,7 +115,7 @@ describe("signer client", () => {
       create: async () => {
         const { client, stop } = await served();
         running.push(stop);
-        return { signerProcess: client, input: authorizeFixture() };
+        return { signerProcess: client, input: authorizeFixture(), signIn: signInFixture() };
       },
     }),
   )("follows the SignerProcess contract: $name", async ({ run }) => {
@@ -168,6 +169,43 @@ describe("signer client", () => {
       },
     ]);
     expect(JSON.stringify(logger.records())).not.toContain(keyText.slice(0, 16));
+  });
+
+  it("logs a refused sign-in and raises no notice of a trade's step", async () => {
+    const { client, answer, requests, notices, logger } = await scripted();
+    const input = signInFixture();
+    const result = client.authorizeSignIn(input, live());
+    await settle();
+    answer({ id: requests()[0]?.id, ok: false, refused: "rule_4" });
+
+    await expect(result).resolves.toStrictEqual({ ok: false, error: "rule_4" });
+    expect(requests()).toMatchObject([{ kind: "authorizeSignIn", launchpad: "fourmeme" }]);
+    expect(notices).toStrictEqual([]);
+    expect(logger.records()).toStrictEqual([
+      {
+        level: "warn",
+        subsystem: "engine",
+        event: "signer.sign_in_refused",
+        fields: { intentId: input.intent, errorCode: "signer.rule_4" },
+      },
+    ]);
+  });
+
+  it("sends a sign-in behind its wallet's authorize request", async () => {
+    const { client, answer, requests } = await scripted();
+    const first = client.authorize(authorizeFixture(), live());
+    const signIn = client.authorizeSignIn(signInFixture(), live());
+    await settle();
+    const beforeAnswer = requests().map((request) => request.id);
+    answer({ id: beforeAnswer[0], ok: true, signature: "MEQC" });
+    await settle();
+    answer({ id: requests()[1]?.id, ok: true, signature: "MEUC" });
+
+    await expect(Promise.all([first, signIn])).resolves.toStrictEqual([
+      { ok: true, value: "MEQC" },
+      { ok: true, value: "MEUC" },
+    ]);
+    expect([beforeAnswer.length, requests().length]).toStrictEqual([1, 2]);
   });
 
   it("logs a hard rule refusal by the rule's number", async () => {

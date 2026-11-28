@@ -1,5 +1,6 @@
 import type { Result } from "@binference/core";
 import type { AuthorizeInput } from "./authorize-input.js";
+import type { SignInAuthorizeInput } from "./sign-in-input.js";
 import type { SignerRefusal } from "./signer-refusal.js";
 
 /**
@@ -22,6 +23,18 @@ export interface SignerProcess {
    */
   authorize(
     input: AuthorizeInput,
+    options: { readonly signal: AbortSignal },
+  ): Promise<Result<string, SignerRefusal>>;
+  /**
+   * Privy's authorization signature over `input.request`, a `personal_sign` of a launchpad's
+   * sign-in (decision 0477), once rule 4's one exception holds: a launch wallet, the launchpad's
+   * template in the settings, and the message that fits it byte for byte. Otherwise why the
+   * signer refused, which it logs; the launch's own end tells the owner. It waits behind the
+   * wallet's `authorize` requests, rejects with the signal's reason once the signal aborts, and
+   * signs nothing for a signal aborted before the call.
+   */
+  authorizeSignIn(
+    input: SignInAuthorizeInput,
     options: { readonly signal: AbortSignal },
   ): Promise<Result<string, SignerRefusal>>;
 }

@@ -1,8 +1,13 @@
 import type { WalletRole } from "@binference/chain";
 import type { WalletView } from "@binference/protocol";
 import type { CheckFinding } from "./check-finding.js";
-import { reachOf } from "./engine-reach.js";
+import { type EngineReader, reachOf } from "./engine-reach.js";
 import type { InstallCheck } from "./install-findings.js";
+import {
+  type LaunchCeiling,
+  launchCeilingsOf,
+  launchSignInsOf,
+} from "./launch-sign-in-findings.js";
 
 /** The check ids and message keys of one wallet role's findings. */
 interface RoleChecks {
@@ -97,31 +102,49 @@ export function roleWalletCallsOf(
   };
 }
 
-// Every wallet the running engine holds; none when no engine answers.
-async function listedWallets(options: InstallCheck): Promise<readonly WalletView[] | undefined> {
-  const connection = await reachOf(options)(options.signal);
-  if (!connection.ok) {
-    return undefined;
-  }
+// Every wallet the running engine holds; none when it does not answer.
+async function listedWallets(
+  client: EngineReader,
+  signal: AbortSignal,
+): Promise<readonly WalletView[] | undefined> {
   try {
-    const page = await connection.client.call("wallet/list", {}, { signal: options.signal });
+    const page = await client.call("wallet/list", {}, { signal });
     return page.items;
   } catch {
     return undefined;
+  }
+}
+
+// The engine's wallets, and its launch wallets' ceilings; none of either when no engine answers.
+async function readWallets(options: InstallCheck): Promise<{
+  readonly wallets: readonly WalletView[] | undefined;
+  readonly ceilings: readonly LaunchCeiling[] | undefined;
+}> {
+  const connection = await reachOf(options)(options.signal);
+  if (!connection.ok) {
+    return { wallets: undefined, ceilings: undefined };
+  }
+  try {
+    const wallets = await listedWallets(connection.client, options.signal);
+    const ceilings = await launchCeilingsOf(connection.client, wallets, options.signal);
+    return { wallets, ceilings };
   } finally {
     connection.client.close();
   }
 }
 
 /**
- * `wallets.extra_launch`, `wallets.launch_calls`, `wallets.extra_bridge` and
- * `wallets.bridge_calls`: asks the running engine for its wallets once and judges them.
+ * `wallets.extra_launch`, `wallets.launch_calls`, `wallets.launch_sign_ins`,
+ * `wallets.extra_bridge` and `wallets.bridge_calls`: asks the running engine for its wallets once,
+ * and for each launch wallet's ceiling, and judges them.
  */
 export async function roleWalletFindings(options: InstallCheck): Promise<readonly CheckFinding[]> {
-  const wallets = await listedWallets(options);
-  const roles: readonly WalletRole[] = ["launch", "bridge"];
-  return roles.flatMap((role) => [
-    extraRoleWalletsOf(wallets, role),
-    roleWalletCallsOf(wallets, role),
-  ]);
+  const { wallets, ceilings } = await readWallets(options);
+  return [
+    extraRoleWalletsOf(wallets, "launch"),
+    roleWalletCallsOf(wallets, "launch"),
+    launchSignInsOf(ceilings),
+    extraRoleWalletsOf(wallets, "bridge"),
+    roleWalletCallsOf(wallets, "bridge"),
+  ];
 }

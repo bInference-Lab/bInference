@@ -56,4 +56,9 @@ export interface FakeLauncherOptions {
   readonly buildsSettings?: Readonly<Record<string, LaunchOptionValue>>;
   /** Why it cannot quote any launch now (decision 0284); it quotes when absent. */
   readonly quoteFails?: LaunchQuoteFailure;
+  /**
+   * The message its pin signs through the pin's sign-in before it uploads, as a launchpad whose
+   * API needs the launch wallet to log in (decision 0477); it logs in to nothing when absent.
+   */
+  readonly signsIn?: string;
 }

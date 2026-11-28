@@ -63,6 +63,7 @@ function strangerAccount(custody: Signer): Signer {
   return {
     account: async () => Promise.resolve({ ok: true, value: stranger }),
     signTransaction: async (request, options) => custody.signTransaction(request, options),
+    signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
   };
 }
 
@@ -70,6 +71,7 @@ function strangerAccount(custody: Signer): Signer {
 function wrongSigner(custody: Signer): Signer {
   return {
     account: async (wallet, chain, options) => custody.account(wallet, chain, options),
+    signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
     signTransaction: async (request) =>
       Promise.resolve({ ok: true, value: signFake(request.tx, "0x000000ff") }),
   };
@@ -184,6 +186,7 @@ describe("the executor on what it cannot run", () => {
         custody: () => ({
           account: async () => Promise.resolve(err("unknown_wallet")),
           signTransaction: async () => Promise.resolve(err("refused")),
+          signLaunchpadSignIn: async () => Promise.resolve(err("unknown_wallet")),
         }),
       },
       "unknown_wallet",

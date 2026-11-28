@@ -21,6 +21,7 @@ import {
   writtenPictureSchema,
   writtenWordsOf,
 } from "@binference/chain";
+import type { SignInTemplate } from "@binference/chain/sign-in";
 import { err, ok, type Result } from "@binference/core";
 import { z } from "zod";
 import { sha256HexOfBytes } from "../records/sha256-hex.js";
@@ -34,6 +35,7 @@ import {
   readLaunchSteps,
 } from "./launch-checks.js";
 import { type LaunchSetting, quotedSettingOf, settingsRefusal } from "./launch-settings.schema.js";
+import { type CustodySignIn, gateSignIn, type SignInFailure } from "./launch-sign-in-gate.js";
 import type { VenueFailure } from "./venue-host.js";
 
 /**
@@ -101,6 +103,17 @@ export interface LaunchContext {
    * lists the launchpad as one whose create call runs its first buy so (decision 0270).
    */
   readonly isFirstBuyUnbound: boolean;
+  /**
+   * The launchpad's sign-in template on the chain, from the registry (decision 0477); `undefined`
+   * for a launchpad whose API needs none, whose pin never gets a sign-in.
+   */
+  readonly signIn: SignInTemplate | undefined;
+}
+
+/** What a launch's upload sends: its picture, and the sign-in the money path bound to it. */
+export interface PinAsk {
+  readonly picture: UploadedPicture;
+  readonly signIn?: CustodySignIn;
 }
 
 const quoteAnswerSchema = z.discriminatedUnion("ok", [
@@ -169,21 +182,38 @@ export async function quoteLaunch(
 
 /**
  * Asks a launch's launchpad to upload and pin its words and picture. The launchpad gets its own
- * copy of the picture's bytes, so nothing it writes there changes the caller's.
+ * copy of the picture's bytes, so nothing it writes there changes the caller's. A launchpad with a
+ * sign-in template gets the ask's sign-in, held to that template and to this call (decision
+ * 0477); a refused or failed sign-in ends the upload with it, whatever the launchpad answers.
  */
 export async function pinLaunch(
   context: LaunchContext,
-  picture: UploadedPicture,
+  ask: PinAsk,
   call: VenueCallOptions,
-): Promise<Result<LaunchPin, "venue_down">> {
-  const { launcher } = context;
+): Promise<Result<LaunchPin, "venue_down" | SignInFailure>> {
+  const { launcher, signIn: template } = context;
   if (launcher.pin === undefined) {
     return err("venue_down");
   }
+  const { picture } = ask;
   const image = Object.freeze({ ...picture, bytes: Uint8Array.from(picture.bytes) });
   const request: LaunchPinRequest = Object.freeze({ ...context.terms, ...context.words, image });
-  const answer = await callVenue(async (signal) => launcher.pin?.(request, { signal }), call);
+  const gate =
+    template === undefined || ask.signIn === undefined
+      ? undefined
+      : gateSignIn(template, ask.signIn);
+  const signedIn = gate === undefined ? {} : { signIn: gate.signIn };
+  // The sign-in closes however the call ends, an abort among them, so a launchpad that keeps it
+  // past the call never reaches custody.
+  const answer = await callVenue(
+    async (signal) => launcher.pin?.(request, { signal, ...signedIn }),
+    call,
+  ).finally(() => gate?.close());
+  const failure = gate?.failure();
   const pin = answer.ok ? ownCopy(launchPinSchema, answer.value) : undefined;
+  if (failure !== undefined) {
+    return err(failure);
+  }
   return pin === undefined ? err("venue_down") : ok(pin);
 }
 

@@ -1,4 +1,5 @@
 import type { AuthorizeInput, SignerProcess, SignerRefusal } from "@binference/chain";
+import type { SignInAuthorizeInput } from "@binference/chain/sign-in";
 import {
   BinferenceError,
   err,
@@ -44,9 +45,9 @@ export interface SignerClientOptions {
 
 /**
  * The engine's client of the signer process: the `SignerProcess` port over the child's standard
- * input and output. `authorize` sends requests for one wallet one at a time, in call order, and
- * rejects with `signer.stopped` once the signer has stopped; the signal carries the call's
- * deadline. A call whose signal aborted before it was sent never reaches the signer.
+ * input and output. `authorize` and `authorizeSignIn` send requests for one wallet one at a time,
+ * in call order, and reject with `signer.stopped` once the signer has stopped; the signal carries
+ * the call's deadline. A call whose signal aborted before it was sent never reaches the signer.
  */
 export interface SignerClient extends SignerProcess {
   /** Closes the signer's input; the signer exits once it has answered every line it read. */
@@ -181,6 +182,25 @@ async function authorizeOnce(
   return result;
 }
 
+// A refused sign-in is logged; the launch it was for ends with its own reason, which tells the
+// owner, so it raises no notice of a trade's step.
+async function authorizeSignInOnce(
+  options: SignerClientOptions,
+  ask: Ask,
+  call: { readonly input: SignInAuthorizeInput; readonly signal: AbortSignal },
+): Promise<Result<string, SignerRefusal>> {
+  const { input } = call;
+  const asked = await ask((id) => ({ id, kind: "authorizeSignIn", ...input }), call.signal);
+  const result = refusalOf(asked);
+  if (!result.ok) {
+    options.logger.warn("signer.sign_in_refused", {
+      intentId: input.intent,
+      errorCode: `signer.${result.error}`,
+    });
+  }
+  return result;
+}
+
 /**
  * Opens the client over a started signer's standard input and output: it writes the settings
  * line, then the agent key's line, then one line per request. The agent key leaves the engine only
@@ -206,6 +226,12 @@ export async function openSignerClient(options: SignerClientOptions): Promise<Si
     authorize: async (input, { signal }) =>
       limited(async () =>
         inWalletOrder(input.wallet.id, async () => authorizeOnce(options, ask, { input, signal })),
+      ),
+    authorizeSignIn: async (input, { signal }) =>
+      limited(async () =>
+        inWalletOrder(input.wallet.id, async () =>
+          authorizeSignInOnce(options, ask, { input, signal }),
+        ),
       ),
     close: options.end,
     ended,

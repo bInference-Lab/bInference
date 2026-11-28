@@ -148,6 +148,7 @@ describe("the executor once the install's lease is lost", () => {
 function failingCustody(code: ErrorCode): (custody: Signer) => Signer {
   return (custody: Signer): Signer => ({
     account: async (wallet, chain, options) => custody.account(wallet, chain, options),
+    signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
     signTransaction: async () => {
       throw new BinferenceError({ code, message: "The signature failed." });
     },

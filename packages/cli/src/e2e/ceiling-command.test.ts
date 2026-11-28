@@ -1,4 +1,9 @@
-import { type AccountRef, accountRefSchema, assetRefSchema } from "@binference/chain";
+import {
+  type AccountRef,
+  accountRefSchema,
+  assetRefSchema,
+  chainRefSchema,
+} from "@binference/chain";
 import { bsc } from "@binference/chains";
 import {
   type FakeCeilingEditor,
@@ -39,6 +44,10 @@ afterEach(async () => {
 async function servedMachine(
   recipient: AccountRef = owner,
   dayCaps: readonly DayCapView[] = [],
+  launch: Pick<
+    NonNullable<Parameters<FakeCeilingEditor["put"]>[2]>,
+    "launchCalls" | "signIns"
+  > = {},
 ): Promise<TestMachine> {
   if (selfHosted === undefined) {
     throw new Error("Expected the self-hosted composition.");
@@ -47,7 +56,7 @@ async function servedMachine(
   const skeleton = await serveSkeleton(machine, selfHosted);
   served.push(skeleton);
   const [wallet] = (await skeleton.parts.stores.install.read(live)).wallets;
-  const calls = { contracts: [router], perTxNativeBase: 10n ** 18n, dayCaps };
+  const calls = { contracts: [router], perTxNativeBase: 10n ** 18n, dayCaps, ...launch };
   (skeleton.parts.ceilings as FakeCeilingEditor).put(wallet?.policyId ?? "", [recipient], calls);
   return machine;
 }
@@ -119,6 +128,31 @@ describe("binference ceiling", () => {
       ].join("\n"),
     );
   });
+
+  it(
+    "shows each launchpad sign-in a launch wallet may sign, after its launch calls",
+    slow,
+    async () => {
+      const signIns = [
+        {
+          chain: chainRefSchema.parse(bsc.id),
+          venue: "fourmeme",
+          prefix: "You are sign in Meme ",
+          mostBytes: 27n,
+        },
+      ];
+      const machine = await servedMachine(owner, [], { launchCalls: ["approve"], signIns });
+
+      const shown = await runOn(machine, ["ceiling"]);
+
+      expect(shown.stdout).toContain(
+        [
+          en("ceiling.launchCalls", { calls: "approve" }),
+          en("ceiling.signIn", { venue: "fourmeme", prefix: "You are sign in Meme ", bytes: "27" }),
+        ].join("\n"),
+      );
+    },
+  );
 
   it("prints the ceiling as JSON, and refuses a wallet it does not hold", slow, async () => {
     const machine = await servedMachine();

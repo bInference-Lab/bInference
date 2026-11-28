@@ -7,6 +7,7 @@ import {
   authorizeFixture,
   fixtureNowMs,
   fixtureSettings,
+  signInFixture,
   withTransaction,
 } from "../testing/sign-fixtures.js";
 import { createSignerService } from "./signer-service.js";
@@ -41,6 +42,38 @@ describe("signer service", () => {
         Buffer.from(signature, "base64"),
       ),
     ).toBe(true);
+  });
+
+  it("answers authorizeSignIn with Privy's signature over a launchpad's exact sign-in", () => {
+    const input = signInFixture();
+    const answer = service.answer(
+      formatSignerRequest({ id: "r3", kind: "authorizeSignIn", ...input }),
+    );
+    const { signature } = answer as { readonly signature: string };
+
+    expect(answer).toMatchObject({ id: "r3", ok: true });
+    expect(
+      verify(
+        "sha256",
+        authorizationPayload(input.request),
+        createPublicKey(agentKey.privateKey),
+        Buffer.from(signature, "base64"),
+      ),
+    ).toBe(true);
+  });
+
+  it("refuses a sign-in one byte past its template, and a malformed one", () => {
+    const longer = signInFixture("You are sign in Meme 6484790");
+    const { launchpad: _launchpad, ...unnamed } = signInFixture();
+    const answers = [
+      service.answer(formatSignerRequest({ id: "r4", kind: "authorizeSignIn", ...longer })),
+      service.answer(JSON.stringify({ id: "r5", kind: "authorizeSignIn", ...unnamed })),
+    ];
+
+    expect(answers).toStrictEqual([
+      { id: "r4", ok: false, refused: "rule_4" },
+      { id: "r5", ok: false, refused: "malformed" },
+    ]);
   });
 
   it.each([

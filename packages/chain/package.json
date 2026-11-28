@@ -19,6 +19,11 @@
       "types": "./dist/identity.d.mts",
       "default": "./dist/identity.mjs"
     },
+    "./sign-in": {
+      "@binference/source": "./src/sign-in.ts",
+      "types": "./dist/sign-in.d.mts",
+      "default": "./dist/sign-in.mjs"
+    },
     "./staking": {
       "@binference/source": "./src/staking.ts",
       "types": "./dist/staking.d.mts",
@@ -31,7 +36,7 @@
     }
   },
   "scripts": {
-    "build": "tsdown src/index.ts src/identity.ts src/staking.ts src/testing.ts --format esm --dts --tsconfig tsconfig.json"
+    "build": "tsdown src/index.ts src/identity.ts src/sign-in.ts src/staking.ts src/testing.ts --format esm --dts --tsconfig tsconfig.json"
   },
   "dependencies": {
     "@binference/core": "workspace:*",

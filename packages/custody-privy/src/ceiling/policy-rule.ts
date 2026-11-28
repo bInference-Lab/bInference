@@ -1,7 +1,7 @@
 import type { JsonValue } from "@binference/core";
 
 /** An operator of Privy's policy conditions that the ceiling uses. */
-export type ConditionOperator = "eq" | "in" | "lte";
+export type ConditionOperator = "eq" | "in" | "lte" | "starts_with";
 
 /** One input or output of an ABI function: its name, its Solidity type and a tuple's parts. */
 export interface AbiParameter {
@@ -54,8 +54,24 @@ export interface ReferenceCondition {
   readonly value: string;
 }
 
+/**
+ * A condition on the message of a `personal_sign` ("Policies", docs.privy.io): its decoded
+ * `content` starts with a text, compared case by case, or its `byte_length` is at most a number of
+ * bytes, written in decimal.
+ */
+interface MessageCondition {
+  readonly field_source: "message";
+  readonly field: "content" | "byte_length";
+  readonly operator: "starts_with" | "lte";
+  readonly value: string;
+}
+
 /** A condition of a ceiling rule. Every condition of a rule must hold for the rule to apply. */
-export type PolicyCondition = TransactionCondition | CalldataCondition | ReferenceCondition;
+export type PolicyCondition =
+  | TransactionCondition
+  | CalldataCondition
+  | ReferenceCondition
+  | MessageCondition;
 
 /**
  * One rule of a Privy policy, in Privy's own policy language: when every condition holds, the
@@ -65,7 +81,11 @@ export type PolicyCondition = TransactionCondition | CalldataCondition | Referen
 export interface PolicyRule {
   /** At most 50 characters, as Privy requires. */
   readonly name: string;
-  readonly method: "eth_signTransaction" | "eth_sign7702Authorization" | "exportPrivateKey";
+  readonly method:
+    | "eth_signTransaction"
+    | "eth_sign7702Authorization"
+    | "personal_sign"
+    | "exportPrivateKey";
   readonly action: "ALLOW" | "DENY";
   readonly conditions: readonly PolicyCondition[];
 }
@@ -157,4 +177,29 @@ export function onCap(cap: {
 /** A rule that allows `eth_signTransaction` when every condition holds. */
 export function allow(name: string, conditions: readonly PolicyCondition[]): PolicyRule {
   return { name, method: "eth_signTransaction", action: "ALLOW", conditions };
+}
+
+/**
+ * A rule that allows `personal_sign` of a message that starts with `prefix` and takes at most
+ * `mostBytes` bytes (decision 0477): Privy binds no more of a message, so the signer checks the
+ * rest.
+ */
+export function allowMessage(
+  name: string,
+  message: { readonly prefix: string; readonly mostBytes: bigint },
+): PolicyRule {
+  return {
+    name,
+    method: "personal_sign",
+    action: "ALLOW",
+    conditions: [
+      { field_source: "message", field: "content", operator: "starts_with", value: message.prefix },
+      {
+        field_source: "message",
+        field: "byte_length",
+        operator: "lte",
+        value: String(message.mostBytes),
+      },
+    ],
+  };
 }

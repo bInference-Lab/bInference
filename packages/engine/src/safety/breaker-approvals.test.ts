@@ -48,6 +48,7 @@ function signsFirstOnly(answer: Answer): (custody: Signer) => Signer {
       : err("refused");
   return (custody) => ({
     account: async (wallet, chain, call) => custody.account(wallet, chain, call),
+    signLaunchpadSignIn: async (request, call) => custody.signLaunchpadSignIn(request, call),
     signTransaction: async (request, call) =>
       request.step.index === 0 ? custody.signTransaction(request, call) : later,
   });

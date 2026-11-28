@@ -14,6 +14,7 @@ import {
   type RegisteredChain,
   type Venue,
 } from "@binference/chain";
+import type { SignInTemplate } from "@binference/chain/sign-in";
 import { BinferenceError, type Clock, err, type JsonValue, type Result } from "@binference/core";
 import type { LaunchTokenRequest } from "@binference/protocol";
 import { callVenue, type VenueCallOptions } from "./call-venue.js";
@@ -42,6 +43,7 @@ import {
   launchWarningsProblem,
   settingsRefusal,
 } from "./launch-settings.schema.js";
+import type { CustodySignIn, SignInFailure } from "./launch-sign-in-gate.js";
 import type { VenueFailure } from "./venue-host.js";
 
 /**
@@ -108,13 +110,20 @@ export interface LaunchHost {
   pictureBytesFor(venue: string, words: LaunchWords): number | undefined;
   /**
    * Uploads the launch's words and picture; a launchpad that cannot, or uploads nothing, is
-   * `venue_down`.
+   * `venue_down`. A launchpad whose sign-in template the registry holds on the launch's chain gets
+   * `options.signIn` for that call alone, held to the template (decision 0477); the upload ends
+   * with the first of its failures (`SignInFailure`).
    */
   pin(
     launch: HostedLaunch,
     picture: UploadedPicture,
-    options: { readonly signal: AbortSignal },
-  ): Promise<Result<LaunchPin, "venue_down">>;
+    options: { readonly signal: AbortSignal; readonly signIn?: CustodySignIn },
+  ): Promise<Result<LaunchPin, "venue_down" | SignInFailure>>;
+  /**
+   * The launchpad's sign-in template on the chain, from the registry (decision 0477), which a
+   * launch wallet's ceiling must allow; `undefined` for a launchpad whose API needs none.
+   */
+  signInOf(venue: string, chain: ChainRef): SignInTemplate | undefined;
   /** Where a pin stands; a launchpad that throws, times out or answers outside its type: pending. */
   pinStatus(
     venue: string,
@@ -153,6 +162,11 @@ export interface LaunchHostOptions {
    * None when absent.
    */
   readonly unboundFirstBuys?: ReadonlyMap<ChainRef, readonly string[]>;
+  /**
+   * On each chain, the sign-in templates of the launchpads whose API needs the launch wallet to
+   * log in, from the registry (decision 0477). None when absent.
+   */
+  readonly signIns?: ReadonlyMap<ChainRef, readonly SignInTemplate[]>;
 }
 
 // An upload carries a picture of up to 5 MiB, so it gets longer than a read: with a quote, a
@@ -211,8 +225,16 @@ function launchersOf(options: LaunchHostOptions): ReadonlyMap<string, HostedLaun
   return new Map(launchers);
 }
 
+// The launchpad's sign-in template on the chain, from the registry.
+function signInOn(
+  parts: Pick<LaunchParts, "signIns">,
+  asked: { readonly venue: string; readonly chain: ChainRef },
+): SignInTemplate | undefined {
+  return parts.signIns.get(asked.chain)?.find((template) => template.venue === asked.venue);
+}
+
 function contextOf(
-  parts: Pick<LaunchParts, "launchers" | "chains" | "unboundFirstBuys">,
+  parts: Pick<LaunchParts, "launchers" | "chains" | "unboundFirstBuys" | "signIns">,
   launch: HostedLaunch,
 ): LaunchContext | undefined {
   const item = parts.launchers.get(launch.venue);
@@ -230,7 +252,8 @@ function contextOf(
   });
   const listed = parts.unboundFirstBuys.get(chain.value.ref)?.includes(launch.venue) === true;
   const isFirstBuyUnbound = listed && item.launcher.noFirstBuyMin === true;
-  return { launcher: item.launcher, chain: chain.value, terms, words, isFirstBuyUnbound };
+  const signIn = signInOn(parts, { venue: launch.venue, chain: chain.value.ref });
+  return { launcher: item.launcher, chain: chain.value, terms, words, isFirstBuyUnbound, signIn };
 }
 
 /** What every method of the launch host reads: its launchpads, the registry and its timeout. */
@@ -238,6 +261,7 @@ interface LaunchParts {
   readonly launchers: ReadonlyMap<string, HostedLauncher>;
   readonly chains: ChainRegistry;
   readonly unboundFirstBuys: ReadonlyMap<ChainRef, readonly string[]>;
+  readonly signIns: ReadonlyMap<ChainRef, readonly SignInTemplate[]>;
   readonly callOf: (signal: AbortSignal) => VenueCallOptions;
 }
 
@@ -311,7 +335,9 @@ export function createLaunchHost(options: LaunchHostOptions): LaunchHost {
     timeoutMs: callTimeoutMs,
   });
   const unboundFirstBuys = options.unboundFirstBuys ?? new Map();
-  const parts: LaunchParts = { launchers: launchersOf(options), chains, callOf, unboundFirstBuys };
+  const signIns = options.signIns ?? new Map();
+  const launchers = launchersOf(options);
+  const parts: LaunchParts = { launchers, chains, callOf, unboundFirstBuys, signIns };
   return {
     settingsOf: (venue, chainRef, given) => settingsOn(parts, { venue, chainRef, given }),
     ...declarationsOf(parts.launchers),
@@ -320,12 +346,14 @@ export function createLaunchHost(options: LaunchHostOptions): LaunchHost {
       const run = async (context: LaunchContext) => quoteLaunch(context, callOf(signal));
       return onLaunchpad(parts, launch, { run, missing: err("no_route") });
     },
-    async pin(launch, picture, { signal }) {
+    async pin(launch, picture, { signal, signIn }) {
       signal.throwIfAborted();
       const upload = { ...callOf(signal), timeoutMs: uploadTimeoutMs };
-      const run = async (context: LaunchContext) => pinLaunch(context, picture, upload);
+      const ask = { picture, ...(signIn === undefined ? {} : { signIn }) };
+      const run = async (context: LaunchContext) => pinLaunch(context, ask, upload);
       return onLaunchpad(parts, launch, { run, missing: err("venue_down") });
     },
+    signInOf: (venue, chain) => signInOn(parts, { venue, chain }),
     async pinStatus(venue, pin, { signal }) {
       signal.throwIfAborted();
       return readPin(parts, { venue, pin }, signal);

@@ -33,6 +33,14 @@ function refOf(chainId: string): ChainRef {
   return chainRefSchema.parse(`eip155:${chainId}`);
 }
 
+// The launchpad sign-ins the rules hold, each on the chain its rule names (decision 0477).
+function signInsOf(rules: CeilingHeld): Pick<CeilingRead, "signIns"> {
+  const signIns = (rules.signIns ?? []).map(({ chainId, ...signIn }) =>
+    Object.assign({ chain: refOf(chainId) }, signIn),
+  );
+  return signIns.length === 0 ? {} : { signIns };
+}
+
 /**
  * A ceiling as the engine reads it, from its policy as Privy holds it and its rules read: each
  * contract on every chain it enables, each send recipient on the chain whose send rule lists it,
@@ -55,6 +63,7 @@ export function privyCeilingRead(
     launchCalls: rules.launchCalls,
     functions: rules.functions,
     ...(rules.ownCaps === undefined ? {} : { ownCaps: rules.ownCaps }),
+    ...signInsOf(rules),
     policy: jsonValueSchema.parse(policy),
   };
 }

@@ -174,8 +174,9 @@ The policy is the second wall ([rule 18](../ARCHITECTURE.md#rule-18)). It allows
    exception: a 0-value transfer to the wallet itself, which is how a stuck transaction is cancelled
    (spec 6, section 6). Saving an address changes the policy, so it needs the owner key
    (self-hosted) or the user's Privy sign-in (Cloud).
-6. **Signing method** `eth_signTransaction` only. No `personal_sign`, no typed data except named
-   Permit2 domains towards a registry spender, and no EIP-7702 authorization: no rule names
+6. **Signing method** `eth_signTransaction` only. No `personal_sign` but a launch wallet's
+   launchpad sign-in (below), no typed data except named Permit2 domains towards a registry
+   spender, and no EIP-7702 authorization: no rule names
    `eth_sign7702Authorization`, so Privy denies every one (Privy refuses a rule for that method
    without conditions, so the ceiling holds no `DENY` rule for it; the exact match of section 6
    refuses a ceiling that gained an allow rule).
@@ -189,7 +190,13 @@ launchpad declares on the contracts each launch makes (`Launch call <function>, 
 function by `function_name` with its JSON ABI and no `to` condition, each input the launchpad pins
 equal to `{{wallet.address}}`, at most the per-transaction cap and under the chain's 24-hour native
 cap; and, when a launchpad names a launch contract as its spender, `Launch approvals, chain <id>`:
-an `approve` with no native coin naming any spender, under each capped token's 24-hour cap. No
+an `approve` with no native coin naming any spender, under each capped token's 24-hour cap; and,
+for every launchpad the install runs whose sign-in template the chain registry holds,
+`Launch sign-in <venue>, chain <id>`: a `personal_sign` whose message `content` starts with the
+template's prefix and whose `byte_length` is at most the prefix's bytes and the most its nonce
+holds, which Privy binds and no more of a message ([decision 0477](../DECISIONS.md#d0477)); the
+read-back refuses a looser bound or any other message rule, and Privy's signature must recover to
+the launch wallet before the engine uses it. No
 agent wallet's ceiling holds a launch rule, and no ceiling lists a launch wallet as a recipient:
 saving a launch wallet's address, or making it the rescue address, is refused as
 `address.launch_wallet`, and a saved address that names one never reaches a ceiling
@@ -283,14 +290,17 @@ usable by a send 24 hours after saving, while a bridge pays it at once
 
 ### 5.1 Requests
 
-| Request     | Fields                                                                                                                                                                                                                                                | Answer          |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `publicKey` | none                                                                                                                                                                                                                                                  | `{ publicKey }` |
-| `authorize` | `wallet`, `request` (Privy method, URL, body and the `privy-` headers the signature covers), `intent`, `step`, `authorization` (a confirmation, an order, a webhook rule or the auto mode), `termsHash`, `allowed` (the registry's set for this step) | `{ signature }` |
+| Request           | Fields                                                                                                                                                                                                                                                | Answer          |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `publicKey`       | none                                                                                                                                                                                                                                                  | `{ publicKey }` |
+| `authorize`       | `wallet`, `request` (Privy method, URL, body and the `privy-` headers the signature covers), `intent`, `step`, `authorization` (a confirmation, an order, a webhook rule or the auto mode), `termsHash`, `allowed` (the registry's set for this step) | `{ signature }` |
+| `authorizeSignIn` | `wallet` (a launch wallet), `request` (Privy's `personal_sign` request), `intent` (the token launch), `launchpad` (the venue whose sign-in template the settings hold)                                                                                | `{ signature }` |
 
 Every request is a zod-checked JSON message with an `id`. Unknown requests are refused. The
 `authorize` request is one type in `@binference/chain`, which the engine, custody and the signer
-share. Privy's signature covers `{ version: 1, method, url, body, headers }` as RFC 8785 JSON,
+share, and so is `authorizeSignIn` ([decision 0477](../DECISIONS.md#d0477)). The signer's settings
+line holds the enabled chains, Privy's origin, each chain's network fee cap and the registry's
+launchpad sign-in templates on those chains. Privy's signature covers `{ version: 1, method, url, body, headers }` as RFC 8785 JSON,
 where `headers` holds `privy-app-id` and, when the request has them, `privy-idempotency-key` and
 `privy-request-expiry`, and no other header
 ([implementing signing directly](https://docs.privy.io/controls/authorization-keys/using-owners/sign/direct-implementation)).
@@ -334,7 +344,17 @@ says without checking it:
    such as a bridge deposit's output.
 4. The method is `eth_signTransaction`; no EIP-7702 authorization, no `personal_sign`, and typed
    data only for a named domain. The request carries `privy-request-expiry`, at most 5 minutes
-   from now, so no signature lasts longer.
+   from now, so no signature lasts longer. One exception comes as an `authorizeSignIn` request of
+   its own ([decision 0477](../DECISIONS.md#d0477)): a `personal_sign` of a launchpad's sign-in,
+   from a wallet whose role is `launch`, on an enabled EVM chain (else rule 1), `POST` to the
+   wallet's RPC URL with that expiry, its body exactly the SDK's `personal_sign` of a UTF-8
+   message, naming a launch intent and a launchpad whose template the settings hold on the
+   wallet's chain, the message its prefix's bytes then 1 to its most nonce bytes, each an allowed
+   character, compared as bytes. Every other personal message breaks this rule. The wallet's role,
+   the intent and the templates come from the engine, which writes the signer's settings and reads
+   the launch again before each sign-in, so the template is a wall against the engine's mistakes
+   only: against a compromised engine process, what binds a sign-in is Privy's rule, the prefix and
+   the byte bound, and it moves no funds.
 5. The fee per gas is at most the chain's network fee cap from the signer's settings, whatever
    authorized the transaction, and a chain with no cap there signs nothing ([decision
    0143](../DECISIONS.md#d0143)). `termsHash`, the hash of the request, quote and plan that run

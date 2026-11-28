@@ -3,6 +3,7 @@ import { bridgedOf, type CeilingAddresses } from "../ceiling/bridge-recipients.j
 import { callRules } from "../ceiling/build-ceiling.js";
 import type { CeilingChain, CeilingProblem, ChainAddresses } from "../ceiling/ceiling.js";
 import { readCeiling } from "../ceiling/read-ceiling.js";
+import { isSignInRule } from "../ceiling/sign-in-rules.js";
 import type { CallOptions, PrivyApi } from "../privy/privy-api.js";
 import type { PrivyId } from "../privy/privy-records.js";
 import { type PolicyRuleRef, readRuleRefs } from "../privy/privy-wire.schema.js";
@@ -35,15 +36,16 @@ export type CallsRefusal =
   | "refused";
 
 // The rules of a chain that name what a call may do: its call rules, its bridge rules and its
-// approval rule, and a launch wallet's launch call rules and approval of any spender (decisions
-// 0217 and 0302).
+// approval rule, and a launch wallet's launch call rules, approval of any spender and launchpad
+// sign-ins (decisions 0217, 0302 and 0477).
 function isCallsRule(name: string, chainId: string): boolean {
   const onChain = name.endsWith(`, chain ${chainId}`);
   const isCall = name.startsWith("Call ") || name.startsWith("Launch call ");
   const isApprovals = name === `Approvals, chain ${chainId}`;
   const isBridge = name.startsWith("Bridge ") && name.includes(`, chain ${chainId} to `);
   const isLaunchApprovals = name === `Launch approvals, chain ${chainId}`;
-  return isBridge || (onChain && (isCall || isApprovals || isLaunchApprovals));
+  const isSignIn = isSignInRule({ name }, chainId);
+  return isBridge || isSignIn || (onChain && (isCall || isApprovals || isLaunchApprovals));
 }
 
 // One chain's call and approval rules, rebuilt: written over, added or taken out by name. A chain

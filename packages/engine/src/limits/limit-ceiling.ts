@@ -92,6 +92,29 @@ export function callsOutsideCeiling(
   return calls.filter((abi) => !held.has(stableJson(abi)));
 }
 
+function isList(json: JsonValue): json is readonly JsonValue[] {
+  return Array.isArray(json);
+}
+
+// Every entry of every list a mirrored policy holds, at any depth, such as each of its rules.
+function entriesIn(policy: JsonValue): readonly JsonValue[] {
+  const own = isList(policy) ? policy : [];
+  return [...own, ...valuesOf(policy).flatMap((value) => entriesIn(value))];
+}
+
+/**
+ * Whether one rule of a wallet's ceiling, as last read back from custody, holds every text among
+ * its values, such as the prefix a launchpad's sign-in rule lets a message start with and the most
+ * bytes it lets the message take (decision 0477). A rule is an entry of a list in the policy, so
+ * two texts in two rules are not held together.
+ */
+export function ceilingRuleHolds(wallet: WalletRecord, texts: readonly string[]): boolean {
+  return entriesIn(wallet.ceiling.policy).some((rule) => {
+    const held = new Set(valuesIn(rule));
+    return texts.every((text) => held.has(stableJson(text)));
+  });
+}
+
 /**
  * The venues among `venues` that declare calls on each launch's own contracts the launch wallet's
  * ceiling, as last read back from custody, does not allow (decision 0218): its launch rules hold

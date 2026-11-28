@@ -51,6 +51,9 @@ function sdkCondition(condition: PolicyCondition) {
     const abi = condition.abi.map(sdkAbi);
     return { field_source: condition.field_source, field: condition.field, abi, operator, value };
   }
+  if (condition.field_source === "message") {
+    return { field_source: condition.field_source, field: condition.field, operator, value };
+  }
   return condition.field_source === "reference"
     ? { field_source: condition.field_source, field: condition.field, operator, value }
     : { field_source: condition.field_source, field: condition.field, operator, value };

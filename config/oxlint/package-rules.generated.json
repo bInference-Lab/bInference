@@ -15295,6 +15295,7 @@
         "packages/chain-solana/src/index.ts",
         "packages/chain/src/identity.ts",
         "packages/chain/src/index.ts",
+        "packages/chain/src/sign-in.ts",
         "packages/chain/src/staking.ts",
         "packages/chain/src/testing.ts",
         "packages/chains/src/index.ts",

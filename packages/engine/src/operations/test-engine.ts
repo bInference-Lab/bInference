@@ -19,6 +19,7 @@ import {
   createFakeSigningScheme,
   createFakeVenue,
   type FakeSigner,
+  type FakeSignInOptions,
 } from "@binference/chain/testing";
 import { createIdSource, type Id, idSchema } from "@binference/core";
 import {
@@ -169,6 +170,11 @@ export interface TestEngineOptions extends Partial<Pick<EngineOptions, OutsideSw
   readonly held?: ReadonlyMap<AccountRef, readonly Amount[]>;
   /** Wallets custody holds besides the test wallet, each with its account. */
   readonly custodyWallets?: ReadonlyMap<Id<"wal">, AccountRef>;
+  /**
+   * The launch wallets among them and the sign-in templates the registry holds, which the launch
+   * host hands a launchpad's pin and the fake custody signs (decision 0477); none when absent.
+   */
+  readonly signIns?: FakeSignInOptions;
   /** The owner's uploads, shared with the test that fills them. */
   readonly uploads?: UploadShelf;
   /** The photos the owner sent the bot, by `tg:<file id>`; none when absent. */
@@ -301,10 +307,6 @@ function walletsOf(options: TestEngineOptions) {
   return options.walletFacts?.(source) ?? source;
 }
 
-function custodyOf(options: TestEngineOptions): readonly (readonly [Id<"wal">, AccountRef])[] {
-  return [...(options.custodyWallets ?? [])];
-}
-
 // Custody's export and its removal of a signer, each only when the test gives it.
 function custodyParts(options: TestEngineOptions): Pick<EngineOptions, "exporter" | "revoker"> {
   const { exporter, revoker } = options;
@@ -339,8 +341,8 @@ function runningEngineOf(options: EngineOptions): TestRunningEngine {
 export async function startTestEngine(options: TestEngineOptions = {}): Promise<TestEngine> {
   const clock = createManualClock(testNowMs);
   const stores = createMemoryEngineStores();
-  const held = new Map([[testWallet, testAccount], ...custodyOf(options)]);
-  const custody = createFakeSigner(held);
+  const held = new Map([[testWallet, testAccount], ...(options.custodyWallets ?? [])]);
+  const custody = createFakeSigner(held, options.signIns);
   const chains = options.chains ?? testChains();
   const venues = options.venues ?? [createFakeVenue()];
   const pushes: EnginePush[] = [];

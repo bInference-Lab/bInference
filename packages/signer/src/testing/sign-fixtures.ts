@@ -5,6 +5,7 @@ import {
   chainRefSchema,
   type AuthorizeInput,
 } from "@binference/chain";
+import type { ChainSignIn, SignInAuthorizeInput } from "@binference/chain/sign-in";
 import { idSchema, type JsonValue } from "@binference/core";
 import { z } from "zod";
 import { type SignerSettings, signerSettingsSchema } from "../process/signer-settings.schema.js";
@@ -15,11 +16,24 @@ const fixtureChain: ChainRef = chainRefSchema.parse("eip155:56");
 /** The time the fixtures are signed at, epoch milliseconds. */
 export const fixtureNowMs: number = 1_800_000_000_000;
 
-/** The fixtures' signer settings: the fixture chain, Privy's API and a 1 gwei network fee cap. */
+/** The fixtures' launchpad sign-in: a prefix and a nonce of 1 to 6 decimal digits. */
+export const fixtureSignIn: ChainSignIn = {
+  chain: fixtureChain,
+  venue: "fourmeme",
+  prefix: "You are sign in Meme ",
+  nonceCharacters: "0123456789",
+  nonceMostBytes: 6,
+};
+
+/**
+ * The fixtures' signer settings: the fixture chain, Privy's API, a 1 gwei network fee cap and the
+ * fixture launchpad's sign-in.
+ */
 export const fixtureSettings: SignerSettings = {
   chains: [fixtureChain],
   privyApi: "https://api.privy.io",
   networkFeeCaps: [{ chain: fixtureChain, feePerGasBase: 10n ** 9n }],
+  signIns: [fixtureSignIn],
 };
 
 /** {@link fixtureSettings} as the settings line the signer reads first. */
@@ -104,6 +118,27 @@ export function authorizeFixture(
       spenders: [accountOn(fixtureAddresses.router)],
       recipients: [accountOn(fixtureAddresses.saved)],
     },
+  };
+}
+
+/**
+ * A sign-in rule 4 lets through: the fixture launchpad's message with a six-digit nonce, from the
+ * fixture wallet as a launch wallet, expiring one minute after {@link fixtureNowMs}.
+ */
+export function signInFixture(message = "You are sign in Meme 648479"): SignInAuthorizeInput {
+  const { wallet, request } = authorizeFixture();
+  return {
+    wallet: { ...wallet, role: "launch" },
+    request: {
+      ...request,
+      body: {
+        method: "personal_sign",
+        chain_type: "ethereum",
+        params: { message, encoding: "utf-8" },
+      },
+    },
+    intent,
+    launchpad: fixtureSignIn.venue,
   };
 }
 

@@ -5,13 +5,15 @@ import {
   type JsonValue,
   jsonValueSchema,
 } from "@binference/core";
-import { hexToBigInt, hexToNumber } from "viem";
+import { hexToBigInt, hexToBytes, hexToNumber } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { namedAggregations, recordSigned, referencesOf } from "./fake-aggregations.js";
 import { authorizingParty, type FakeParty } from "./fake-authorization.js";
 import { evaluatePolicy, type PolicyInput } from "./fake-policy-engine.js";
 import { answer, failure } from "./fake-privy-answers.js";
 import {
+  type FakeMessage,
+  fakeMessageBodySchema,
   type FakeQuantity,
   type FakeTransaction,
   fakeSignBodySchema,
@@ -67,12 +69,36 @@ function policyInputOf(wallet: FakeWallet, tx: FakeTransaction): PolicyInput {
   };
 }
 
+// The bytes Privy signs for a message: its UTF-8, or its hex decoded.
+function messageBytes(message: FakeMessage): Uint8Array {
+  return message.encoding === "hex"
+    ? hexToBytes(`0x${message.message}`)
+    : new TextEncoder().encode(message.message);
+}
+
+// A `personal_sign` request as the policy engine reads it: no transaction, its message decoded.
+function messageInputOf(wallet: FakeWallet, message: FakeMessage): PolicyInput {
+  const bytes = messageBytes(message);
+  return {
+    method: "personal_sign",
+    to: "",
+    valueWei: 0n,
+    chainId: 0n,
+    data: "0x",
+    walletAddress: wallet.address,
+    message: {
+      content: new TextDecoder().decode(bytes),
+      byteLength: BigInt(bytes.length),
+    },
+  };
+}
+
 function allowed(
   state: FakePrivyState,
   wallet: FakeWallet,
-  input: { readonly party: FakeParty; readonly tx: FakeTransaction },
+  input: { readonly party: FakeParty; readonly policyInput: PolicyInput },
 ): boolean {
-  const policyInput = policyInputOf(wallet, input.tx);
+  const { policyInput } = input;
   const references = referencesOf(state);
   return policiesFor(wallet, input.party).every((id) => {
     const policy = state.policies.get(id);
@@ -143,12 +169,40 @@ function partyOf(
     : failure(401, "zero_correct_authorization_signatures", "No valid authorization signature.");
 }
 
+/** One `personal_sign` request to a wallet: the request, its body and the wallet. */
+interface MessageAsk {
+  readonly http: HttpRequest;
+  readonly body: JsonValue;
+  readonly wallet: FakeWallet;
+}
+
+// A `personal_sign` as Privy answers it: the same authorization, then every policy that binds the
+// party must allow the message; the wallet's key signs it as EIP-191 does, and no sum records it.
+async function answerPersonalSign(
+  state: FakePrivyState,
+  ask: MessageAsk,
+  message: FakeMessage,
+): Promise<HttpResponse> {
+  const { wallet } = ask;
+  const party = partyOf(state, wallet, ask);
+  if ("status" in party) {
+    return party;
+  }
+  if (!allowed(state, wallet, { party, policyInput: messageInputOf(wallet, message) })) {
+    return failure(400, "policy_violation", "Policy violation: the request is denied.");
+  }
+  const raw = { raw: messageBytes(message) };
+  const signature = await privateKeyToAccount(wallet.privateKey).signMessage({ message: raw });
+  return answer(200, { method: "personal_sign", data: { signature, encoding: "hex" } });
+}
+
 /**
  * Answers `POST /v1/wallets/<id>/rpc` with `eth_signTransaction` as Privy does: the body must
  * parse, the expiry must not have passed, the owner or an added signer must have signed the RFC
  * 8785 payload, and every policy that binds that party must allow the transaction, the sums of
  * the aggregations it names included. Then the wallet's own key signs it, and each aggregation its
- * policies name records what the request adds.
+ * policies name records what the request adds. A `personal_sign` passes the same authorization and
+ * its policies' message rules, and records nothing.
  */
 export async function answerSignTransaction(
   state: FakePrivyState,
@@ -160,6 +214,10 @@ export async function answerSignTransaction(
     return failure(404, "not_found", "Wallet not found.");
   }
   const json = jsonValueSchema.safeParse(parseJsonText(request.body ?? ""));
+  const message = fakeMessageBodySchema.safeParse(json.data);
+  if (json.success && message.success) {
+    return answerPersonalSign(state, { http: request, body: json.data, wallet }, message.data);
+  }
   const tx = fakeSignBodySchema.safeParse(json.data);
   if (!json.success || !tx.success) {
     return failure(400, "invalid_data", "The request body does not match the schema.");
@@ -168,7 +226,7 @@ export async function answerSignTransaction(
   if ("status" in party) {
     return party;
   }
-  if (!allowed(state, wallet, { party, tx: tx.data })) {
+  if (!allowed(state, wallet, { party, policyInput: policyInputOf(wallet, tx.data) })) {
     return failure(400, "policy_violation", "Policy violation: the request is denied.");
   }
   const raw = await signed(wallet, tx.data);

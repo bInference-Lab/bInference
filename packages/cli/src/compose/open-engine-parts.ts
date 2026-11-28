@@ -47,6 +47,7 @@ import { engineEndpoint, engineLogFile } from "./engine-locations.js";
 import type { OpenedBot } from "./open-bot.js";
 import type { ProxyCell } from "./proxy-cell.js";
 import type { ReadVenues } from "./read-venues.js";
+import { selfHostedSignIns } from "./self-hosted-sign-ins.js";
 
 /** One start while its parts open: each part adds what closes it. */
 export interface Opening {
@@ -233,13 +234,14 @@ export function selfHostedUnboundFirstBuys(): ReadonlyMap<ChainRef, readonly str
 }
 
 /**
- * What the engine reads of the registry: its chains, and the launchpads whose create call runs a
- * launch's first buy with no minimum (decision 0270).
+ * What the engine reads of the registry: its chains, the launchpads whose create call runs a
+ * launch's first buy with no minimum (decision 0270), and the launchpads' sign-ins (decision
+ * 0477).
  */
 export function registryParts(
   chains: ChainRegistry,
-): Pick<ComposeEngineOptions, "chains" | "unboundFirstBuys"> {
-  return { chains, unboundFirstBuys: selfHostedUnboundFirstBuys() };
+): Pick<ComposeEngineOptions, "chains" | "unboundFirstBuys" | "signIns"> {
+  return { chains, unboundFirstBuys: selfHostedUnboundFirstBuys(), signIns: selfHostedSignIns() };
 }
 
 /** The Chainlink feeds of each chain this binference serves, as the registry names them. */

@@ -1,4 +1,9 @@
 import { type ChainRef, chainRefSchema } from "@binference/chain";
+import {
+  type ChainSignIn,
+  chainSignInSchema,
+  type ChainSignInWire,
+} from "@binference/chain/sign-in";
 import { decimalStringSchema } from "@binference/core";
 import { z } from "zod";
 
@@ -17,6 +22,11 @@ export interface SignerSettings {
    * cap here signs nothing.
    */
   readonly networkFeeCaps: readonly { readonly chain: ChainRef; readonly feePerGasBase: bigint }[];
+  /**
+   * The launchpads' sign-in templates, each on its chain, from the chain registry (decision 0477):
+   * the only personal messages the signer signs, from a launch wallet. None when absent.
+   */
+  readonly signIns?: readonly ChainSignIn[];
 }
 
 /** A {@link SignerSettings} as JSON carries it, fee caps as decimal strings. */
@@ -24,6 +34,7 @@ export interface SignerSettingsWire {
   readonly chains: readonly string[];
   readonly privyApi: string;
   readonly networkFeeCaps: readonly { readonly chain: string; readonly feePerGasBase: string }[];
+  readonly signIns?: readonly ChainSignInWire[];
 }
 
 const loopbackHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
@@ -44,6 +55,7 @@ export const signerSettingsSchema: z.ZodType<SignerSettings, SignerSettingsWire>
   networkFeeCaps: z
     .array(z.strictObject({ chain: chainRefSchema, feePerGasBase: decimalStringSchema }))
     .max(64),
+  signIns: z.array(chainSignInSchema).max(64).exactOptional(),
 });
 
 /** Reads the settings line; `undefined` for a line that is not JSON or breaks the schema. */

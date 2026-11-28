@@ -69,6 +69,7 @@ async function stuckSwap(options: BenchOptions = {}) {
 function refusingReplacements(custody: Signer): Signer {
   return {
     account: async (wallet, chain, options) => custody.account(wallet, chain, options),
+    signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
     signTransaction: async (request, options) =>
       request.step.replaces === undefined
         ? custody.signTransaction(request, options)

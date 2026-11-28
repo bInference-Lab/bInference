@@ -12,7 +12,17 @@ interface FakeAbiParameter {
 }
 
 /** The operators of Privy's conditions. */
-type FakeOperator = "eq" | "gt" | "gte" | "lt" | "lte" | "in" | "in_condition_set";
+type FakeOperator =
+  | "eq"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte"
+  | "in"
+  | "in_condition_set"
+  | "contains"
+  | "starts_with"
+  | "ends_with";
 
 /** A function of a condition's ABI, with named, typed inputs. */
 export interface FakeAbiFunction {
@@ -23,9 +33,12 @@ export interface FakeAbiFunction {
   readonly stateMutability: "pure" | "view" | "nonpayable" | "payable";
 }
 
-/** A condition on the transaction, on its decoded calldata, or on an aggregation's sum. */
+/**
+ * A condition on the transaction, on its decoded calldata, on an aggregation's sum, or on a
+ * `personal_sign` message's content or byte length.
+ */
 export interface FakeCondition {
-  readonly field_source: "ethereum_transaction" | "ethereum_calldata" | "reference";
+  readonly field_source: "ethereum_transaction" | "ethereum_calldata" | "reference" | "message";
   readonly field: string;
   readonly abi?: readonly FakeAbiFunction[];
   readonly operator: FakeOperator;
@@ -115,6 +128,30 @@ const methods = [
 ] as const;
 
 const operators = ["eq", "gt", "gte", "lt", "lte", "in", "in_condition_set"] as const;
+// A message's content takes the string operators and its byte length the numeric ones, as a
+// decimal number ("Policies", docs.privy.io).
+const contentOperators = [
+  "eq",
+  "contains",
+  "starts_with",
+  "ends_with",
+  "in",
+  "in_condition_set",
+] as const;
+const lengthOperators = ["gt", "gte", "lt", "lte"] as const;
+
+function messageConditionFits(condition: {
+  readonly field: "content" | "byte_length";
+  readonly operator: string;
+  readonly value: unknown;
+}): boolean {
+  if (condition.field === "content") {
+    return contentOperators.some((operator) => operator === condition.operator);
+  }
+  const isLength =
+    condition.operator === "eq" || lengthOperators.some((op) => op === condition.operator);
+  return isLength && typeof condition.value === "string" && /^\d+$/.test(condition.value);
+}
 function hexOf(pattern: RegExp): z.ZodType<FakeHex, string> {
   return z.string().refine((text): text is FakeHex => pattern.test(text));
 }
@@ -163,11 +200,21 @@ const conditionSchema: z.ZodType<FakeCondition> = z
       operator: z.enum(operators),
       value: z.union([z.string(), z.array(z.string())]),
     }),
+    z
+      .strictObject({
+        field_source: z.literal("message"),
+        field: z.enum(["content", "byte_length"]),
+        operator: z.enum([...contentOperators, ...lengthOperators]),
+        value: z.union([z.string(), z.array(z.string())]),
+      })
+      .refine(messageConditionFits),
   ])
   .refine(valueFits);
 
-// An aggregation's own conditions read the request, never another aggregation.
-const requestCondition = conditionSchema.refine((item) => item.field_source !== "reference");
+// An aggregation's own conditions read the transaction, never another aggregation or a message.
+const requestCondition = conditionSchema.refine(
+  (item) => item.field_source !== "reference" && item.field_source !== "message",
+);
 
 /**
  * Parses an aggregation create body: a `sum` over a rolling window of 1 to 72 hours, an ABI
@@ -260,6 +307,26 @@ export const fakeSignBodySchema: z.ZodType<FakeTransaction> = z
     }),
   })
   .transform((body) => body.params.transaction);
+
+/** A `personal_sign` body's message, as its encoding writes it. */
+export interface FakeMessage {
+  readonly message: string;
+  readonly encoding: "utf-8" | "hex";
+}
+
+/** Parses a `personal_sign` body and keeps its message. */
+export const fakeMessageBodySchema: z.ZodType<FakeMessage> = z
+  .strictObject({
+    method: z.literal("personal_sign"),
+    chain_type: z.literal("ethereum").optional(),
+    address: z.string().optional(),
+    wallet_id: z.string().optional(),
+    params: z.strictObject({
+      message: z.string(),
+      encoding: z.enum(["utf-8", "hex"]),
+    }),
+  })
+  .transform((body) => body.params);
 
 /** Parses JSON text; text that is no JSON is undefined. */
 export function parseJsonText(text: string): unknown {

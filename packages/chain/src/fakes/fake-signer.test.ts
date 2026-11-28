@@ -3,11 +3,16 @@ import { describe, expect, it } from "vitest";
 import { accountRefSchema } from "../caip/account-ref.js";
 import { assetRefSchema } from "../caip/asset-ref.js";
 import { chainRefSchema } from "../caip/chain-ref.js";
-import { signerContract, type SignerSubject } from "../contracts/signer-contract.js";
+import {
+  type SignInSubject,
+  signerContract,
+  type SignerSubject,
+} from "../contracts/signer-contract.js";
 import type { SignRequest } from "../sign-request.js";
+import type { ChainSignIn } from "../signing/sign-in-template.js";
 import type { UnsignedTx } from "../transaction.js";
 import { createFakeSigner, type FakeSigner } from "./fake-signer.js";
-import { createFakeSigningScheme } from "./fake-signing-scheme.js";
+import { createFakeSigningScheme, signInFake } from "./fake-signing-scheme.js";
 
 const wallet = "wal_0190f1c2-3b4c-7d5e-8f60-718293a4b5c6" as Id<"wal">;
 const unknownWallet = "wal_0190f1c2-3b4c-7d5e-8f60-718293a4b5c7" as Id<"wal">;
@@ -56,7 +61,42 @@ function subjectOf(signer: FakeSigner): SignerSubject {
   };
 }
 
-const fakeOf = (): FakeSigner => createFakeSigner(new Map([[wallet, account]]));
+const launchWallet = "wal_0190f1c2-3b4c-7d5e-8f60-718293a4b5c9" as Id<"wal">;
+const launchAccount = accountRefSchema.parse("fake:1:0x0000000c");
+const template: ChainSignIn = {
+  chain: tx.chain,
+  venue: "pad",
+  prefix: "Sign in to pad ",
+  nonceCharacters: "0123456789",
+  nonceMostBytes: 6,
+};
+
+const fakeOf = (): FakeSigner =>
+  createFakeSigner(
+    new Map([
+      [wallet, account],
+      [launchWallet, launchAccount],
+    ]),
+    { launchWallets: new Set([launchWallet]), signIns: [template] },
+  );
+
+const signIn: SignInSubject = {
+  request: {
+    wallet: launchWallet,
+    intent,
+    launchpad: "pad",
+    chain: tx.chain,
+    message: "Sign in to pad 123456",
+  },
+  verifies: async (signature) =>
+    Promise.resolve(signature === signInFake("Sign in to pad 123456", "0x0000000c")),
+  otherMessages: [
+    "Sign in to pad 1234567",
+    "Sign in to pad ",
+    "Sign in to pad 12a",
+    "sign in to pad 1",
+  ],
+};
 
 describe("fake signer", () => {
   it.each(
@@ -66,6 +106,7 @@ describe("fake signer", () => {
         const signer = fakeOf();
         return { ...subjectOf(signer), controls: signer };
       },
+      signIn: () => ({ ...subjectOf(fakeOf()), signIn }),
     }),
   )("follows the contract: $name", async ({ run }) => {
     await expect(run()).resolves.toBeUndefined();
@@ -87,6 +128,30 @@ describe("fake signer", () => {
     await expect(
       signer.signTransaction({ ...request, wallet: other }, live),
     ).resolves.toMatchObject({ ok: true });
+  });
+
+  it("refuses a sign-in once its owner removed the signer from the launch wallet", async () => {
+    const signer = fakeOf();
+    signer.removeFrom(launchWallet);
+    await expect(signer.signLaunchpadSignIn(signIn.request, live)).resolves.toStrictEqual({
+      ok: false,
+      error: "refused",
+    });
+  });
+
+  it("refuses a sign-in for a launchpad or on a chain it holds no template for", async () => {
+    const signer = fakeOf();
+    const answers = await Promise.all([
+      signer.signLaunchpadSignIn({ ...signIn.request, launchpad: "other" }, live),
+      signer.signLaunchpadSignIn(
+        { ...signIn.request, chain: chainRefSchema.parse("fake:2") },
+        live,
+      ),
+    ]);
+    expect(answers).toStrictEqual([
+      { ok: false, error: "refused" },
+      { ok: false, error: "unknown_wallet" },
+    ]);
   });
 
   it("signs again once its sums and its lock are cleared", async () => {

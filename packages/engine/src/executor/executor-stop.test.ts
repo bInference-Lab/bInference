@@ -51,6 +51,7 @@ function heldSender(held: Gate): (sender: RelaySender) => RelaySender {
 function heldCustody(held: Gate): (custody: Signer) => Signer {
   return (custody) => ({
     account: async (wallet, chain, call) => custody.account(wallet, chain, call),
+    signLaunchpadSignIn: async (request, call) => custody.signLaunchpadSignIn(request, call),
     async signTransaction(request, call) {
       held.arrive();
       await held.opened;

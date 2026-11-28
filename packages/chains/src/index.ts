@@ -3,6 +3,7 @@ export { baseMainnet } from "./base-mainnet.js";
 export {
   bsc,
   bscCeilingCaps,
+  bscLaunchSignIns,
   bscPoolHooks,
   bscPriceFeeds,
   bscRatePrices,

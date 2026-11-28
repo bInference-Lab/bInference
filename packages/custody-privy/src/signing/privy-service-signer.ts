@@ -200,7 +200,9 @@ function requestIdOf(ids: IdSource): string {
  * `store.lease_lost`, never retried, so the worker stops the install. `down`, or no answer within
  * 30 seconds, sends the same request id again with backoff, never once the step's authorization
  * has ended, then throws `custody.signer_down`. An answer of any other shape throws
- * `custody.service_answer_unread` and is never read as signed.
+ * `custody.service_answer_unread` and is never read as signed. It refuses every launchpad
+ * sign-in, asking nothing (decision 0477): the service signs no personal message yet, so a launch
+ * on a launchpad whose API needs one ends before its card.
  *
  * No composition root wires it yet: the hosted worker that holds install leases will.
  */
@@ -223,6 +225,11 @@ export function createPrivyServiceSigner(options: PrivyServiceSignerOptions): Si
       const body = serviceBodyOf(request, { lease: options.lease, requestId, decoded });
       const asking = { options, request, requestId, body, signal };
       return outcomeOf(asking, await ask(asking));
+    },
+    // The signer service signs no personal message yet (decision 0477).
+    async signLaunchpadSignIn(_request, { signal }) {
+      signal.throwIfAborted();
+      return Promise.resolve(err("unsupported"));
     },
   };
 }

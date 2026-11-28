@@ -5,11 +5,14 @@ import { authorizationPayload } from "../signing/authorization-payload.js";
 import type { AuthorizeInput } from "../signing/authorize-input.js";
 import type { SignerProcess } from "../signing/ports.js";
 import type { PrivyRequest } from "../signing/privy-request.js";
+import type { SignInAuthorizeInput } from "../signing/sign-in-input.js";
 
-/** A signer under test, and a request its hard rules let through. */
+/** A signer under test, and requests its hard rules let through. */
 export interface SignerProcessSubject {
   readonly signerProcess: SignerProcess;
   readonly input: AuthorizeInput;
+  /** A launchpad's sign-in its rule 4 lets through (decision 0477). */
+  readonly signIn: SignInAuthorizeInput;
 }
 
 /** Makes a fresh {@link SignerProcessSubject} for each check. */
@@ -43,9 +46,22 @@ function otherRequests(request: PrivyRequest): readonly PrivyRequest[] {
   ];
 }
 
+// A launchpad's sign-in is signed as any request is: Privy's payload, with the agent key.
+const signInCheck = (harness: SignerProcessHarness): ContractCheck => ({
+  name: "signs Privy's payload of a launchpad's sign-in with the agent key",
+  run: async () => {
+    const { signerProcess, signIn } = await harness.create();
+    const publicKey = await signerProcess.publicKey(live());
+    const answer = await signerProcess.authorizeSignIn(signIn, live());
+    assert.ok(answer.ok, `expected a signature, got ${answer.ok ? "" : answer.error}`);
+    assert.ok(verifies(publicKey, signIn.request, answer.value));
+  },
+});
+
 /** The contract every `SignerProcess` adapter passes. */
 export function signerProcessContract(harness: SignerProcessHarness): readonly ContractCheck[] {
   return [
+    signInCheck(harness),
     {
       name: "answers the agent key's public half as a P-256 key in DER SubjectPublicKeyInfo",
       run: async () => {
@@ -82,11 +98,12 @@ export function signerProcessContract(harness: SignerProcessHarness): readonly C
     {
       name: "answers and signs nothing on an aborted signal",
       run: async () => {
-        const { signerProcess, input } = await harness.create();
+        const { signerProcess, input, signIn } = await harness.create();
         const reason = new Error("stopped");
         const aborted = { signal: AbortSignal.abort(reason) };
         await assert.rejects(signerProcess.publicKey(aborted), reason);
         await assert.rejects(signerProcess.authorize(input, aborted), reason);
+        await assert.rejects(signerProcess.authorizeSignIn(signIn, aborted), reason);
       },
     },
   ];

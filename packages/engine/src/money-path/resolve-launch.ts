@@ -48,7 +48,7 @@ export interface LaunchPathOptions extends ProposalQuotaParts {
   readonly stored: StoredIntents;
   readonly agents: AgentStore;
   readonly wallets: WalletFactsSource;
-  readonly custody: Pick<Signer, "account">;
+  readonly custody: Pick<Signer, "account" | "signLaunchpadSignIn">;
   readonly chains: ChainRegistry;
   readonly policy: PolicyCheck;
   /** The USD prices a launch's pair is quoted with, for a launchpad that works from it. */

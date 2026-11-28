@@ -65,6 +65,10 @@ describe("intent reasons", () => {
       "pin_timeout",
       "upload_lost",
       "ceiling_lacks_call",
+      "sign_in_refused",
+      "sign_in_unfit",
+      "sign_in_unsupported",
+      "sign_in_failed",
       "own_wallet_recipient",
       "launch_paused",
       "start_unpriced",
@@ -128,7 +132,7 @@ describe("intent reasons", () => {
       ...fillReasons,
     ];
     expect(new Set(intentReasons)).toStrictEqual(new Set(all));
-    expect(intentReasons).toHaveLength(90);
+    expect(intentReasons).toHaveLength(94);
   });
 
   it("keeps an order's skip reasons apart from the reasons an intent stores", () => {

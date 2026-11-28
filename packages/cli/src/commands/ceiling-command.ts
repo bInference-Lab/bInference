@@ -73,9 +73,14 @@ function printCeiling(
   printCap(run, ceiling);
   printRecipients(run, ceiling);
   printDayCaps(run, ceiling);
-  // A launch wallet's widest grant comes last, in its own words (decision 0218).
+  // A launch wallet's widest grant comes last, in its own words (decision 0218), then each
+  // message it may sign (decision 0477).
   if (ceiling.launchCalls !== undefined) {
     output.say("ceiling.launchCalls", { calls: ceiling.launchCalls.join(", ") });
+  }
+  for (const signIn of ceiling.signIns ?? []) {
+    const { venue, prefix, mostBytes } = signIn;
+    output.say("ceiling.signIn", { venue, prefix, bytes: String(mostBytes) });
   }
 }
 

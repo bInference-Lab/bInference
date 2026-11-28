@@ -4,7 +4,7 @@ import { addressList } from "./address-list.js";
 import { checkedTargets } from "./bridge-rules.js";
 import { type CeilingChainLists, ceilingRules } from "./build-ceiling.js";
 import { type CallRuleLists, launchListsOf } from "./call-lists.js";
-import type { ChainAddresses, ChainCaps } from "./ceiling.js";
+import type { CeilingSignIn, ChainAddresses, ChainCaps } from "./ceiling.js";
 import {
   callIn,
   capsIn,
@@ -20,6 +20,7 @@ import {
   heldTargetsOf,
   isBridgeRuleName,
 } from "./read-bridge-rules.js";
+import { heldSignInsOf, isSignInRule } from "./sign-in-rules.js";
 
 /** The 24-hour caps a ceiling names on one chain whose rules allow calls. */
 export interface HeldCaps {
@@ -70,6 +71,28 @@ export interface CeilingHeld {
    * rule has one, as in a ceiling written before such rules existed.
    */
   readonly ownCaps?: readonly OwnCallCap[];
+  /**
+   * Each launchpad sign-in its rules let the wallet sign (decision 0477), on the chain whose rule
+   * names it: the message's prefix and its most bytes. Absent when it holds none.
+   */
+  readonly signIns?: readonly HeldSignIn[];
+}
+
+/** A launchpad sign-in a ceiling's rule allows, on the chain the rule names. */
+interface HeldSignIn extends CeilingSignIn {
+  /** The EIP-155 chain id as decimal text. */
+  readonly chainId: string;
+}
+
+// The sign-ins of every chain the rules name; undefined when one cannot be read.
+function signInsOf(
+  read: readonly HeldRule[],
+  chainIds: readonly string[],
+): readonly HeldSignIn[] | undefined {
+  const each = chainIds.map((chainId) =>
+    heldSignInsOf(read, chainId)?.map((signIn) => Object.assign({ chainId }, signIn)),
+  );
+  return each.every((item) => item !== undefined) ? each.flat() : undefined;
 }
 
 /** A function a call rule holds to a cap of its own, and that cap in native base units. */
@@ -113,10 +136,13 @@ function isCallRule(rule: HeldRule, chainId?: string, prefix = callPrefix): bool
   return rule.name.startsWith(prefix) && suffix;
 }
 
-// A rule only a launch wallet's ceiling holds: a launch call, or the approval of any spender.
+// A rule only a launch wallet's ceiling holds: a launch call, the approval of any spender, or a
+// launchpad's sign-in (decision 0477).
 function isLaunchRule(rule: HeldRule): boolean {
   return (
-    isCallRule(rule, undefined, launchCallPrefix) || rule.name.startsWith("Launch approvals, ")
+    isCallRule(rule, undefined, launchCallPrefix) ||
+    rule.name.startsWith("Launch approvals, ") ||
+    isSignInRule(rule)
   );
 }
 
@@ -171,7 +197,7 @@ function anyCallRules(read: readonly HeldRule[], chainId?: string): readonly Hel
 }
 
 // A launch wallet's launch rules on one chain, as it names them, each launch call pinning an input
-// as a built one does; none for an agent wallet's chain.
+// as a built one does, and its sign-ins (decision 0477); none for an agent wallet's chain.
 function heldLaunchOf(
   read: readonly HeldRule[],
   chainId: string,
@@ -180,18 +206,21 @@ function heldLaunchOf(
   const approvals = namedRule(read, "Launch approvals", chainId);
   const calls = rules.map(callIn);
   const parsed = calls.flatMap((call) => (call === undefined ? [] : [call]));
-  if (parsed.length !== calls.length) {
+  const signIns = heldSignInsOf(read, chainId);
+  if (parsed.length !== calls.length || signIns === undefined) {
     return undefined;
   }
-  if (rules.length === 0 && approvals === undefined) {
+  if (rules.length === 0 && approvals === undefined && signIns.length === 0) {
     return {};
   }
   const checked = launchListsOf(
     parsed.map(({ abi, walletInputs }) => ({ abi, walletInputs })),
     chainId,
   );
+  const signedIn = signIns.length === 0 ? {} : { signIns };
+  const approvesAnySpender = approvals !== undefined;
   return checked.ok
-    ? { launch: { calls: checked.value, approvesAnySpender: approvals !== undefined } }
+    ? { launch: { calls: checked.value, approvesAnySpender, ...signedIn } }
     : undefined;
 }
 
@@ -261,7 +290,7 @@ function heldCapsOf(read: readonly HeldRule[], chainIds: readonly string[]): rea
  * Reads a ceiling `buildCeiling` built back from the rules Privy holds: the chains its rules name,
  * the contracts its call rules let a call reach and the cap of the first call or launch call rule,
  * the addresses its native send rules let a send pay, the 24-hour caps of each chain whose rules
- * allow calls, and whether it is a launch wallet's.
+ * allow calls, whether it is a launch wallet's, and its launchpad sign-ins (decision 0477).
  * Rules this does not know count only for their chain. A rule it cannot read, or a cap that is no
  * quantity, makes the answer `undefined`.
  */
@@ -281,6 +310,10 @@ export function readCeiling(rules: readonly JsonValue[]): CeilingHeld | undefine
   }
   const chainIds = chainIdsOf(read);
   const caps = heldCapsOf(read, chainIds);
+  const signIns = signInsOf(read, chainIds);
+  if (signIns === undefined) {
+    return undefined;
+  }
   return {
     chainIds,
     contracts: [
@@ -305,6 +338,7 @@ export function readCeiling(rules: readonly JsonValue[]): CeilingHeld | undefine
     ],
     bridges: heldBridgesOf(read, chainIds),
     ...(ownCaps.length === 0 ? {} : { ownCaps }),
+    ...(signIns.length === 0 ? {} : { signIns }),
   };
 }
 

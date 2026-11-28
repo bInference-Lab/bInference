@@ -1,4 +1,5 @@
-import type { ChainRegistry, TxSimulator, Venue } from "@binference/chain";
+import type { ChainRef, ChainRegistry, TxSimulator, Venue } from "@binference/chain";
+import type { ChainSignIn, SignInTemplate } from "@binference/chain/sign-in";
 import { createFakeTxSimulator } from "@binference/chain/testing";
 import type { ManualClock } from "@binference/core/testing";
 import { createFakePriceSource } from "../fakes/fake-price-source.js";
@@ -51,6 +52,7 @@ export function hostsOf(
       ...(options.unboundFirstBuys === undefined
         ? {}
         : { unboundFirstBuys: options.unboundFirstBuys }),
+      signIns: signInsByChain(options.signIns?.signIns ?? []),
     }),
     launchTokenCode: async (token, { signal }) => {
       signal.throwIfAborted();
@@ -58,6 +60,17 @@ export function hostsOf(
     },
     ...(launchImages === undefined ? {} : { launchImages }),
   };
+}
+
+// Each chain's sign-in templates, as the registry lists them for the launch host.
+function signInsByChain(
+  signIns: readonly ChainSignIn[],
+): ReadonlyMap<ChainRef, readonly SignInTemplate[]> {
+  const chains = new Map<ChainRef, SignInTemplate[]>();
+  for (const { chain, ...template } of signIns) {
+    chains.set(chain, [...(chains.get(chain) ?? []), template]);
+  }
+  return chains;
 }
 
 /**

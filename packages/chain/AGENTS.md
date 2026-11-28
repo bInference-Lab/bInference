@@ -17,7 +17,10 @@ Rules for this package:
   `chainDefinitionSchema` and by its family when the registry starts.
 - `Signer` is the custody port here, so the engine and each custody adapter
   (`@binference/custody-privy`, a signer service) share it without importing each other. Its fake
-  in `@binference/chain/testing` is shaped like a signer service whose owner can remove it.
+  in `@binference/chain/testing` is shaped like a signer service whose owner can remove it. Its
+  `signLaunchpadSignIn` signs a launch wallet's launchpad sign-in (decision 0477); the template,
+  the request types and the launcher's `LaunchSignIn` are exported from
+  `@binference/chain/sign-in`, since the root entry is at its size limit.
 - The signer's `authorize` request (`AuthorizeInput`, spec 5 section 5.1), its parts and its
   `SignerProcess` port live in `src/signing/`, so the engine, `@binference/custody-privy` and
   `@binference/signer` share one shape without importing each other. `SignRequest` carries the

@@ -48,6 +48,7 @@ export function ceilingViewOf(
     recipients: read.recipients,
     dayCaps: read.dayCaps,
     ...(read.launchCalls.length === 0 ? {} : { launchCalls: read.launchCalls }),
+    ...(read.signIns === undefined ? {} : { signIns: read.signIns }),
     readAt,
   };
 }

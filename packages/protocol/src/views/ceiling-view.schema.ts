@@ -32,6 +32,21 @@ export interface DayCapView {
 }
 
 /**
+ * A launchpad sign-in a launch wallet's ceiling lets it sign (decision 0477): a personal message
+ * that starts with `prefix` and takes at most `mostBytes` bytes, which logs the wallet in to the
+ * launchpad's API and moves no funds.
+ */
+export interface CeilingSignInView {
+  /** The chain whose rule names it. */
+  readonly chain: ChainRef;
+  /** The launchpad, by its venue id. */
+  readonly venue: string;
+  readonly prefix: string;
+  /** The most bytes the message takes, its prefix's among them. */
+  readonly mostBytes: bigint;
+}
+
+/**
  * A wallet's ceiling, read back from its Privy policy: the chains and venues it may call, the
  * native value one transaction may carry, the addresses it may send to, and its 24-hour caps.
  */
@@ -51,6 +66,8 @@ export interface CeilingView {
    * agent wallet.
    */
   readonly launchCalls?: readonly string[];
+  /** A launch wallet's launchpad sign-ins (decision 0477); absent when it may sign none. */
+  readonly signIns?: readonly CeilingSignInView[];
   readonly readAt: number;
 }
 
@@ -81,6 +98,13 @@ const dayCapViewSchema: z.ZodType<DayCapView> = z.object({
   floorUsdMicros: decimalStringSchema,
 });
 
+const ceilingSignInViewSchema: z.ZodType<CeilingSignInView> = z.object({
+  chain: chainRefSchema,
+  venue: venueIdSchema,
+  prefix: z.string().min(1).max(64),
+  mostBytes: decimalStringSchema,
+});
+
 /** Parses a ceiling view. */
 export const ceilingViewSchema: z.ZodType<CeilingView> = z.object({
   wallet: protocolIdSchema("wallet"),
@@ -90,5 +114,6 @@ export const ceilingViewSchema: z.ZodType<CeilingView> = z.object({
   recipients: z.array(accountRefSchema),
   dayCaps: z.array(dayCapViewSchema).exactOptional(),
   launchCalls: z.array(z.string().min(1)).exactOptional(),
+  signIns: z.array(ceilingSignInViewSchema).max(64).exactOptional(),
   readAt: epochMsSchema,
 });

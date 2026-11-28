@@ -139,6 +139,7 @@ function strangerForSecond(custody: Signer): Signer {
         ? Promise.resolve({ ok: true, value: stranger })
         : custody.account(wallet, chain, options),
     signTransaction: async (request, options) => custody.signTransaction(request, options),
+    signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
   };
 }
 
@@ -146,6 +147,7 @@ function strangerForSecond(custody: Signer): Signer {
 function refusingStep(index: number): (custody: Signer) => Signer {
   return (custody) => ({
     account: async (wallet, chain, options) => custody.account(wallet, chain, options),
+    signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
     signTransaction: async (request, options) =>
       request.step.index === index
         ? Promise.resolve(err("refused"))
@@ -163,6 +165,8 @@ function movingAtStep(index: number) {
     },
     wrap: (custody: Signer): Signer => ({
       account: async (wallet, chain, options) => custody.account(wallet, chain, options),
+      signLaunchpadSignIn: async (request, options) =>
+        custody.signLaunchpadSignIn(request, options),
       async signTransaction(request, options) {
         if (request.step.index === index && bound.bench !== undefined) {
           await moveRescueAddress(bound.bench);
@@ -198,6 +202,7 @@ function movingAtPrepare(index: number) {
 function hangingAtStep(index: number): (custody: Signer) => Signer {
   return (custody) => ({
     account: async (wallet, chain, options) => custody.account(wallet, chain, options),
+    signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
     signTransaction: async (request, options) =>
       request.step.index === index
         ? new Promise((_, reject) => {

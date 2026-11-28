@@ -56,6 +56,19 @@ const approveSpender: FakeCondition = {
   value: rescue,
 };
 
+// A personal_sign of the content, as the fake's policy engine reads one.
+const signing = (content: string): PolicyInput => ({
+  ...input,
+  method: "personal_sign",
+  message: { content, byteLength: BigInt(new TextEncoder().encode(content).length) },
+});
+
+const message = (
+  field: "content" | "byte_length",
+  operator: FakeCondition["operator"],
+  value: string | readonly string[],
+): FakeCondition => ({ field_source: "message", field, operator, value });
+
 describe("the fake's policy engine", () => {
   it("denies a request no rule allows, and one with no rules at all", () => {
     expect(evaluatePolicy([rule("ALLOW", [on("to", "eq", unsaved)])], input)).toBe("DENY");
@@ -183,5 +196,32 @@ describe("the fake's function names, pins and references", () => {
     expect(evaluatePolicy([capRule], input, () => 101n)).toBe("DENY");
     expect(evaluatePolicy([capRule], input, () => undefined)).toBe("DENY");
     expect(evaluatePolicy([capRule], input)).toBe("DENY");
+  });
+
+  it("reads a message's content case by case and its bytes as a number", () => {
+    const signIn = rule(
+      "ALLOW",
+      [message("content", "starts_with", "Sign in "), message("byte_length", "lte", "12")],
+      "personal_sign",
+    );
+    const verdicts = ["Sign in 1234", "Sign in 12345", "sign in 1234", "Sign in \u00e9123"].map(
+      (content) => evaluatePolicy([signIn], signing(content)),
+    );
+    expect(verdicts).toStrictEqual(["ALLOW", "DENY", "DENY", "DENY"]);
+  });
+
+  it("takes every string operator on content, and meets no message condition without a message", () => {
+    const rules = [
+      rule("ALLOW", [message("content", "eq", "a")], "personal_sign"),
+      rule("ALLOW", [message("content", "contains", "bc")], "personal_sign"),
+      rule("ALLOW", [message("content", "ends_with", "yz")], "personal_sign"),
+      rule("ALLOW", [message("content", "in", ["m", "n"])], "personal_sign"),
+    ];
+    const verdicts = ["a", "abcd", "xyz", "n", "q"].map((content) =>
+      evaluatePolicy(rules, signing(content)),
+    );
+    expect(verdicts).toStrictEqual(["ALLOW", "ALLOW", "ALLOW", "ALLOW", "DENY"]);
+    const anyMethod = rule("ALLOW", [message("content", "eq", "a")], "*");
+    expect(evaluatePolicy([anyMethod], input)).toBe("DENY");
   });
 });

@@ -1,4 +1,5 @@
 import type { Amount, ChainRef, ChainRegistry, TxSimulator, Venue } from "@binference/chain";
+import type { SignInTemplate } from "@binference/chain/sign-in";
 import {
   type Clock,
   createIdSource,
@@ -70,6 +71,8 @@ export interface ComposeEngineOptions extends EngineChainParts, EngineAgentParts
    * create call with no minimum (decision 0270); none when absent.
    */
   readonly unboundFirstBuys?: ReadonlyMap<ChainRef, readonly string[]>;
+  /** The registry's launchpad sign-in templates on each chain (decision 0477); none when absent. */
+  readonly signIns?: ReadonlyMap<ChainRef, readonly SignInTemplate[]>;
   /** Every venue the engine may use; the venue host checks their declarations at once. */
   readonly venues: readonly Venue[];
   readonly simulator: Simulator;
@@ -237,10 +240,10 @@ function tradingOf(parts: EngineParts, options: ComposeEngineOptions): Trading {
     clock,
     random,
   });
-  const unbound = options.unboundFirstBuys;
   const launchHost = createLaunchHost({
     ...hosted,
-    ...(unbound === undefined ? {} : { unboundFirstBuys: unbound }),
+    unboundFirstBuys: options.unboundFirstBuys ?? new Map(),
+    signIns: options.signIns ?? new Map(),
   });
   return { host, launchHost, risk };
 }

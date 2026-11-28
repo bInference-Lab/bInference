@@ -47,6 +47,7 @@ function noticeKeysOf(bench: ExecutorBench): readonly string[] {
 function fullFrom(from: number): (custody: Signer) => Signer {
   return (custody: Signer): Signer => ({
     account: async (wallet, chain, options) => custody.account(wallet, chain, options),
+    signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
     signTransaction: async (request, options) =>
       request.step.index >= from
         ? { ok: false, error: "over_sums", sums }
@@ -56,6 +57,7 @@ function fullFrom(from: number): (custody: Signer) => Signer {
 
 const downCustody = (custody: Signer): Signer => ({
   account: async (wallet, chain, options) => custody.account(wallet, chain, options),
+  signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
   signTransaction: async () => {
     throw new BinferenceError({
       code: "custody.signer_down",

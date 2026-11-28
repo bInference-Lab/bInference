@@ -146,6 +146,7 @@ export function benchLease(loss: LossPoint): BenchLease {
   const custody = (inner: Signer) => {
     const wrapped: Signer = {
       account: async (wallet, chain, call) => inner.account(wallet, chain, call),
+      signLaunchpadSignIn: async (request, call) => inner.signLaunchpadSignIn(request, call),
       signTransaction: async (request, call) =>
         noted("custody.signTransaction", async () => inner.signTransaction(request, call)),
     };

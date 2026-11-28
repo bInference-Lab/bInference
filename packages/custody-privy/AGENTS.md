@@ -32,10 +32,16 @@ Rules for this package:
   chain's cap per call (decision 0325). A launch wallet's ceiling
   adds the launch rules (decision 0217): each call a launchpad declares on its launch contracts,
   by function name on any contract, its pinned inputs the wallet itself, and an `approve` naming
-  any spender, each under the same caps. No agent wallet's ceiling ever holds one. A bridge
-  deposit is one rule per destination chain (decision 0302): its depositor pinned, its recipient
-  among the addresses saved for that chain, the chain id and the routes' tokens in the same rule.
-  Privy reads no empty `bytes` value and has no `neq`: what it cannot bind, the signer checks. A change to `src/ceiling/`
+  any spender, each under the same caps, and one `personal_sign` rule per launchpad sign-in
+  template the registry holds (`src/ceiling/sign-in-rules.ts`, decision 0477): the message's
+  prefix and its most bytes, which is all of a message Privy binds. No agent wallet's ceiling ever
+  holds one. The `privy-owner` adapter signs a launch wallet's sign-in through the SDK's
+  `signMessage` and the signer's `authorizeSignIn`, and throws `custody.signed_other_message`
+  unless Privy's signature recovers to the wallet; the `privy-service` adapter answers
+  `unsupported` for every one.
+  A bridge deposit is one rule per destination chain (decision 0302): its depositor pinned, its
+  recipient among the addresses saved for that chain, the chain id and the routes' tokens in the
+  same rule. Privy reads no empty `bytes` value and has no `neq`: what it cannot bind, the signer checks. A change to `src/ceiling/`
   changes what every wallet may sign: the known-answer test and the property test against the fake's policy engine change with
   it, and the change needs the owner key on every existing wallet.
 - The owner key changes a ceiling's recipients only through `src/wallets/ceiling-recipients.ts`:

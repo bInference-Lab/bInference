@@ -64,3 +64,15 @@ describe("a bridge wallet's ceiling as the CLI plans it", () => {
     expect(chain?.spenders).not.toContain("0x4cD00E387622C35bDDB9b4c962C136462338BC31");
   });
 });
+
+describe("a launch wallet's ceiling as the CLI plans it", () => {
+  it("holds the fourmeme launchpad's sign-in from the registry, which no main ceiling does", () => {
+    const [launch] = draftOf(ceilingChainsOf(plans, { venues: ["kyberswap"], role: "launch" }));
+    const [main] = draftOf(ceilingChainsOf(plans, { venues: ["kyberswap", "fourmeme"] }));
+
+    expect(launch?.launch?.signIns).toStrictEqual([
+      { venue: "fourmeme", prefix: "You are sign in Meme ", mostBytes: 27n },
+    ]);
+    expect(main?.launch).toBeUndefined();
+  });
+});

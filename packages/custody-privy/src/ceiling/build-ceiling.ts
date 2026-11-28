@@ -36,6 +36,7 @@ import {
   onTransaction,
   walletAddress,
 } from "./policy-rule.js";
+import { checkedSignIns, signInRules } from "./sign-in-rules.js";
 
 /**
  * The two rules of one chain that name who a send may pay: a native send, and a token `transfer`
@@ -114,7 +115,8 @@ function callRule(lists: CeilingChainLists, call: CallRuleLists): PolicyRule {
 
 // A launch wallet's rules on one chain (decision 0217): each launch call on any contract, and an
 // `approve` with no native coin naming any spender, each under the chain's 24-hour caps. A contract
-// made with each launch has no address a rule could list, so these rules name none.
+// made with each launch has no address a rule could list, so these rules name none. Each sign-in a
+// launchpad's API needs is a `personal_sign` rule of its own (decision 0477).
 function launchRulesOf(lists: CeilingChainLists): readonly PolicyRule[] {
   const { chainId, launch } = lists;
   if (launch === undefined) {
@@ -129,7 +131,8 @@ function launchRulesOf(lists: CeilingChainLists): readonly PolicyRule[] {
     onCalldata(approveAbi, "function_name", approveAbi.name),
     ...lists.caps.approvals.map(onCap),
   ]);
-  return [...calls, ...(launch.approvesAnySpender ? [approvals] : [])];
+  const signIns = signInRules(launch.signIns ?? [], chainId);
+  return [...calls, ...(launch.approvesAnySpender ? [approvals] : []), ...signIns];
 }
 
 // The call rules, the bridge rules and the approval rule of one chain, then a launch wallet's
@@ -191,8 +194,15 @@ function launchOf(
     return ok({});
   }
   const calls = launchListsOf(chain.launch.calls, chainId);
+  const signIns = checkedSignIns(chain.launch.signIns ?? [], chainId);
+  if (!calls.ok) {
+    return calls;
+  }
+  if (!signIns.ok) {
+    return signIns;
+  }
   const { approvesAnySpender } = chain.launch;
-  return calls.ok ? ok({ launch: { calls: calls.value, approvesAnySpender } }) : calls;
+  return ok({ launch: { calls: calls.value, approvesAnySpender, ...signIns.value } });
 }
 
 // A chain's bridge targets, checked; absent when none. A target's function may not also be a plain
@@ -305,21 +315,23 @@ export function callRules(
 
 /**
  * Builds a wallet's ceiling (spec 5, section 4; decision 0149) as Privy policy rules for
- * `eth_signTransaction`, the one signing method it allows. On each enabled chain it allows: each
- * venue function its venues declare, by `function_name`, on the contracts they declare it on,
- * with at most the cap in native coin, its pinned inputs the signing wallet itself, while the
- * 24-hour native cap holds; an `approve` with no native coin to a declared spender, while each
- * capped token's 24-hour cap holds; a native send or a token `transfer` to the rescue address or
- * an address saved for that chain (decision 0313); a zero-value transfer to the wallet itself,
- * which cancels a stuck transaction. A launch wallet's chain also allows each launch call, by
- * `function_name` on any contract, its pinned inputs the wallet itself, and an `approve` with no
- * native coin naming any spender, each under the same caps (decision 0217). A bridge deposit an
- * enabled venue declares pays, on each destination, the addresses `bridged` names there that are
- * also saved for it (decision 0302). It lets the owner, never a signer, export the key. Privy
- * denies everything else, typed data, `personal_sign` and every EIP-7702 authorization among it:
- * no rule names that method, and Privy refuses a rule without conditions for it (seen on a Privy
- * app, 2026-10-11). It holds no `DENY` rule on calldata: Privy denies every transaction whose
- * calldata such a rule cannot decode, plain sends among them (seen on a Privy app, 2026-10-07).
+ * `eth_signTransaction`, the one signing method it allows but a launch wallet's sign-ins. On each
+ * enabled chain it allows: each venue function its venues declare, by `function_name`, on the
+ * contracts they declare it on, with at most the cap in native coin, its pinned inputs the signing
+ * wallet itself, while the 24-hour native cap holds; an `approve` with no native coin to a
+ * declared spender, while each capped token's 24-hour cap holds; a native send or a token
+ * `transfer` to the rescue address or an address saved for that chain (decision 0313); a
+ * zero-value transfer to the wallet itself, which cancels a stuck transaction. A launch wallet's
+ * chain also allows each launch call, by `function_name` on any contract, its pinned inputs the
+ * wallet itself, and an `approve` with no native coin naming any spender, each under the same caps
+ * (decision 0217), and a `personal_sign` of each launchpad sign-in its launch names, by its prefix
+ * and its most bytes (decision 0477). A bridge deposit an enabled venue declares pays, on each
+ * destination, the addresses `bridged` names there that are also saved for it (decision 0302). It
+ * lets the owner, never a signer, export the key. Privy denies everything else, typed data, any
+ * other `personal_sign` and every EIP-7702 authorization among it: no rule names that method, and
+ * Privy refuses a rule without conditions for it (seen on a Privy app, 2026-10-11). It holds no
+ * `DENY` rule on calldata: Privy denies every transaction whose calldata such a rule cannot decode,
+ * plain sends among them (seen on a Privy app, 2026-10-07).
  */
 export function buildCeiling(request: CeilingRequest): Result<Ceiling, CeilingProblem> {
   const recipients = recipientsOf(request);

@@ -28,8 +28,8 @@ export interface PrivyWallet {
 /** The Privy wallet behind an agent wallet, as the store keeps it; undefined for no wallet. */
 export type WalletLookup = (wallet: Id<"wal">) => PrivyWallet | undefined;
 
-// The wallet's account on a chain its ceiling enables; undefined on any other chain.
-function walletAccount(wallet: PrivyWallet, chain: ChainRef): AccountRef | undefined {
+/** The wallet's account on a chain its ceiling enables; undefined on any other chain. */
+export function walletAccount(wallet: PrivyWallet, chain: ChainRef): AccountRef | undefined {
   return wallet.chains.includes(chain)
     ? accountRefSchema.parse(`${chain}:${wallet.address}`)
     : undefined;

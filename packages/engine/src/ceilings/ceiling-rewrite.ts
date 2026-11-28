@@ -91,6 +91,16 @@ function limitsOf(caps: CeilingRead["dayCaps"]): string {
   return caps.map((cap) => `${cap.asset} ${cap.limit}`).join(",");
 }
 
+// A ceiling's launchpad sign-ins as one text, each with its chain, prefix and bytes, in a fixed
+// order (decision 0477). A prefix in another case is another sign-in, as Privy's `starts_with`
+// reads it.
+function signInsOf(read: CeilingRead): string {
+  const each = (read.signIns ?? []).map((signIn) =>
+    JSON.stringify([signIn.chain, signIn.venue, signIn.prefix, String(signIn.mostBytes)]),
+  );
+  return JSON.stringify(each.toSorted());
+}
+
 // What moved between the reads before and after: the contracts a call may reach, the cap, both.
 function kindOf(
   before: readonly HeldCeiling[],
@@ -103,12 +113,13 @@ function kindOf(
   if (caps) {
     return "dayCaps";
   }
-  // A new function on the same contracts, such as a launchpad's create call, moves the venues'
-  // calls as much as a new contract does (decision 0271).
+  // A new function on the same contracts, such as a launchpad's create call, or a launchpad's
+  // sign-in moves the venues' calls as much as a new contract does (decisions 0271 and 0477).
   const venues = pairs.some(
     ({ earlier, next }) =>
       !isSameSet(earlier.contracts, next.contracts) ||
-      !isSameSet(earlier.functions, next.functions),
+      !isSameSet(earlier.functions, next.functions) ||
+      signInsOf(earlier) !== signInsOf(next),
   );
   const cap = pairs.some(({ earlier, next }) => earlier.perTxNativeBase !== next.perTxNativeBase);
   if (venues && cap) {

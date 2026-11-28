@@ -6,7 +6,6 @@ import { planDocument } from "../intents/intent-documents.schema.js";
 import type { QuoteFailure } from "../intents/intent-reason.js";
 import { type TokenLaunchQuote, tokenLaunchQuoteDocument } from "../intents/token-launch-quote.js";
 import { statesBeforeSigning } from "../intents/transition-table.js";
-import { callsOutsideCeiling } from "../limits/limit-ceiling.js";
 import type { PolicyPass, PolicyVerdict } from "../policy/check-policy.js";
 import { throwIfLeaseLost } from "../records/lease-lost.js";
 import { minOutFloor } from "../venues/build-checks.js";
@@ -15,6 +14,7 @@ import type { LaunchSetting } from "../venues/launch-settings.schema.js";
 import { advanceIntent } from "./advance-intent.js";
 import type { Proposer } from "./create-money-path.js";
 import { followLaunchPin } from "./follow-launch-pin.js";
+import { isCeilingLacking } from "./launch-ceiling-check.js";
 import { pinWaitOf, toldIfEnded } from "./launch-ending.js";
 import { writtenPictureFit } from "./launch-image.js";
 import { launchSubjectOf } from "./launch-policy.js";
@@ -123,12 +123,14 @@ interface PictureStep {
 
 // A launchpad that writes the picture into its create call gets its bytes and uploads nothing
 // (decision 0279); one that uploads gets the metadata address and the pin its upload gave
-// (decision 0234); one that takes a link gets neither (decision 0276).
+// (decision 0234), its sign-in bound to the launch's intent (decision 0477); one that takes a link
+// gets neither (decision 0276).
 async function pictureStepOf(
   run: LaunchRun,
-  picture: ReadPicture | undefined,
+  uploading: { readonly picture: ReadPicture | undefined; readonly intent: Id<"int"> },
 ): Promise<Result<PictureStep, QuoteFailure>> {
   const { options, resolved, signal } = run;
+  const { picture, intent } = uploading;
   if (picture === undefined) {
     return ok({ build: {}, kept: {} });
   }
@@ -136,7 +138,8 @@ async function pictureStepOf(
   if (options.launch.host.picturePlace(resolved.request.venue) === "create_call") {
     return ok({ build: { picture: { contentType: image.contentType, bytes } }, kept: { image } });
   }
-  const sent = await uploadPicture(options, { hosted: hostedLaunchOf(resolved), picture }, signal);
+  const launch = { hosted: hostedLaunchOf(resolved), picture, intent, wallet: resolved.wallet };
+  const sent = await uploadPicture(options, launch, signal);
   return sent.ok ? ok({ build: { metadataUri: sent.value.metadataUri }, kept: sent.value }) : sent;
 }
 
@@ -149,7 +152,7 @@ async function pinAndBuild(
 ): Promise<Result<Built, QuoteFailure>> {
   const { options, resolved, signal } = run;
   const { request } = resolved;
-  const pictured = await pictureStepOf(run, picture);
+  const pictured = await pictureStepOf(run, { picture, intent: quoted.checked.record.id });
   if (!pictured.ok) {
     return pictured;
   }
@@ -263,17 +266,6 @@ async function upload(run: LaunchRun, quoted: Quoted): Promise<IntentSnapshot> {
     await loseUpload(run, quoted.checked).catch(() => undefined);
     throw fault;
   }
-}
-
-// Whether the launch wallet's ceiling, as last read back, lacks a call only a launch wallet makes
-// on the launchpad, such as its create call: custody would refuse the signature after the upload
-// and the card (decision 0271). A wallet the install no longer lists lacks every one.
-async function isCeilingLacking(run: LaunchRun): Promise<boolean> {
-  const { options, resolved, signal } = run;
-  const calls = options.launch.host.launchWalletCalls(resolved.request.venue);
-  const install = await options.install?.read({ signal });
-  const wallet = install?.wallets.find((item) => item.id === resolved.wallet);
-  return wallet === undefined ? calls.length > 0 : callsOutsideCeiling(wallet, calls).length > 0;
 }
 
 // A paper launch is refused by the policy with nothing read; a live one is quoted first, so the

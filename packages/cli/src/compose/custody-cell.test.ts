@@ -34,6 +34,7 @@ function opened(): OpenedCustody {
     signer: {
       account: async () => Promise.resolve(ok(account)),
       signTransaction: async () => Promise.resolve(ok(signed)),
+      signLaunchpadSignIn: async () => Promise.resolve(ok("0xsigned")),
     },
     ceilings: {
       setRecipients: async () => Promise.resolve(ok(undefined)),
@@ -107,6 +108,10 @@ describe("the custody cell", () => {
       ok: false,
       error: "refused",
     });
+    await expect(cell.signer.signLaunchpadSignIn({} as never, live())).resolves.toStrictEqual({
+      ok: false,
+      error: "refused",
+    });
     await expect(cell.ceilings.sendSigned({} as never, live())).rejects.toMatchObject({
       code: "wallet.custody_down",
     });
@@ -135,6 +140,9 @@ describe("the custody cell", () => {
     await expect(cell.signer.account(wallet, chain, live())).resolves.toStrictEqual(ok(account));
     await expect(cell.signer.signTransaction({} as never, live())).resolves.toStrictEqual(
       ok(signed),
+    );
+    await expect(cell.signer.signLaunchpadSignIn({} as never, live())).resolves.toStrictEqual(
+      ok("0xsigned"),
     );
     await expect(cell.ceilings.sendSigned({} as never, live())).resolves.toStrictEqual(
       ok(undefined),

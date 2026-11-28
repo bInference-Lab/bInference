@@ -219,7 +219,12 @@ of a launchpad that writes it in takes beside its words, or wider or taller than
 ([decision 0234](../DECISIONS.md#d0234)); `upload_lost` from `checked`, for a launch a fault or a
 stop cut short once its upload began ([decision 0237](../DECISIONS.md#d0237)); `ceiling_lacks_call`
 for a launch whose launch wallet's ceiling does not allow a call only a launch wallet makes on its
-launchpad, such as its create call, before any upload ([decision 0271](../DECISIONS.md#d0271));
+launchpad, such as its create call, or the sign-in its launchpad's API needs, before any upload
+([decision 0271](../DECISIONS.md#d0271)); `sign_in_refused`, `sign_in_unfit`,
+`sign_in_unsupported` and `sign_in_failed` from `checked`, for a launch whose launch wallet's
+sign-in to its launchpad custody or the signer refused, whose launchpad asked a message its
+template does not fit, whose custody signs no sign-in, or that got no answer at its upload
+([decision 0477](../DECISIONS.md#d0477));
 `own_wallet_recipient` for a launch whose launchpad worked out, at its quote or its build, a value
 for a setting that must be outside the install that names one of its wallets, before the upload or
 the card ([decision 0280](../DECISIONS.md#d0280)); `launch_paused` (its launchpad has paused new

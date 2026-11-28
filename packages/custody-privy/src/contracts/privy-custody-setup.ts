@@ -5,6 +5,7 @@ import {
   type SignerProcess,
   type SignRequest,
   type UnsignedTx,
+  type WalletRole,
 } from "@binference/chain";
 import {
   decodeEvmTransaction,
@@ -31,6 +32,7 @@ import {
   testLaunchCeilingRequest,
 } from "../testing/custody-fixtures.js";
 import { withCreateCall } from "../testing/launchpad-fixtures.js";
+import { withSignIn } from "../testing/sign-in-fixtures.js";
 import { createAgentWallet } from "../wallets/create-agent-wallet.js";
 import { createDayCaps } from "../wallets/create-day-caps.js";
 import type { WalletExpectation } from "../wallets/read-back.js";
@@ -109,6 +111,8 @@ export async function walletUnder(
     readonly ceiling: (caps: ChainCaps) => Ceiling;
     readonly caps: ChainCaps;
     readonly id: Id<"wal">;
+    /** The wallet's role, as the engine's store names it to the adapter; none when absent. */
+    readonly role?: WalletRole;
   },
 ): Promise<CustodySetup> {
   const { api, signerProcess, ownerKey } = subject;
@@ -129,10 +133,11 @@ export async function walletUnder(
   );
   assert.ok(created.ok, `The read-back failed: ${created.ok ? "" : created.error}`);
   const wallet = created.value;
+  const held = made.role === undefined ? wallet : { ...wallet, role: made.role };
   const signer = createPrivyOwnerSigner({
     api,
     signerProcess,
-    walletOf: (id) => (id === made.id ? wallet : undefined),
+    walletOf: (id) => (id === made.id ? held : undefined),
   });
   return { subject, wallet, expected, agentWallet: made.id, signer };
 }
@@ -148,11 +153,11 @@ async function makeWallet(subject: PrivyCustodySubject): Promise<CustodySetup> {
   return walletUnder(subject, { ceiling: testCeiling, caps: caps.value[0], id: agentWallet });
 }
 
-// The test ceiling of a launch wallet (decision 0217), with the caps given.
-// The launch wallet's ceiling: the test ceiling with its launch rules and a launchpad's create call,
-// which only a launch wallet's ceiling allows (decision 0271).
+// The launch wallet's ceiling: the test ceiling with its launch rules, a launchpad's create call,
+// which only a launch wallet's ceiling allows (decision 0271), and a launchpad's sign-in (decision
+// 0477).
 function testLaunchCeiling(caps: ChainCaps): Ceiling {
-  const built = buildCeiling(withCreateCall(testLaunchCeilingRequest(caps)));
+  const built = buildCeiling(withSignIn(withCreateCall(testLaunchCeilingRequest(caps))));
   assert.ok(built.ok);
   return built.value;
 }
@@ -161,7 +166,12 @@ function testLaunchCeiling(caps: ChainCaps): Ceiling {
 // same 24-hour caps, so the suite makes no more aggregations.
 async function makeLaunchWallet(subject: PrivyCustodySubject): Promise<CustodySetup> {
   const caps = heldCapsOf(await setUp(subject));
-  return walletUnder(subject, { ceiling: testLaunchCeiling, caps, id: launchWallet });
+  return walletUnder(subject, {
+    ceiling: testLaunchCeiling,
+    caps,
+    id: launchWallet,
+    role: "launch",
+  });
 }
 
 const setups = new WeakMap<PrivyCustodySubject, Promise<CustodySetup>>();
@@ -274,6 +284,33 @@ export async function askPrivy(
             termsHash: signing.termsHash,
             allowed: signing.allowed,
           },
+          { signal },
+        );
+        return answer.ok ? ok(answer.value) : err("refused");
+      },
+    },
+    live(),
+  );
+}
+
+/**
+ * Asks Privy itself to sign a personal message from the setup's wallet, past the adapter's and
+ * the signer's checks: the fake signer process authorizes it, so only Privy's policy decides.
+ */
+export async function askPrivyMessage(
+  setup: CustodySetup,
+  message: string,
+): Promise<Result<string, "refused" | "unknown_wallet">> {
+  const { api, signerProcess } = setup.subject;
+  const account = accountRefSchema.parse(`${testChain.ref}:${setup.wallet.address}`);
+  const wallet = { id: setup.agentWallet, custodyId: setup.wallet.id, account };
+  return api.signMessage(
+    {
+      wallet: setup.wallet.id,
+      message,
+      authorize: async (request, signal) => {
+        const answer = await signerProcess.authorizeSignIn(
+          { wallet, request, intent, launchpad: "fourmeme" },
           { signal },
         );
         return answer.ok ? ok(answer.value) : err("refused");

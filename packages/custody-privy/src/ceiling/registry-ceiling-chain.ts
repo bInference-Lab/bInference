@@ -10,9 +10,16 @@ import {
   type WalletRole,
 } from "@binference/chain";
 import { evmChainOf } from "@binference/chain-evm";
+import { type SignInTemplate, signInMostBytes } from "@binference/chain/sign-in";
 import { err, ok, type Result } from "@binference/core";
 import { abiFunctionSchema } from "./abi-function.schema.js";
-import type { CeilingCall, CeilingChainPlan, LaunchCall, LaunchCeiling } from "./ceiling.js";
+import type {
+  CeilingCall,
+  CeilingChainPlan,
+  CeilingSignIn,
+  LaunchCall,
+  LaunchCeiling,
+} from "./ceiling.js";
 import { declaredCall } from "./declared-call.js";
 import { type BridgePlan, registryBridgeDeposits } from "./registry-bridge-deposits.js";
 
@@ -202,16 +209,34 @@ function launchPartsOf(
   return ok({ calls, approves });
 }
 
+// The sign-ins of the venues given among the chain's templates, each bound to its prefix and the
+// most bytes its nonce adds (decision 0477).
+function signInsOf(
+  venues: readonly VenueDeclaration[],
+  templates: readonly SignInTemplate[],
+): readonly CeilingSignIn[] {
+  const ids = new Set(venues.map((venue) => venue.id));
+  return templates
+    .filter((template) => ids.has(template.venue))
+    .map((template) => ({
+      venue: template.venue,
+      prefix: template.prefix,
+      mostBytes: BigInt(signInMostBytes(template)),
+    }));
+}
+
 /**
  * What a launch wallet's ceiling adds on one chain (decision 0217): each call the venues given
  * declare on the contracts each of their launches makes, with its JSON ABI and the inputs it pins
- * to the wallet, and whether one names such a contract as a spender. No launch contract declared on
- * the chain adds nothing. A call that is no JSON ABI entry is `bad_call`; one that pins no input is
- * refused when the ceiling is built.
+ * to the wallet, and whether one names such a contract as a spender; and the sign-in of each venue
+ * given among the chain's templates in the registry, `signIns` (decision 0477). Nothing of these
+ * on the chain adds nothing. A call that is no JSON ABI entry is `bad_call`; one that pins no input
+ * is refused when the ceiling is built.
  */
 export function launchCeilingOf(
   chain: ChainRef,
   venues: readonly VenueDeclaration[],
+  signIns: readonly SignInTemplate[] = [],
 ): Result<LaunchCeiling | undefined, "bad_call"> {
   const calls: LaunchCall[] = [];
   let approvesAnySpender = false;
@@ -225,5 +250,9 @@ export function launchCeilingOf(
     calls.push(...parts.value.calls);
     approvesAnySpender ||= parts.value.approves;
   }
-  return ok(calls.length === 0 && !approvesAnySpender ? undefined : { calls, approvesAnySpender });
+  const signedIn = signInsOf(venues, signIns);
+  if (calls.length === 0 && !approvesAnySpender && signedIn.length === 0) {
+    return ok(undefined);
+  }
+  return ok({ calls, approvesAnySpender, ...(signedIn.length === 0 ? {} : { signIns: signedIn }) });
 }

@@ -18,6 +18,7 @@ import {
   authorizeFixture,
   fixtureSettings,
   fixtureSettingsLine,
+  signInFixture,
 } from "../testing/sign-fixtures.js";
 import { readLines } from "./read-lines.js";
 import { signerNodeArguments } from "./signer-node-arguments.js";
@@ -157,6 +158,12 @@ function lastingFixture() {
   };
 }
 
+// The fixture sign-in, expiring a minute from the real now, as the built signer reads its clock.
+function lastingSignIn() {
+  const fixture = signInFixture();
+  return { ...fixture, request: { ...fixture.request, headers: lastingFixture().request.headers } };
+}
+
 const clients: Pick<Run, "child">[] = [];
 
 // Starts the built signer and opens the engine's client over its pipes, as the engine will.
@@ -198,7 +205,11 @@ describe("the signer process started as the engine starts it", { timeout: 60_000
 
   it.each(
     signerProcessContract({
-      create: async () => ({ signerProcess: await startClient(), input: lastingFixture() }),
+      create: async () => ({
+        signerProcess: await startClient(),
+        input: lastingFixture(),
+        signIn: lastingSignIn(),
+      }),
     }),
   )("follows the SignerProcess contract: $name", async ({ run }) => {
     await expect(run()).resolves.toBeUndefined();

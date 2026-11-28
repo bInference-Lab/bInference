@@ -212,6 +212,11 @@ export function forkCustody(
       });
       return ok({ chain: request.tx.chain, raw });
     },
+    // The fork's wallets log in to no launchpad's API.
+    async signLaunchpadSignIn(_request, { signal }) {
+      signal.throwIfAborted();
+      return Promise.resolve(err("unsupported"));
+    },
     signatures: () => signatures,
   };
 }

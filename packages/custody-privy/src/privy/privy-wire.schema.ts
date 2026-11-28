@@ -51,6 +51,12 @@ const signedWire = z.object({
   encoding: z.literal("rlp"),
 });
 
+// An EIP-191 signature: r, s and v, 65 bytes as hex.
+const personalSignatureWire = z.object({
+  signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/),
+  encoding: z.literal("hex"),
+});
+
 const failureWire = z.looseObject({
   code: z.string().optional(),
   error: z.string().optional(),
@@ -229,6 +235,11 @@ export function readWalletPage(answer: unknown): boolean {
 /** Reads the signed transaction from the SDK's answer to `eth_signTransaction`. */
 export function readSignedTransaction(answer: unknown): string | undefined {
   return parsed(signedWire, answer)?.signed_transaction;
+}
+
+/** Reads the signature from the SDK's answer to `personal_sign`: 65 bytes as `0x` and hex. */
+export function readPersonalSignature(answer: unknown): string | undefined {
+  return parsed(personalSignatureWire, answer)?.signature;
 }
 
 /**

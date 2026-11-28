@@ -5,6 +5,7 @@ import type { AssetRef } from "./caip/asset-ref.js";
 import type { ChainRef } from "./caip/chain-ref.js";
 import type { DraftCall } from "./draft-call.js";
 import type { RegisteredChain } from "./registry/registered-chain.js";
+import type { LaunchpadSignInRequest } from "./sign-in-request.js";
 import type { SignOutcome } from "./sign-outcome.js";
 import type { SignRequest } from "./sign-request.js";
 import type { TokenApprovalRequest, TokenTransfer } from "./token-transfer.js";
@@ -98,6 +99,19 @@ export interface Signer {
     request: SignRequest,
     options: { readonly signal: AbortSignal },
   ): Promise<SignOutcome>;
+  /**
+   * Signs a launchpad's sign-in (decision 0477), the one personal message a wallet signs: from a
+   * launch wallet, for one token launch, when the message fits the launchpad's template in the
+   * chain's data. Answers the EIP-191 signature as its family writes it; `unknown_wallet` when the
+   * custodian holds no such wallet; `refused` when the wallet is no launch wallet, the message
+   * fits no template, or the ceiling or the signer refuses it; `unsupported` when the custodian
+   * signs no sign-in at all, as a signer service does yet. Rejects with the signal's reason once
+   * the signal aborts, and signs nothing.
+   */
+  signLaunchpadSignIn(
+    request: LaunchpadSignInRequest,
+    options: { readonly signal: AbortSignal },
+  ): Promise<Result<string, "unknown_wallet" | "refused" | "unsupported">>;
 }
 
 /** The chains binference may use, filled once by the composition root. */

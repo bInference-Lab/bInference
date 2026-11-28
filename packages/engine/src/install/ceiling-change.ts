@@ -1,6 +1,6 @@
 import type { AccountRef, ChainRef, WalletRole } from "@binference/chain";
 import { type JsonValue, jsonValueSchema, type Secret } from "@binference/core";
-import type { DayCapView } from "@binference/protocol";
+import type { CeilingSignInView, DayCapView } from "@binference/protocol";
 import { z } from "zod";
 import { epochMsSchema } from "../records/record-fields.js";
 
@@ -121,6 +121,11 @@ export interface CeilingRead {
    * with that cap in native base units; absent when none does, as in a ceiling written before.
    */
   readonly ownCaps?: readonly CallCap[];
+  /**
+   * Each launchpad sign-in a launch wallet's ceiling lets it sign (decision 0477); absent when it
+   * may sign none. A change of one is a change of the venues' calls.
+   */
+  readonly signIns?: readonly CeilingSignInView[];
   /** The ceiling as custody reports it, which a wallet's stored copy of its ceiling mirrors. */
   readonly policy: JsonValue;
 }

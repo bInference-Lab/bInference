@@ -95,6 +95,12 @@ function rigCustody(fork: Fork, asked: SignRequest[]) {
         (await each.get(request.wallet)?.signTransaction(request, call)) ?? err("unknown_wallet")
       );
     },
+    async signLaunchpadSignIn(request, call) {
+      return (
+        (await each.get(request.wallet)?.signLaunchpadSignIn(request, call)) ??
+        err("unknown_wallet")
+      );
+    },
     signatures: () => [...each.values()].reduce((sum, custody) => sum + custody.signatures(), 0),
   } satisfies Signer & { readonly signatures: () => number };
 }

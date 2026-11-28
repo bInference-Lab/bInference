@@ -80,9 +80,10 @@ export function readOf(
           })),
         }),
   });
-  const { ownCaps } = calls;
+  const { ownCaps, signIns } = calls;
   return {
     ...(ownCaps === undefined ? {} : { ownCaps }),
+    ...(signIns === undefined ? {} : { signIns }),
     chains,
     contracts,
     perTxNativeBase,

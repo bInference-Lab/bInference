@@ -48,6 +48,30 @@ interface Held {
   held: OpenedCustody | undefined;
 }
 
+// The signer of the custody held: no wallet and no signature while none is.
+function signerIn(cell: Held): CustodyCell["signer"] {
+  return {
+    async account(wallet, chain, options) {
+      options.signal.throwIfAborted();
+      return cell.held === undefined
+        ? err("unknown_wallet")
+        : cell.held.signer.account(wallet, chain, options);
+    },
+    async signTransaction(request, options) {
+      options.signal.throwIfAborted();
+      return cell.held === undefined
+        ? err("refused")
+        : cell.held.signer.signTransaction(request, options);
+    },
+    async signLaunchpadSignIn(request, options) {
+      options.signal.throwIfAborted();
+      return cell.held === undefined
+        ? err("refused")
+        : cell.held.signer.signLaunchpadSignIn(request, options);
+    },
+  };
+}
+
 // The ceilings of the custody held, refused while none is; a stored copy reads as custody's
 // adapter reads one, locked or not.
 function ceilingsIn(cell: Held, readStored: CeilingEditor["readStored"]): CeilingEditor {
@@ -83,20 +107,7 @@ function ceilingsIn(cell: Held, readStored: CeilingEditor["readStored"]): Ceilin
 export function createCustodyCell(readStored: CeilingEditor["readStored"]): CustodyCell {
   const cell: Held = { held: undefined };
   return {
-    signer: {
-      async account(wallet, chain, options) {
-        options.signal.throwIfAborted();
-        return cell.held === undefined
-          ? err("unknown_wallet")
-          : cell.held.signer.account(wallet, chain, options);
-      },
-      async signTransaction(request, options) {
-        options.signal.throwIfAborted();
-        return cell.held === undefined
-          ? err("refused")
-          : cell.held.signer.signTransaction(request, options);
-      },
-    },
+    signer: signerIn(cell),
     ceilings: ceilingsIn(cell, readStored),
     walletMaker: {
       make: async (request, options) =>

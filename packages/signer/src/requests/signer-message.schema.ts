@@ -5,6 +5,11 @@ import {
   type SignerRefusal,
   signerRefusalSchema,
 } from "@binference/chain";
+import {
+  type SignInAuthorizeInput,
+  signInAuthorizeInputSchema,
+  type SignInAuthorizeInputWire,
+} from "@binference/chain/sign-in";
 import { z } from "zod";
 
 /** Asks for the agent key's public half. */
@@ -19,8 +24,17 @@ export interface AuthorizeRequest extends AuthorizeInput {
   readonly kind: "authorize";
 }
 
+/**
+ * Asks for Privy's authorization signature over a launchpad's sign-in, a `personal_sign` request
+ * (keys spec, section 5.2, rule 4; decision 0477).
+ */
+interface AuthorizeSignInRequest extends SignInAuthorizeInput {
+  readonly id: string;
+  readonly kind: "authorizeSignIn";
+}
+
 /** A request to the signer. Every message carries an `id` its answer repeats. */
-export type SignerRequest = PublicKeyRequest | AuthorizeRequest;
+export type SignerRequest = PublicKeyRequest | AuthorizeRequest | AuthorizeSignInRequest;
 
 /**
  * The signer's answer to one request. A refused line that held no readable id is answered with
@@ -103,6 +117,12 @@ function requestOf(
       ? { ok: true, request: { id, kind } }
       : { ok: false, id, refused: "malformed" };
   }
+  if (kind === "authorizeSignIn") {
+    const signIn = signInAuthorizeInputSchema.safeParse(fields);
+    return signIn.success
+      ? { ok: true, request: { id, kind, ...signIn.data } }
+      : { ok: false, id, refused: "malformed" };
+  }
   if (kind !== "authorize") {
     return { ok: false, id, refused: "unknown_request" };
   }
@@ -114,8 +134,8 @@ function requestOf(
 
 /**
  * Reads one request line. A line that is not a JSON object with an id is an unknown request
- * answered with `id: null`; a kind other than `publicKey` and `authorize` is an unknown request; a
- * known kind that breaks its schema is malformed.
+ * answered with `id: null`; a kind other than `publicKey`, `authorize` and `authorizeSignIn` is an
+ * unknown request; a known kind that breaks its schema is malformed.
  */
 export function readSignerRequest(line: string): RequestReading {
   const envelope = envelopeSchema.safeParse(parseJson(line));
@@ -130,6 +150,11 @@ export function readSignerRequest(line: string): RequestReading {
 export function formatSignerRequest(request: SignerRequest): string {
   if (request.kind === "publicKey") {
     return JSON.stringify({ id: request.id, kind: request.kind });
+  }
+  if (request.kind === "authorizeSignIn") {
+    const { id, kind, ...signIn } = request;
+    const wire: SignInAuthorizeInputWire = z.encode(signInAuthorizeInputSchema, signIn);
+    return JSON.stringify({ id, kind, ...wire });
   }
   const { id, kind, ...input } = request;
   const wire: AuthorizeInputWire = z.encode(authorizeInputSchema, input);

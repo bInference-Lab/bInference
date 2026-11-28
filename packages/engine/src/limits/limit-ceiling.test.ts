@@ -4,11 +4,11 @@ import {
   createFakeFamily,
   createFakeSigningScheme,
 } from "@binference/chain/testing";
-import { idSchema } from "@binference/core";
+import { idSchema, type JsonValue } from "@binference/core";
 import { describe, expect, it } from "vitest";
 import { venuesIn } from "../ceilings/ceiling-view-of.js";
 import { testWalletRecord } from "../install/test-wallet-record.js";
-import { venuesOutsideCeiling } from "./limit-ceiling.js";
+import { ceilingRuleHolds, venuesOutsideCeiling } from "./limit-ceiling.js";
 
 const base = createFakeChainDefinition();
 const ref = chainRefSchema.parse(base.id);
@@ -61,5 +61,28 @@ describe("a venue inside a ceiling", () => {
     };
     expect(venuesIn(chains, read)).toStrictEqual(["fake-swap"]);
     expect(venuesIn(chains, { ...read, contracts: [] })).toStrictEqual([]);
+  });
+});
+
+// A message rule as custody stores one, each value a condition of its own.
+function messageRule(...values: readonly string[]): JsonValue {
+  return { method: "personal_sign", conditions: values.map((value) => ({ value })) };
+}
+
+describe("a rule a ceiling holds", () => {
+  it("holds texts only together in one of the policy's rules, as custody stores the rules", () => {
+    const texts = ["Sign in ", "14"];
+    const policies: readonly JsonValue[] = [
+      { rules: [messageRule("Sign in ", "14")] },
+      { rules: [messageRule("Sign in "), messageRule("14")] },
+      { rules: [messageRule("Sign in ", "13")] },
+      { rules: [] },
+    ];
+    expect(policies.map((policy) => ceilingRuleHolds(withPolicy(policy), texts))).toStrictEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 });

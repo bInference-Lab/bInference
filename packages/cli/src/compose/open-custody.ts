@@ -39,6 +39,7 @@ import { createPrivySignerRevoker } from "./privy-signer-revoker.js";
 import { createPrivyWalletExporter } from "./privy-wallet-exporter.js";
 import { createPrivyWalletMaker } from "./privy-wallet-maker.js";
 import { selfHostedCeilingAddresses } from "./self-hosted-destinations.js";
+import { signInsOn } from "./self-hosted-sign-ins.js";
 import { signedWalletsOf } from "./signed-wallets.js";
 import type { StartedSigner, StartSigner } from "./start-signer.js";
 import { ceilingCallsOn, ceilingChainsOf, heldCapsOf } from "./wallet-ceilings.js";
@@ -100,14 +101,18 @@ async function checkApp(
   }
 }
 
-/** The signer's settings line: the enabled chains, Privy's origin and each chain's fee cap. */
+/**
+ * The signer's settings line: the enabled chains, Privy's origin, each chain's fee cap and the
+ * registry's launchpad sign-ins on those chains (decision 0477).
+ */
 function signerSettingsOf(config: Pick<BinferenceConfig, "chains">): SignerSettings {
   const { enabled, maxFeePerGasGwei } = config.chains;
   const networkFeeCaps = enabled.flatMap((chain) => {
     const cap = maxFeePerGasGwei[chain];
     return cap === undefined ? [] : [{ chain, feePerGasBase: gweiToWei(cap, chain) }];
   });
-  return { chains: enabled, privyApi: privyApiOrigin, networkFeeCaps };
+  const signIns = signInsOn(enabled);
+  return { chains: enabled, privyApi: privyApiOrigin, networkFeeCaps, signIns };
 }
 
 // The signer's key's public half, or `undefined` once it failed to start or to answer.

@@ -15,6 +15,7 @@ export type {
   SignerHarness,
   SignerServiceControls,
   SignerSubject,
+  SignInSubject,
 } from "./contracts/signer-contract.js";
 export { signerProcessContract } from "./contracts/signer-process-contract.js";
 export type {
@@ -52,8 +53,8 @@ export { fakeApprovalData, fakeCallOf, fakeDraft } from "./fakes/fake-draft.js";
 export type { FakeCall } from "./fakes/fake-draft.js";
 export { createFakeFamily } from "./fakes/fake-family.js";
 export { createFakeSigner } from "./fakes/fake-signer.js";
-export type { FakeSigner } from "./fakes/fake-signer.js";
-export { createFakeSigningScheme, signFake } from "./fakes/fake-signing-scheme.js";
+export type { FakeSigner, FakeSignInOptions } from "./fakes/fake-signer.js";
+export { createFakeSigningScheme, signFake, signInFake } from "./fakes/fake-signing-scheme.js";
 export { createFakeChainDefinition } from "./fakes/fake-chain.js";
 export { createFakeLaunchpad, fakeLaunchCallAbi, fakePriceAnswer } from "./fakes/fake-launchpad.js";
 export {

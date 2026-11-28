@@ -140,12 +140,7 @@ export interface AuthorizeInput {
 
 /** An {@link AuthorizeInput} as JSON carries it. */
 export interface AuthorizeInputWire {
-  readonly wallet: {
-    readonly id: string;
-    readonly custodyId: string;
-    readonly account: string;
-    readonly role?: WalletRole;
-  };
+  readonly wallet: SignerWalletWire;
   readonly request: PrivyRequest;
   readonly intent: string;
   readonly step: SignStepWire;
@@ -189,14 +184,25 @@ const callInputCheckSchema: z.ZodType<CallInputCheck, CallInputCheck> = z.strict
 // The registry's sets are small; a longer list is a fault on the engine's side.
 const targetsSchema = z.array(accountRefSchema).max(256);
 
+/** A {@link SignerWallet} as JSON carries it. */
+export interface SignerWalletWire {
+  readonly id: string;
+  readonly custodyId: string;
+  readonly account: string;
+  readonly role?: WalletRole;
+}
+
+/** Decodes a {@link SignerWallet} from JSON, and encodes it back with `z.encode`. */
+export const signerWalletSchema: z.ZodType<SignerWallet, SignerWalletWire> = z.strictObject({
+  id: idSchema("wal"),
+  custodyId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+  account: accountRefSchema,
+  role: walletRoleSchema.exactOptional(),
+});
+
 /** Decodes an {@link AuthorizeInput} from JSON, and encodes it back with `z.encode`. */
 export const authorizeInputSchema: z.ZodType<AuthorizeInput, AuthorizeInputWire> = z.strictObject({
-  wallet: z.strictObject({
-    id: idSchema("wal"),
-    custodyId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
-    account: accountRefSchema,
-    role: walletRoleSchema.exactOptional(),
-  }),
+  wallet: signerWalletSchema,
   request: privyRequestSchema,
   intent: idSchema("int"),
   step: signStepSchema,

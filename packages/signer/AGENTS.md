@@ -19,7 +19,11 @@ The root [AGENTS.md](../../AGENTS.md) applies here. Rules for this package:
   `AuthorizeInput` of `@binference/chain`, shared with the engine and custody; the envelope,
   answers and faults have their schemas in `src/requests/`. An unknown request is refused, never
   guessed at. `openSignerClient` is the chain `SignerProcess` port and passes its suite, in
-  process and against the built signer.
+  process and against the built signer. The `authorizeSignIn` request (`SignInAuthorizeInput`) is
+  rule 4's one exception (decision 0477): `src/rules/sign-in-rule.ts` signs a launch wallet's
+  `personal_sign` only when the message fits the template the settings hold for its launchpad on
+  the wallet's chain, byte for byte, and `sign-in-rule.property.test.ts` holds it to an oracle
+  written apart. A refused sign-in is logged and raises no notice of a trade.
 - The hard rules (keys spec, section 5.2) live in `src/rules/`, one file per rule. A change to a
   rule moves its test that breaks only that rule and the oracle of
   `check-hard-rules.property.test.ts` in the same commit; the oracle is written apart from the

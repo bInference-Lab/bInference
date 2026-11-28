@@ -6,11 +6,19 @@ import type {
   SignerProcess,
   SignRequest,
 } from "@binference/chain";
+import type { LaunchpadSignInRequest } from "@binference/chain/sign-in";
 import { BinferenceError, err, ok, type Result } from "@binference/core";
 import type { PrivyApi } from "../privy/privy-api.js";
+import { checkedSignIn } from "./checked-sign-in.js";
 import { checkedSigned, isOnItsChain, readableTransaction } from "./checked-transaction.js";
 import { privyTransaction } from "./privy-transaction.js";
-import { accountOf, type PrivyWallet, signingWallet, type WalletLookup } from "./privy-wallet.js";
+import {
+  accountOf,
+  type PrivyWallet,
+  signingWallet,
+  walletAccount,
+  type WalletLookup,
+} from "./privy-wallet.js";
 
 /** What the `privy-owner` adapter is built from. */
 export interface PrivyOwnerSignerOptions {
@@ -87,10 +95,51 @@ async function signWith(signing: Signing): Promise<Result<SignedTx, "unknown_wal
   return raw.ok ? ok(checkedSigned(request, raw.value).signed) : raw;
 }
 
+// A launchpad's sign-in (decision 0477): only a launch wallet on the request's chain signs one,
+// through the signer's `authorizeSignIn`, which checks the message against the launchpad's
+// template; Privy's ceiling binds its prefix and its bytes. Privy's signature must recover to the
+// wallet before it leaves.
+async function signInWith(
+  options: PrivyOwnerSignerOptions,
+  request: LaunchpadSignInRequest,
+  signal: AbortSignal,
+): Promise<Result<string, "unknown_wallet" | "refused">> {
+  const wallet = options.walletOf(request.wallet);
+  if (wallet === undefined) {
+    return err("unknown_wallet");
+  }
+  const account = walletAccount(wallet, request.chain);
+  if (account === undefined || wallet.role !== "launch") {
+    return err("refused");
+  }
+  const signer = { id: request.wallet, custodyId: wallet.id, account, role: wallet.role };
+  const signed = await options.api.signMessage(
+    {
+      wallet: wallet.id,
+      message: request.message,
+      authorize: async (privyRequest, callSignal) => {
+        const answer = await options.signerProcess.authorizeSignIn(
+          {
+            wallet: signer,
+            request: privyRequest,
+            intent: request.intent,
+            launchpad: request.launchpad,
+          },
+          { signal: callSignal },
+        );
+        return answer.ok ? ok(checkedSignature(answer.value)) : err("refused");
+      },
+    },
+    { signal },
+  );
+  return signed.ok ? ok(checkedSignIn(request, wallet, signed.value)) : signed;
+}
+
 /**
  * Creates the `privy-owner` custody adapter: the owner's Privy app holds each agent wallet, and
  * the signer's agent key authorizes each `eth_signTransaction` request under the wallet's
- * ceiling. One call sends Privy one request and never sends it again: a lost answer throws
+ * ceiling, and a launch wallet's `personal_sign` of a launchpad's sign-in (decision 0477). One
+ * call sends Privy one request and never sends it again: a lost answer throws
  * `custody.sign_unknown`, and the engine decides what follows. A signature Privy never sent back
  * was never broadcast, since `eth_signTransaction` only signs. The signer and Privy share the
  * call's timeout. The signed bytes are checked against the request before they leave.
@@ -103,6 +152,10 @@ export function createPrivyOwnerSigner(options: PrivyOwnerSignerOptions): Signer
       signal.throwIfAborted();
       const signing = signingWallet(options.walletOf, request);
       return signing.ok ? signWith({ options, request, ...signing.value, signal }) : signing;
+    },
+    async signLaunchpadSignIn(request, { signal }) {
+      signal.throwIfAborted();
+      return signInWith(options, request, signal);
     },
   };
 }

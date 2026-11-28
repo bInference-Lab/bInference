@@ -7,6 +7,7 @@ import type { DecodedEffect } from "./decoded-effect.js";
 import type { LaunchesFound, LaunchLogsRequest } from "./launch-logs.js";
 import type { LaunchOption, LaunchOptionValue } from "./launch-option.js";
 import type { LaunchQuoteFailure, LaunchSettingsRefusal } from "./launch-refusals.js";
+import type { LaunchPinOptions } from "./launch-sign-in.js";
 import type {
   DecodedLaunch,
   LaunchBuild,
@@ -178,13 +179,12 @@ export interface Launcher {
   ): Promise<Result<LaunchQuote, LaunchQuoteFailure>>;
   /**
    * Uploads the launch's words and picture and asks the launchpad to pin them, without waiting
-   * for the pin. A launchpad that cannot take them throws. Rejects with the signal's reason once
+   * for the pin. A launchpad whose API needs the launch wallet to log in signs its sign-in with
+   * `options.signIn` (decision 0477), which a launchpad without a template in the chain's data
+   * never gets. A launchpad that cannot take them throws. Rejects with the signal's reason once
    * it aborts.
    */
-  readonly pin?: (
-    request: LaunchPinRequest,
-    options: { readonly signal: AbortSignal },
-  ) => Promise<LaunchPin>;
+  readonly pin?: (request: LaunchPinRequest, options: LaunchPinOptions) => Promise<LaunchPin>;
   /**
    * Where the pin of an upload stands, as the launchpad reports it, from the handle `pin` gave. A
    * launchpad that cannot answer throws. Rejects with the signal's reason once it aborts.

@@ -27,10 +27,10 @@ import {
   testNowMs,
   testWallet,
 } from "../intents/test-intents.js";
+import { testLaunchSimulator } from "../money-path/test-launch-simulator.js";
 import {
   testLaunch,
   testLaunchAccount,
-  testLaunchSimulator,
   testLaunchWallet,
   testPad,
 } from "../money-path/test-launches.js";

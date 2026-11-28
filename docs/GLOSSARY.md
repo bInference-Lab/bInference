@@ -281,6 +281,11 @@ new name here first, in the change that uses it.
   launchpad's contracts, uploads its words and picture, reports their pin, and builds and decodes
   the create call. A launchpad with no API for pictures uploads nothing: it takes a picture link,
   or writes a small picture into its create call. It never signs.
+- **launchpad sign-in**: the one personal message a launch wallet signs, to log in to a launchpad's
+  API before a launch's upload, such as four.meme's `You are sign in Meme {nonce}`. The chain
+  registry holds its template (the prefix, and the nonce's characters and most bytes); the signer
+  signs only a message that fits it, and the launch wallet's ceiling allows only its prefix and
+  bytes.
 - **launch draft**: a token launch the agent suggests with `launch/draft`, held 10 minutes; the
   owner starts it with Start launch in Telegram, and its card follows. The agent never starts a
   launch itself.
@@ -1065,6 +1070,7 @@ it. Write Chinese the way Binance's own Chinese docs do:
 | bridge wallet                            | 跨链钱包               | Deposits into Relay                  |
 | extra bridge wallet                      | 额外的跨链钱包         | Nothing runs from it                 |
 | pin (a launch's picture and words)       | 固定                   | The launchpad's storage keeps it     |
+| launchpad sign-in                        | 发射台登录             | A launch wallet's one message        |
 | picture link                             | 图片地址               | The owner hosts it                   |
 | launch draft                             | 发射草稿               | The agent suggests, the owner starts |
 | launch fee                               | 发射手续费             | Paid with the create call            |

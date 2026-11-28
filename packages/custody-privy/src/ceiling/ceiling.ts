@@ -25,13 +25,28 @@ export interface CeilingCall {
 export type LaunchCall = Omit<CeilingCall, "contract" | "maxValueBase">;
 
 /**
+ * A launchpad's sign-in a launch wallet's ceiling allows (decision 0477): a `personal_sign` of a
+ * message that starts with the prefix and takes at most `mostBytes` bytes.
+ */
+export interface CeilingSignIn {
+  /** The launchpad, by its venue id, which names its rule. */
+  readonly venue: string;
+  readonly prefix: string;
+  /** The most bytes the message takes: its prefix's and the most its nonce holds. */
+  readonly mostBytes: bigint;
+}
+
+/**
  * What a launch wallet's ceiling allows on one chain beyond an agent wallet's (decision 0217): the
  * launch calls, each on any contract, and, when a launchpad names a launch contract as a spender,
- * an `approve` naming any spender. Every launch rule holds the chain's 24-hour caps.
+ * an `approve` naming any spender. Every launch rule holds the chain's 24-hour caps. A launchpad
+ * whose API needs the wallet to log in adds its sign-in (decision 0477), which moves nothing.
  */
 export interface LaunchCeiling {
   readonly calls: readonly LaunchCall[];
   readonly approvesAnySpender: boolean;
+  /** The sign-ins of the chain's launchpads whose API needs one; none when absent. */
+  readonly signIns?: readonly CeilingSignIn[];
 }
 
 /** One rolling 24-hour cap: the Privy aggregation that sums it, and the most the sum may reach. */
@@ -173,7 +188,8 @@ export interface Ceiling {
 /**
  * Why a ceiling cannot be built from a request: no or a repeated chain; a malformed address or
  * more than Privy lists; a negative cap; a call whose function name is too long for a rule name
- * or whose wallet input is no address input, or a launch call that pins none; two calls of one
+ * or whose wallet input is no address input, a launch call that pins none, or a sign-in whose
+ * rule name is too long, that repeats a launchpad or bounds no byte past its prefix; two calls of one
  * name that differ; a cap whose aggregation is no Privy id; more aggregations than Privy keeps for
  * an app; a bridge target whose inputs are not the function's, that repeats a destination, names no
  * recipient or token, or whose rule name passes Privy's 50 characters; a bridge route whose token

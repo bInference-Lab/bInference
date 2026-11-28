@@ -52,6 +52,8 @@ export interface FakeCalls {
   readonly functions?: readonly string[];
   /** The functions its call rules hold to caps of their own; none if absent. */
   readonly ownCaps?: readonly CallCap[];
+  /** A launch wallet's launchpad sign-ins (decision 0477); none if absent. */
+  readonly signIns?: CeilingRead["signIns"];
 }
 
 /** A ceiling editor in memory, whose ceilings a test sets up and reads. */

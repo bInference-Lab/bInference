@@ -35,7 +35,7 @@ import {
   type RuleRefusal,
 } from "./rule-update.js";
 import { sdkRule } from "./sdk-rule.js";
-import { signWith } from "./sign-transaction.js";
+import { signMessageWith, signWith } from "./sign-transaction.js";
 import {
   exportWallet,
   type SealedWalletKey,
@@ -94,6 +94,15 @@ export interface SignTransactionRequest {
   ) => Promise<Result<string, "refused">>;
 }
 
+/** One `personal_sign` request of a UTF-8 message (decision 0477), and who authorizes it. */
+export interface SignMessageRequest {
+  readonly wallet: PrivyId;
+  /** The message; one that starts with `0x` is refused, as the SDK would send it as hex. */
+  readonly message: string;
+  /** As {@link SignTransactionRequest.authorize}. */
+  readonly authorize: SignTransactionRequest["authorize"];
+}
+
 /**
  * Privy's API for one app, through Privy's official Node SDK: key quorums, policies and their
  * rules, wallets and signing. Every answer passes a schema; an answer of another shape throws
@@ -135,6 +144,16 @@ export interface PrivyApi {
    */
   signTransaction(
     request: SignTransactionRequest,
+    options: CallOptions,
+  ): Promise<Result<string, "refused" | "unknown_wallet">>;
+  /**
+   * Asks Privy to sign one personal message in UTF-8, once, as `personal_sign` with a
+   * `privy-request-expiry` five minutes ahead (decision 0477). Answers the EIP-191 signature, `0x`
+   * and 130 hex digits; `refused` when the signer, Privy's policy or its authorization check
+   * refused; `unknown_wallet` when Privy holds no such wallet.
+   */
+  signMessage(
+    request: SignMessageRequest,
     options: CallOptions,
   ): Promise<Result<string, "refused" | "unknown_wallet">>;
   /**
@@ -310,6 +329,7 @@ export function createPrivyApi(options: PrivyApiOptions): PrivyApi {
         { reader: readWallet, signal },
       ),
     signTransaction: async (request, { signal }) => signWith(settings, request, signal),
+    signMessage: async (request, { signal }) => signMessageWith(settings, request, signal),
     changeRule: async (change, { authorization, signal }) =>
       changeRule(settings, change, { authorization, signal }),
     ruleChangeRequest: (change) => ruleChangeRequest(settings, change),

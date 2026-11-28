@@ -107,6 +107,7 @@ function racedTo(state: string): (store: IntentStore) => IntentStore {
 function hangingAt(index: number): (custody: Signer) => Signer {
   return (custody) => ({
     account: async (wallet, chain, options) => custody.account(wallet, chain, options),
+    signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
     async signTransaction(request, options) {
       if (request.step.index !== index) {
         return custody.signTransaction(request, options);

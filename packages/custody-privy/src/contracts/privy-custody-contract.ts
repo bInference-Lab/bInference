@@ -34,6 +34,7 @@ import {
   type TestCall,
   unsignedCall,
 } from "./privy-custody-setup.js";
+import { signInChecks } from "./sign-in-checks.js";
 import { signerChecks } from "./wallet-signer-checks.js";
 
 const { router, permit2, rescue, saved, unsaved, token, unlisted } = testAddresses;
@@ -231,6 +232,7 @@ export function privyCustodyContract(harness: PrivyCustodyHarness): readonly Con
     ...recipientChecks(harness),
     ...signerChecks(harness),
     ...launchWalletChecks(harness),
+    ...signInChecks(harness),
     ...bridgeStakingChecks(harness),
     ...bridgeWalletChecks(harness),
     ...bridgeChangeChecks(harness),

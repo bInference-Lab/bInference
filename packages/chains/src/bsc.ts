@@ -5,6 +5,7 @@ import type {
   PriceFeedDefinition,
   RatePriceDefinition,
 } from "@binference/chain";
+import type { SignInTemplate } from "@binference/chain/sign-in";
 import { registryEntryMakers } from "./entries/registry-entry-makers.js";
 import { bscLaunchpadContracts } from "./launchpads/bsc-launchpads.js";
 
@@ -321,6 +322,21 @@ export const bscPoolHooks: readonly PoolHookDefinition[] = [
  * on 2026-10-20. Only these may launch with a first buy that carries no minimum.
  */
 export const bscUnboundFirstBuys: readonly string[] = ["flap"];
+
+/**
+ * The sign-ins of the launchpads on BSC whose API needs the launch wallet to log in before it
+ * uploads (decision 0477): four.meme's `You are sign in Meme {nonce}`, from its create guide, read
+ * on 2026-11-28. Its API gave a nonce of six decimal digits to each of 15 fresh addresses that
+ * day, the same one again for the same address.
+ */
+export const bscLaunchSignIns: readonly SignInTemplate[] = [
+  {
+    venue: "fourmeme",
+    prefix: "You are sign in Meme ",
+    nonceCharacters: "0123456789",
+    nonceMostBytes: 6,
+  },
+];
 
 /**
  * BSC's standard Chainlink USD feeds, 8 decimals each, with the heartbeat Chainlink publishes.

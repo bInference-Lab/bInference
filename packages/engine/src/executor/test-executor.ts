@@ -129,6 +129,7 @@ export interface BenchOptions {
 function countingSigner(custody: Signer, note: (request: SignRequest) => void) {
   const counting: Signer = {
     account: async (wallet, chain, options) => custody.account(wallet, chain, options),
+    signLaunchpadSignIn: async (request, options) => custody.signLaunchpadSignIn(request, options),
     async signTransaction(request, options) {
       note(request);
       return custody.signTransaction(request, options);

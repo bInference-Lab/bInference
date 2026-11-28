@@ -49,6 +49,8 @@ export function createTestSigner(hold?: Promise<void>): TestSigner {
         publicKey: async () => Promise.resolve(publicKey),
         authorize: async (input) =>
           Promise.resolve(ok(signAuthorization(privateKey, input.request))),
+        authorizeSignIn: async (input) =>
+          Promise.resolve(ok(signAuthorization(privateKey, input.request))),
       },
       stopped,
       stop: async () => {

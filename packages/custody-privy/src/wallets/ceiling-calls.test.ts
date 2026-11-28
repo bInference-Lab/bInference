@@ -1,7 +1,7 @@
 import { err, ok } from "@binference/core";
 import { describe, expect, it } from "vitest";
 import type { CeilingChain } from "../ceiling/ceiling.js";
-import { readCeiling } from "../ceiling/read-ceiling.js";
+import { isBuiltCeiling, readCeiling } from "../ceiling/read-ceiling.js";
 import { setUp } from "../contracts/privy-custody-setup.js";
 import { isPrivyId, type PrivyId } from "../privy/privy-records.js";
 import {
@@ -15,6 +15,7 @@ import {
   createFakeCustodySubject,
   type FakeCustodySubject,
 } from "../testing/fake-custody-subject.js";
+import { testSignIn } from "../testing/sign-in-fixtures.js";
 import { setCeilingCalls } from "./ceiling-calls.js";
 import type { OwnerAuthorize } from "./rule-plans.js";
 
@@ -33,6 +34,12 @@ interface Made {
   readonly policy: PrivyId;
   /** The ceiling's chain with its own caps, the cap and the calls given. */
   readonly chainWith: (calls: CeilingChain["calls"], cap: bigint) => CeilingChain;
+}
+
+// Whether the policy's rules read back as a ceiling custody builds.
+async function isBuilt(subject: FakeCustodySubject, policy: PrivyId): Promise<boolean> {
+  const held = await subject.api.policy(policy, live);
+  return held.ok && isBuiltCeiling(held.value.rules);
 }
 
 // The test wallet's ceiling on the fake Privy, owned by the subject's owner key.
@@ -122,6 +129,23 @@ describe("the contract calls of a ceiling", () => {
       call(subject),
     );
     expect(await heldOf(subject, policy)).toMatchObject({ isLaunch: false });
+  });
+
+  it("write a launchpad's sign-in over its rule each time, and take it out with the launchpad", async () => {
+    const { subject, policy, chainWith } = await made();
+    const signIn = { ...testLaunch, signIns: [testSignIn] };
+    const launch = { ...chainWith(testCalls, oneBnbWei), launch: signIn };
+    const signIns = async () =>
+      (await namesOf(subject, policy)).filter((rule) => rule.includes('"name":"Launch sign-in '));
+    const built = async () => isBuilt(subject, policy);
+
+    await setCeilingCalls(subject.api, { policy, chains: [launch] }, call(subject));
+    await setCeilingCalls(subject.api, { policy, chains: [launch] }, call(subject));
+    expect([(await signIns()).length, await built()]).toStrictEqual([1, true]);
+
+    const unsigned = { ...chainWith(testCalls, oneBnbWei), launch: testLaunch };
+    await setCeilingCalls(subject.api, { policy, chains: [unsigned] }, call(subject));
+    expect([await signIns(), await built()]).toStrictEqual([[], true]);
   });
 
   it("change nothing for another key, an unknown policy or a chain it does not enable", async () => {

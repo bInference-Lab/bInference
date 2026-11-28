@@ -1,10 +1,13 @@
-import type { JsonValue } from "@binference/core";
+import { type JsonValue, jsonValueSchema } from "@binference/core";
 import { describe, expect, it } from "vitest";
-import { policyRuleJson } from "../ceiling/policy-rule.js";
+import { buildCeiling } from "../ceiling/build-ceiling.js";
+import type { Ceiling } from "../ceiling/ceiling.js";
+import { allowMessage, policyRuleJson } from "../ceiling/policy-rule.js";
 import { testCeiling } from "../contracts/privy-custody-setup.js";
 import type { KeyQuorum, PrivyId, PrivyPolicy, WalletRecord } from "../privy/privy-records.js";
-import { testChain } from "../testing/custody-fixtures.js";
+import { testChain, testLaunchCeilingRequest } from "../testing/custody-fixtures.js";
 import { createFakeCustodySubject } from "../testing/fake-custody-subject.js";
+import { withSignIn } from "../testing/sign-in-fixtures.js";
 import {
   checkWallet,
   type ReadBackProblem,
@@ -83,6 +86,15 @@ function echoed(rule: JsonValue): JsonValue {
   return { id: "rule-id", ...rest, conditions: conditions.toReversed().map(reversedValues) };
 }
 
+// A launch wallet's ceiling with its sign-in rule (decision 0477).
+function signInCeiling(): Ceiling {
+  const built = buildCeiling(withSignIn(testLaunchCeilingRequest()));
+  if (!built.ok) {
+    throw new Error(`No ceiling: ${built.error}`);
+  }
+  return built.value;
+}
+
 describe("checkWallet", () => {
   it("accepts a wallet that is exactly what was asked, and gives its checksummed address and chains", () => {
     expect(checkWallet(view(), expected)).toStrictEqual({
@@ -159,6 +171,20 @@ describe("checkWallet", () => {
     ],
     ["has a policy for another chain type", { policy: { chainType: "solana" } }, "policy"],
   ];
+
+  it("fails a launch wallet whose policy lets it sign a longer message or another one", () => {
+    const ceiling = signInCeiling();
+    const asked = ceiling.rules.map(policyRuleJson);
+    const text = JSON.stringify(asked).replace('"value":"27"', '"value":"28"');
+    const longer = jsonValueSchema.array().parse(JSON.parse(text));
+    const other = allowMessage("Launch sign-in other, chain 56", { prefix: "Y", mostBytes: 99n });
+    const policies = [asked, longer, [...asked, policyRuleJson(other)]];
+    expect(
+      policies.map(
+        (held) => checkWallet(view({ policy: { rules: held } }), { ...expected, ceiling }).ok,
+      ),
+    ).toStrictEqual([true, false, false]);
+  });
 
   it.each(cases)("fails a wallet that %s", (_, change, problem) => {
     expect(checkWallet(view(change), expected)).toStrictEqual({ ok: false, error: problem });

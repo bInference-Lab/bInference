@@ -39,7 +39,13 @@ Rules for this package:
   `venue_down`, a failed check `decode_mismatch` with the check named. A new check is a
   `BuildMismatch` code, a case in `build-checks.test.ts` and a property case. A venue's price
   read reaches the watchers only through the host's copy, whose pricing step can neither throw nor
-  answer a price at or below zero (decision 0192).
+  answer a price at or below zero (decision 0192). A launchpad whose sign-in template the registry
+  holds gets, for its upload's call alone, the sign-in the money path bound to that launch
+  (`money-path/launch-sign-in.ts`, decision 0477): it reads the launch again before each signature
+  and signs through custody's `signLaunchpadSignIn`; the host's gate refuses a message the template
+  does not fit, closes once the upload's call ends however it ends, and keeps each refusal or
+  fault by its kind, which ends the launch `sign_in_refused`, `sign_in_unfit`,
+  `sign_in_unsupported` or `sign_in_failed` before its card.
 - The watchers' judgments are pure and live in `src/market/`: `watcher-lag.ts` turns a lag in
   blocks into the `watcher` signal and `notice.watcherLag`, and `price-cross-check.ts` compares the
   watchers' prices with the data sources' on their schedules (decision 0193). They decide nothing

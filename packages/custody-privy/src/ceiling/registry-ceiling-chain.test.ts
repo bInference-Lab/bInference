@@ -309,6 +309,30 @@ describe("launchCeilingOf", () => {
     expect(launchCeilingOf(opbnb, [launchpad])).toStrictEqual({ ok: true, value: undefined });
   });
 
+  it("adds the sign-in of a venue given among the chain's templates, and of no other", () => {
+    const template = {
+      venue: "swapper",
+      prefix: "Sign in ",
+      nonceCharacters: "0123456789",
+      nonceMostBytes: 6,
+    };
+    const others = [{ ...template, venue: "elsewhere" }];
+    expect([
+      launchCeilingOf(bsc, [swapper], [template, ...others]),
+      launchCeilingOf(bsc, [swapper], others),
+    ]).toStrictEqual([
+      {
+        ok: true,
+        value: {
+          calls: [],
+          approvesAnySpender: false,
+          signIns: [{ venue: "swapper", prefix: "Sign in ", mostBytes: 14n }],
+        },
+      },
+      { ok: true, value: undefined },
+    ]);
+  });
+
   it("refuses a launch call whose function is no JSON ABI entry", () => {
     const broken = declaredVenue("swapper", {
       names: ["router"],

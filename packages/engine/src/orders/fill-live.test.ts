@@ -342,6 +342,7 @@ function heldTokens(): ReadonlyMap<AccountRef, readonly Amount[]> {
 function refusingResets(custody: Signer): Signer {
   return {
     account: async (wallet, chain, call) => custody.account(wallet, chain, call),
+    signLaunchpadSignIn: async (request, call) => custody.signLaunchpadSignIn(request, call),
     signTransaction: async (request, call) =>
       request.step.action.kind === "approve" && request.step.action.amount === 0n
         ? err("refused")

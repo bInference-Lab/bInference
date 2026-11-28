@@ -69,8 +69,11 @@ export type RiskReason = (typeof riskReasons)[number];
  * reported no pin within the pin wait (decision 0234); `upload_lost` is one a fault or a stop cut
  * short once its upload began, before it waited for its pin (decision 0237);
  * `ceiling_lacks_call` is one whose launch wallet's ceiling does not allow a call only a launch
- * wallet makes on its launchpad, such as its create call, refused before any upload (decision
- * 0271); `own_wallet_recipient` one whose launchpad worked out, at its quote or its build, an
+ * wallet makes on its launchpad, such as its create call, or the sign-in its launchpad's API needs,
+ * refused before any upload (decisions 0271 and 0477); `sign_in_refused` one whose launch wallet's
+ * sign-in to its launchpad custody or the signer refused at its upload, `sign_in_unfit` one whose
+ * launchpad asked a message its template does not fit, `sign_in_unsupported` one whose custody
+ * signs no sign-in, and `sign_in_failed` one whose sign-in got no answer (decision 0477); `own_wallet_recipient` one whose launchpad worked out, at its quote or its build, an
  * outside-only setting that names one of the install's own wallets (decisions 0277 and 0280);
  * `launch_paused`, `start_unpriced`, `start_unreachable` and `dry_run_failed` one whose launchpad
  * could not quote it for that reason, each before any upload (decision 0284). `name_unresolved`
@@ -117,6 +120,10 @@ export const checkReasons = [
   "pin_timeout",
   "upload_lost",
   "ceiling_lacks_call",
+  "sign_in_refused",
+  "sign_in_unfit",
+  "sign_in_unsupported",
+  "sign_in_failed",
   "own_wallet_recipient",
   "launch_paused",
   "start_unpriced",

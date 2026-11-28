@@ -10,6 +10,11 @@ export function signFake(unsigned: UnsignedTx, address: string): SignedTx {
   return { chain: unsigned.chain, raw: [prefix, address, unsigned.payload].join("|") };
 }
 
+/** Signs a launchpad's sign-in the way the fake family's tests expect: its signer and message. */
+export function signInFake(message: string, address: string): string {
+  return ["fake-signed-in", address, message].join("|");
+}
+
 /** The hash of a fake signed transaction: FNV-1a over its raw text, stable and short. */
 export function fakeTxHash(raw: string): string {
   let hash = 0x811c9dc5;
