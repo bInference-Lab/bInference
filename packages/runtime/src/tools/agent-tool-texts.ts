@@ -7,7 +7,7 @@ const { units, ids, waits, search } = toolSentences;
 
 // A token a trade, a send or a bridge takes by its verified symbol too (decision 0471).
 function bySymbol(fields: string): string {
-  return `${fields}: the asset id, or the symbol of a token binference verifies on the agent's chain, such as USDC.`;
+  return `${fields}: the asset id, or the symbol of a token binference verifies on the agent's chain, such as USDC. Amounts are in base units of that token, and the live facts give each held token's decimals.`;
 }
 
 const noteAddresses =

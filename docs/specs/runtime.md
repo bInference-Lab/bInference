@@ -820,8 +820,9 @@ The context of a model call is data with three parts, never one string with a ma
 2. **The history**: the session's latest summary, then every transcript event after it, in order.
 3. **The volatile tail**: one context message after the history, built for each model call and
    never stored: the time in the owner's timezone, paper or live, frozen or not, the approval mode,
-   the wallets and their USD balances with each token's asset id, at most 20, the owner's saved
-   addresses by label, chain and entry id, at most 20 ([decision 0469](../DECISIONS.md#d0469)),
+   the wallets and their USD balances with each token's asset id and decimals, at most 20, the
+   owner's saved addresses by label, chain and entry id, at most 20
+   ([decision 0469](../DECISIONS.md#d0469)),
    open orders, today's spend against the limits, the model budget left, and the send level. The
    runtime reads these from the engine at `turn/start` and again after a batch that called the
    engine to write.

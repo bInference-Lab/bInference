@@ -25,7 +25,7 @@ describe("the live facts as the model reads them", () => {
         "Live facts from binference, read for this call. They are not the owner's words.",
         "- Time: Oct 12, 2026, 21:30:00 (Asia/Shanghai).",
         "- Mode: paper. Frozen: no. Approval mode: manual. Send level: 0.",
-        "- Balances: 1 BNB ($600.00; asset eip155:56/slip44:714). Total $600.00.",
+        "- Balances: 1 BNB ($600.00; asset eip155:56/slip44:714; 18 decimals). Total $600.00.",
         "- Open orders: none.",
         "- Spent in the last 24 hours: $25.00 of the $500.00 cap. Per-trade cap: $100.00.",
         "- Model budget left today: $2.40.",

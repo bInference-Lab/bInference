@@ -50,8 +50,9 @@ function amountText(amount: Amount, assets: AssetInfos, formatter: Formatter): s
   return `${units} ${tokenText(amount.asset, assets)}`;
 }
 
-// Each balance with its value and its asset id, which a trade, a send or a bridge takes as the
-// token, so the agent need not search for a token it holds (decision 0469).
+// Each balance with its value, its asset id, which a trade, a send or a bridge takes as the token,
+// and its decimals, which its amounts in base units need, so the agent need not search for a token
+// it holds (decision 0469).
 function balancesLine(facts: LiveFactsView, formatter: Formatter): string {
   const { balances, totalUsdMicros, assets } = facts;
   if (balances === undefined) {
@@ -59,7 +60,9 @@ function balancesLine(facts: LiveFactsView, formatter: Formatter): string {
   }
   const each = balances.slice(0, maxBalances).map((balance) => {
     const value = balance.usdMicros === undefined ? "no price" : formatter.usd(balance.usdMicros);
-    return `${amountText(balance.amount, assets, formatter)} (${value}; asset ${balance.amount.asset})`;
+    const info = assets[balance.amount.asset];
+    const decimals = info === undefined ? "" : `; ${String(info.decimals)} decimals`;
+    return `${amountText(balance.amount, assets, formatter)} (${value}; asset ${balance.amount.asset}${decimals})`;
   });
   const left = balances.length - each.length;
   const more = left > 0 ? `; ${String(left)} more, which portfolio reads` : "";
