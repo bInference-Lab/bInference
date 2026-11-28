@@ -1,6 +1,8 @@
 import { BinferenceError, type Clock, type Logger, type Random } from "@binference/core";
+import type { Api } from "grammy";
 import type { UpdateIntake } from "../ingress/create-telegram-ingress.js";
 import type { PollWorker, PollWorkerHooks } from "./open-poll-worker.js";
+import { createPollConflicts, type PollConflicts } from "./poll-conflicts.js";
 import { floodWaitMs, pollUpdates } from "./poll-updates.js";
 import { createPollWatch, type PollWatch } from "./poll-watch.js";
 import type { UpdateFetcher } from "./update-fetcher.js";
@@ -9,6 +11,8 @@ import type { UpdateFetcher } from "./update-fetcher.js";
 export interface PollOnWorkersOptions {
   /** Opens a poll worker, the first and each one after it. */
   readonly openWorker: (hooks: PollWorkerHooks) => PollWorker;
+  /** The bot's `Api`, with its throttler, which clears a webhook after a conflict. */
+  readonly api: Api;
   /** Where each update goes; usually the Telegram ingress. */
   readonly intake: UpdateIntake;
   readonly clock: Clock;
@@ -42,6 +46,14 @@ const workerEnds: ReadonlySet<string> = new Set([
   "telegram.poller_closed",
 ]);
 
+function conflicted(): BinferenceError {
+  return new BinferenceError({
+    code: "telegram.poll_conflict",
+    message: "Another program polls this bot, or a webhook is set for it; polling tries again.",
+    retryable: true,
+  });
+}
+
 function restarted(ended: BinferenceError): BinferenceError {
   return new BinferenceError({
     code: "telegram.poller_restarted",
@@ -51,12 +63,22 @@ function restarted(ended: BinferenceError): BinferenceError {
   });
 }
 
-// A fault of the worker itself, not of Telegram, starts a new worker and comes back retryable,
-// so the poller backs off and asks the new one from the same offset.
-function afterFault(error: Error, worker: PollWorker, parts: CycleParts): Error {
+// A conflict clears a webhook once and comes back retryable, so the poller backs off and tries
+// again, until it has held 2 minutes: then it stays as it came, which ends polling. A fault of
+// the worker itself, not of
+// Telegram, starts a new worker and comes back retryable, so the poller asks the new one from
+// the same offset.
+async function afterFault(
+  error: Error,
+  worker: PollWorker,
+  parts: CycleParts & { readonly signal: AbortSignal },
+): Promise<Error> {
   const waitMs = floodWaitMs(error);
   if (waitMs !== undefined) {
     parts.watch.waitsUntil(parts.clock.now() + waitMs);
+  }
+  if (error instanceof BinferenceError && error.code === "telegram.poll_conflict") {
+    return (await parts.conflicts.onConflict(parts.signal)) ? conflicted() : error;
   }
   if (!(error instanceof BinferenceError) || !workerEnds.has(error.code)) {
     return error;
@@ -75,6 +97,7 @@ interface CycleParts {
   readonly watch: PollWatch;
   readonly clock: Clock;
   readonly restart: Restart;
+  readonly conflicts: PollConflicts;
 }
 
 // The poller's fetches go to the worker of the current cycle; a restart ends the call under way
@@ -88,10 +111,11 @@ function cycleFetcher(parts: CycleParts): UpdateFetcher {
         const signal = AbortSignal.any([call.signal, stop.signal]);
         const updates = await worker.fetch(offset, { signal });
         parts.watch.succeeded();
+        parts.conflicts.reset();
         return updates;
       } catch (error) {
         throw error instanceof Error && !call.signal.aborted
-          ? afterFault(error, worker, parts)
+          ? await afterFault(error, worker, { ...parts, signal: call.signal })
           : error;
       }
     },
@@ -104,7 +128,11 @@ function cycleFetcher(parts: CycleParts): UpdateFetcher {
  * polling again on a new worker after 120 seconds with no `getUpdates` answered and no update
  * stored (`telegram.poll_stalled`), and at once after a worker's thread failed or exited
  * (`telegram.poller_failed` or `telegram.poller_closed`, logged as `telegram.poller_restarted`),
- * the poller backing off 1 to 30 seconds. The offset carries over, so nothing is lost or
+ * the poller backing off 1 to 30 seconds. A conflict (`telegram.poll_conflict`: another program
+ * polls the token, or a webhook is set on it) deletes the webhook once, keeping the updates
+ * Telegram holds, and the poller backs off and tries again; a conflict that still holds 2
+ * minutes after its first 409, as another engine polling the token makes, ends polling.
+ * The offset carries over, so nothing is lost or
  * acknowledged unstored. Each trouble is logged once until a `getUpdates` succeeds
  * (`telegram.poll_resumed`). Every worker it opened ends however the run ends.
  */
@@ -137,7 +165,8 @@ export async function pollOnWorkers(options: PollOnWorkersOptions): Promise<neve
     },
   };
   try {
-    const fetcher = cycleFetcher({ cycle, watch, clock: options.clock, restart });
+    const conflicts = createPollConflicts({ api: options.api, watch, clock: options.clock });
+    const fetcher = cycleFetcher({ cycle, watch, clock: options.clock, restart, conflicts });
     return await pollUpdates({ ...options, intake, fetcher });
   } finally {
     watching.abort();

@@ -230,7 +230,8 @@ function botChannelOf(
   }
   const { host, closers } = opening;
   const logger = opened.log.logger.child("telegram");
-  return startBotChannel({ telegram, token: opened.bot.token, host, closers, logger });
+  const { token, api } = opened.bot;
+  return startBotChannel({ telegram, token, api, host, closers, logger });
 }
 
 /**

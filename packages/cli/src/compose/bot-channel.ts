@@ -1,5 +1,6 @@
 import { BinferenceError, type Logger, type Secret } from "@binference/core";
 import { createPollerLeases, pollWorker, runPolling } from "@binference/telegram";
+import type { Api } from "grammy";
 import type { CliHost } from "../program/cli-host.js";
 import type { Closers } from "./closers.js";
 import type { ComposedTelegram } from "./compose-telegram.js";
@@ -14,6 +15,8 @@ export interface BotChannel {
 export interface BotChannelOptions {
   readonly telegram: ComposedTelegram;
   readonly token: Secret;
+  /** The bot's `Api`, with its throttler, which clears a webhook after a conflict. */
+  readonly api: Api;
   readonly host: Pick<CliHost, "http" | "clock" | "random" | "workerExecArgv">;
   /** Where the channel adds what stops it. */
   readonly closers: Closers;
@@ -42,6 +45,7 @@ async function runChannel(options: BotChannelOptions, signal: AbortSignal): Prom
       {
         worker: pollWorker,
         token: options.token,
+        api: options.api,
         http: host.http,
         ...execArgv,
         leases: createPollerLeases(),
@@ -66,7 +70,8 @@ async function runChannel(options: BotChannelOptions, signal: AbortSignal): Prom
  * registers the fast commands' menu, starts sending the outbox's notices, handles the updates an
  * earlier run stored but did not handle, then long-polls from the poll worker into the ingress.
  * Polling that a fault no retry fixes ends, such as a refused token or another program polling
- * the bot, is logged as `telegram.polling_stopped`; the engine runs on.
+ * the bot for 2 minutes, is logged as `telegram.polling_stopped`; the engine runs on. A webhook
+ * set on the bot is deleted once, and polling backs off and tries again meanwhile.
  */
 export function startBotChannel(options: BotChannelOptions): BotChannel {
   const stop = new AbortController();

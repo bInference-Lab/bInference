@@ -4,6 +4,7 @@ import {
   createMemoryLogger,
   createSeededRandom,
 } from "@binference/core/testing";
+import { Api } from "grammy";
 import { describe, expect, it } from "vitest";
 import type { UpdateIntake } from "../ingress/create-telegram-ingress.js";
 import { createFakeBotApi, fakeBotToken } from "../testing/fake-bot-api.js";
@@ -65,6 +66,7 @@ describe("runPolling", () => {
       const options = {
         worker: pollWorker,
         token: createSecret(fakeBotToken),
+        api: new Api(fakeBotToken, { fetch: botApi.fetch }),
         http: botApi.http,
         execArgv,
         leases,
@@ -111,6 +113,7 @@ describe("runPolling", () => {
         {
           worker: pollWorker,
           token: createSecret(fakeBotToken),
+          api: new Api(fakeBotToken, { fetch: botApi.fetch }),
           http,
           execArgv,
           leases: createPollerLeases(),

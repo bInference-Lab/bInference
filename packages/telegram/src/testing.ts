@@ -28,9 +28,9 @@ export type {
   FakeBotOptions,
   FakeCall,
   FakeFailure,
-  FakePress,
   FakeRefusal,
 } from "./testing/fake-bot-api.js";
+export type { FakePress } from "./testing/fake-press.js";
 export type {
   CallbackAnswer,
   DeletedMessage,

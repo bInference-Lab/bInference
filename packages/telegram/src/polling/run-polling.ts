@@ -1,4 +1,5 @@
 import { BinferenceError, type Clock, type Logger, type Random } from "@binference/core";
+import type { Api } from "grammy";
 import type { UpdateIntake } from "../ingress/create-telegram-ingress.js";
 import { openPollWorker, type PollWorkerOptions } from "./open-poll-worker.js";
 import { pollOnWorkers } from "./poll-on-workers.js";
@@ -14,6 +15,8 @@ export interface RunPollingOptions extends PollWorkerOptions {
   readonly random: Random;
   /** Where a stall and its end are logged. */
   readonly logger: Logger;
+  /** The bot's `Api`, with its throttler, which clears a webhook after a conflict. */
+  readonly api: Api;
 }
 
 /**

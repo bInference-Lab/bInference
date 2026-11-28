@@ -105,6 +105,7 @@ await runPolling(
   {
     worker: pollWorker,
     token,
+    api,
     http,
     leases: createPollerLeases(),
     intake: ingress,

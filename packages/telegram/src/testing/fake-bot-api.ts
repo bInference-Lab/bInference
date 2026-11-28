@@ -1,4 +1,4 @@
-import type { Http, HttpDownload, JsonValue } from "@binference/core";
+import { type Http, type HttpDownload, type JsonValue, ok, type Result } from "@binference/core";
 import { z } from "zod";
 import {
   type CallbackAnswer,
@@ -11,9 +11,11 @@ import {
 } from "./fake-chat.js";
 import { createFakeMenus, type FakeMenu, type FakeMenus } from "./fake-commands.js";
 import { createFakeFiles, type FakeFile, type FakeFiles } from "./fake-files.js";
+import { callbackUpdate, type FakePress } from "./fake-press.js";
 import { showsLinkPreview } from "./fake-previews.js";
 import type { FakeTopic } from "./fake-topics.js";
 import { readFakeBody } from "./fake-uploads.js";
+import { createFakeWebhook, type FakeWebhook, webhookConflict } from "./fake-webhook.js";
 import { downloadOverFetch, httpOverFetch } from "./fetch-http.js";
 
 /** A token in the Bot API's shape, for tests only. */
@@ -43,21 +45,6 @@ export interface FakeRefusal {
   readonly status: number;
   readonly description: string;
   readonly retryAfterS?: number;
-}
-
-/** A press of an inline button, as Telegram reports it to the bot. */
-export interface FakePress {
-  /** The presser's numeric Telegram id. */
-  readonly from: number;
-  /** The callback data the button carries, or any text a forged press sends. */
-  readonly data: string;
-  /** The message the button sits on. */
-  readonly messageId: number;
-  /** The chat of that message; the presser's private chat by default. */
-  readonly chatId?: number;
-  readonly chatType?: string;
-  readonly isBot?: boolean;
-  readonly languageCode?: string;
 }
 
 /** One request that reached the Bot API. */
@@ -122,6 +109,8 @@ export interface FakeBotApi {
   failNext(method: string, failure: FakeFailure, target?: { readonly chatId: number }): void;
   /** Resolves once a `getUpdates` call waits with nothing to return. */
   idle(): Promise<void>;
+  /** Sets a webhook on the bot: `getUpdates` is refused with a 409 until `deleteWebhook`. */
+  setWebhook(url: string): void;
 }
 
 /** How {@link FakeBotApi.failNext} fails a call. */
@@ -143,12 +132,12 @@ interface State {
   readonly chats: FakeChats;
   readonly menus: FakeMenus;
   readonly files: FakeFiles;
+  readonly webhook: FakeWebhook;
 }
 
 const pollSchema = z.looseObject({ offset: z.int().optional(), limit: z.int().optional() });
 const headSchema = z.looseObject({ update_id: z.int() });
 const chatSchema = z.looseObject({ chat_id: z.int().optional() });
-const pressBase = 9000;
 
 function answer(result: JsonValue): Response {
   return new Response(JSON.stringify({ ok: true, result }));
@@ -186,6 +175,9 @@ async function waitForUpdate(state: State, signal: Signal): Promise<void> {
 }
 
 async function getUpdates(state: State, body: string, signal: Signal): Promise<Response> {
+  if (state.webhook.isSet()) {
+    return refuse({ status: 409, description: webhookConflict });
+  }
   const { offset, limit } = pollSchema.parse(JSON.parse(body));
   const kept = state.updates.filter((held) => offset === undefined || held.id >= offset);
   state.updates.splice(0, state.updates.length, ...kept);
@@ -214,10 +206,21 @@ interface FakeRequest {
   readonly signal: Signal;
 }
 
-// The calls the fake answers outside its chats: the command menus and the files.
+// A `deleteWebhook`, which drops the held updates only when the call asks.
+function deleteWebhook(state: State, body: string): Result<JsonValue, string> {
+  if (state.webhook.remove(body).dropsUpdates) {
+    state.updates.splice(0);
+  }
+  return ok(true);
+}
+
+// The calls the fake answers outside its chats: the command menus, the webhook and the files.
 function ownCallOf(state: State, method: string) {
   if (method === "setMyCommands") {
     return (body: string) => state.menus.setMyCommands(body);
+  }
+  if (method === "deleteWebhook") {
+    return (body: string) => deleteWebhook(state, body);
   }
   return method === "getFile" ? (body: string) => state.files.getFile(body) : undefined;
 }
@@ -284,21 +287,6 @@ function fetchOf(state: State): Fetch {
   };
 }
 
-function callbackUpdate(press: FakePress, updateId: number): JsonValue {
-  const chat = { id: press.chatId ?? press.from, type: press.chatType ?? "private" };
-  const language = press.languageCode === undefined ? {} : { language_code: press.languageCode };
-  return {
-    update_id: updateId,
-    callback_query: {
-      id: `press-${String(updateId)}`,
-      from: { id: press.from, is_bot: press.isBot ?? false, first_name: "Fixture", ...language },
-      chat_instance: "1",
-      data: press.data,
-      message: { message_id: press.messageId, date: 1, chat },
-    },
-  };
-}
-
 // Resolves once the poller waits on an empty queue.
 async function idleOf(state: State): Promise<void> {
   return new Promise((resolve) => {
@@ -345,6 +333,7 @@ function emptyState({ hasTopics = false }: FakeBotOptions): State {
     chats,
     menus: createFakeMenus(),
     files,
+    webhook: createFakeWebhook(),
   };
 }
 
@@ -365,7 +354,7 @@ export function createFakeBotApi(options: FakeBotOptions = {}): FakeBotApi {
     push,
     press: (press) => {
       presses += 1;
-      const update = callbackUpdate(press, pressBase + presses);
+      const update = callbackUpdate(press, presses);
       push(update);
       return update;
     },
@@ -386,5 +375,8 @@ export function createFakeBotApi(options: FakeBotOptions = {}): FakeBotApi {
       state.failures.push({ method, failure, ...target });
     },
     idle: async () => idleOf(state),
+    setWebhook: (url) => {
+      state.webhook.set(url);
+    },
   };
 }

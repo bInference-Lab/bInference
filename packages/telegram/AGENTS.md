@@ -14,8 +14,14 @@ Rules for this package:
   no `getUpdates` sent or answered and no update stored, outside a flood wait, `runPolling` polls
   again on a new poll worker with the same offset (`src/polling/poll-watch.ts`); so it does
   after a poll worker's thread fails or exits (`src/polling/poll-on-workers.ts`), backing off 1
-  to 30 seconds. Each trouble is logged once (`telegram.poll_stalled`,
-  `telegram.poller_restarted`) until a `getUpdates` succeeds, which logs `telegram.poll_resumed`.
+  to 30 seconds. A 409 conflict (another program polls the token, or a webhook is set on it)
+  calls `deleteWebhook` with `drop_pending_updates: false` once per conflict and backs off the
+  same way; a conflict that still holds 2 minutes after its first 409 ends polling with
+  `telegram.poll_conflict`, as another engine on the token must (decision 0140,
+  `src/polling/poll-conflicts.ts`).
+  Each trouble is logged once (`telegram.poll_stalled`, `telegram.poller_restarted`,
+  `telegram.poll_conflict`, `telegram.webhook_clear_failed`) until a `getUpdates` succeeds, which
+  logs `telegram.poll_resumed`.
 - Screening runs before anything stores, logs or hands on an update. A text that looks like a
   secret never reaches the inbox, a log, an error or the agent: the inbox keeps the update's ids
   only, and the owner's message is deleted with a warning.
