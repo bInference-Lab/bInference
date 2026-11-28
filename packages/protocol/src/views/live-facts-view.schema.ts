@@ -1,11 +1,28 @@
+import { type ChainRef, chainRefSchema } from "@binference/chain";
 import { decimalStringSchema } from "@binference/core";
 import { z } from "zod";
 import { type ProtocolId, protocolIdSchema } from "../ids/id-prefixes.js";
 import { epochMsSchema } from "../values/epoch-ms.schema.js";
+import { labelSchema } from "../values/label.schema.js";
 import { type AgentMode, agentModeSchema } from "./agent-view.schema.js";
 import { type AssetInfos, assetInfosSchema } from "./asset-info.schema.js";
 import { type OrderView, orderViewSchema } from "./order-view.schema.js";
 import { type BalanceView, balanceViewSchema } from "./portfolio-view.schema.js";
+
+/** The most saved addresses the live facts name; `address/list` reads the rest. */
+export const maxFactAddresses = 20;
+
+/**
+ * One of the owner's saved addresses as the live facts name it (decision 0469): enough for a send
+ * or a bridge to pay it by its entry id, with no address of its own.
+ */
+export interface SavedAddressFact {
+  readonly entry: ProtocolId<"addressBook">;
+  /** The owner's label for it, in the owner's own words. */
+  readonly label: string;
+  /** The chain it is paid on. */
+  readonly chain: ChainRef;
+}
 
 /**
  * What an agent stands on now (runtime spec, section 7.1): the facts its model reads after the
@@ -39,6 +56,13 @@ export interface LiveFactsView {
   readonly rollingDayUsdMicros: bigint;
   readonly assets: AssetInfos;
   /**
+   * The owner's saved addresses for the agent, oldest first, at most {@link maxFactAddresses}
+   * (decision 0469); absent from an engine that does not name them.
+   */
+  readonly addresses?: readonly SavedAddressFact[];
+  /** `true` when the address book holds more than the addresses named; absent otherwise. */
+  readonly moreAddresses?: true;
+  /**
    * `true` while bInference's breaker holds the install (decision 0441), so the agent says why it
    * cannot trade and suggests no unfreeze; absent otherwise.
    */
@@ -61,5 +85,16 @@ export const liveFactsViewSchema: z.ZodType<LiveFactsView> = z.object({
   perTradeUsdMicros: decimalStringSchema,
   rollingDayUsdMicros: decimalStringSchema,
   assets: assetInfosSchema,
+  addresses: z
+    .array(
+      z.object({
+        entry: protocolIdSchema("addressBook"),
+        label: labelSchema,
+        chain: chainRefSchema,
+      }),
+    )
+    .max(maxFactAddresses)
+    .exactOptional(),
+  moreAddresses: z.literal(true).exactOptional(),
   breaker: z.literal(true).exactOptional(),
 });

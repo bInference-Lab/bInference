@@ -25,7 +25,7 @@ describe("the live facts as the model reads them", () => {
         "Live facts from binference, read for this call. They are not the owner's words.",
         "- Time: Oct 12, 2026, 21:30:00 (Asia/Shanghai).",
         "- Mode: paper. Frozen: no. Approval mode: manual. Send level: 0.",
-        "- Balances: 1 BNB ($600.00). Total $600.00.",
+        "- Balances: 1 BNB ($600.00; asset eip155:56/slip44:714). Total $600.00.",
         "- Open orders: none.",
         "- Spent in the last 24 hours: $25.00 of the $500.00 cap. Per-trade cap: $100.00.",
         "- Model budget left today: $2.40.",
@@ -67,6 +67,34 @@ describe("the live facts as the model reads them", () => {
     );
     expect(text).not.toContain("Model budget");
     expect(text).not.toContain("XVS");
+  });
+
+  it("name the owner's saved addresses by label, chain and entry, and say when more are saved", () => {
+    const entry = "adr_0190f1c2-3a4b-7c5d-8e6f-000000000001";
+    const wire = wireOf(testLiveFacts(agent, at));
+    const saved = [{ entry, label: 'My "Base" wallet', chain: "eip155:8453" }];
+    const some = liveFactsViewSchema.parse({ ...wire, addresses: saved });
+    const many = liveFactsViewSchema.parse({ ...wire, addresses: saved, moreAddresses: true });
+    const none = liveFactsViewSchema.parse({ ...wire, addresses: [] });
+    expect(
+      [some, many, none].map((facts) => liveFactsText({ facts }).split("\n")[4]),
+    ).toStrictEqual([
+      `- Saved addresses: "My \\"Base\\" wallet" on eip155:8453 (entry ${entry}).`,
+      `- Saved addresses: "My \\"Base\\" wallet" on eip155:8453 (entry ${entry}); more, which addresses reads.`,
+      "- Saved addresses: none.",
+    ]);
+  });
+
+  it("name at most 20 balances and how many more the portfolio holds", () => {
+    const wire = wireOf(testLiveFacts(agent, at));
+    const coin = (wire["balances"] as readonly object[])[0];
+    const facts = liveFactsViewSchema.parse({
+      ...wire,
+      balances: Array.from({ length: 23 }, () => coin),
+    });
+    const line = liveFactsText({ facts }).split("\n")[3];
+    expect(line?.split("; asset ").length).toBe(21);
+    expect(line).toContain("; 3 more, which portfolio reads.");
   });
 
   it("name the models in force, so an earlier turn's failure is not taken as now", () => {

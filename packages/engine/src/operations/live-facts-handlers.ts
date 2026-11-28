@@ -1,6 +1,12 @@
-import type { ChainRegistry } from "@binference/chain";
+import { accountRefParts, type ChainRegistry } from "@binference/chain";
 import { BinferenceError, type Clock, err, ok } from "@binference/core";
-import type { AgentMode, LiveFactsView, PortfolioView } from "@binference/protocol";
+import {
+  type AgentMode,
+  type LiveFactsView,
+  maxFactAddresses,
+  type PortfolioView,
+} from "@binference/protocol";
+import type { AddressEntryRecord } from "../agents/address-entry-record.js";
 import { knownAssetInfos } from "../money-path/asset-infos.js";
 import { recentOutflowsOf } from "../money-path/recent-outflows.js";
 import { orderViewOf } from "../orders/order-view-of.js";
@@ -62,12 +68,26 @@ async function balancesOf(
   return { balances, totalUsdMicros: total, assets: read.assets };
 }
 
+// The owner's saved addresses, oldest first, by entry, label and chain, so a send or a bridge can
+// name one without reading the book first (decision 0469).
+function addressesOf(
+  book: readonly AddressEntryRecord[],
+): Pick<LiveFactsView, "addresses" | "moreAddresses"> {
+  const oldest = book.toSorted((one, other) => one.createdAtMs - other.createdAtMs);
+  const addresses = oldest.slice(0, maxFactAddresses).map((entry) => ({
+    entry: entry.id,
+    label: entry.label,
+    chain: accountRefParts(entry.account).chain,
+  }));
+  return book.length > maxFactAddresses ? { addresses, moreAddresses: true } : { addresses };
+}
+
 /**
  * Creates the live facts handler: `facts/get` answers what the agent stands on now, in one read
  * for the runtime to put after each model call's history (runtime spec, section 7.1): its mode,
  * whether it is frozen, its approval mode and send level, the balances of its mode valued in
- * dollars, its active and paused orders, and its outflows of the last 24 hours against the caps in
- * effect. A balance that cannot be read now leaves the balances out, never the rest.
+ * dollars, its active and paused orders, its outflows of the last 24 hours against the caps in
+ * effect, and the owner's oldest 20 saved addresses. A balance that cannot be read now leaves the balances out, never the rest.
  */
 export function createLiveFactsHandlers(parts: LiveFactsParts): LiveFactsHandlers {
   return {
@@ -103,6 +123,7 @@ export function createLiveFactsHandlers(parts: LiveFactsParts): LiveFactsHandler
         perTradeUsdMicros: limits.perTradeUsdMicros,
         rollingDayUsdMicros: limits.rollingDayUsdMicros,
         assets: { ...assets, ...(await knownAssetInfos(parts, tokens, { signal })) },
+        ...addressesOf(settings.addressBook),
         ...(settings.agent.breakerAtMs === undefined ? {} : { breaker: true as const }),
       });
     },

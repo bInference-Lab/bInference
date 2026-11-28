@@ -6040,6 +6040,36 @@
                 ]
               }
             },
+            "addresses": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "entry": {
+                    "type": "string",
+                    "pattern": "^adr_"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "chain": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "entry",
+                  "label",
+                  "chain"
+                ]
+              }
+            },
+            "moreAddresses": {
+              "type": "boolean",
+              "const": true
+            },
             "breaker": {
               "type": "boolean",
               "const": true

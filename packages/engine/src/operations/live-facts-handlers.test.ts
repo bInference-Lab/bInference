@@ -1,7 +1,10 @@
+import { accountRefSchema } from "@binference/chain";
 import { BinferenceError, err, ok } from "@binference/core";
 import { createManualClock } from "@binference/core/testing";
 import type { BalanceView } from "@binference/protocol";
 import { describe, expect, it } from "vitest";
+import type { AddressEntryRecord } from "../agents/address-entry-record.js";
+import { fixtureId } from "../contracts/store-fixtures.js";
 import {
   expectOk,
   testAgent,
@@ -21,6 +24,23 @@ const liveCoin: BalanceView = {
   paper: false,
 };
 const paperCoin: BalanceView = { ...liveCoin, amount: { asset: testCoin, base: 9n }, paper: true };
+
+const base = "eip155:8453";
+
+// The owner's `n`th saved address on Base, saved `n` milliseconds after the first.
+function savedOnBase(n: number): AddressEntryRecord {
+  const address = `0x${n.toString(16).padStart(40, "0")}`;
+  return {
+    id: fixtureId("adr", n),
+    agentId: testAgent,
+    account: accountRefSchema.parse(`${base}:${address}`),
+    recipientBytes: address,
+    label: `Base ${String(n)}`,
+    usableAtMs: testNowMs,
+    inCeilingAtMs: testNowMs,
+    createdAtMs: testNowMs + n,
+  };
+}
 
 describe("the live facts", () => {
   it("answer the agent's mode, balances, orders and spend against its caps in one read", async () => {
@@ -49,6 +69,31 @@ describe("the live facts", () => {
     expect(facts.balances?.every((balance) => balance.paper)).toBe(true);
     expect(facts.balances?.map((balance) => balance.amount.asset)).toContain(testCoin);
     expect(Object.keys(facts.assets)).toContain(testCoin);
+  });
+
+  it("name the owner's saved addresses by entry, label and chain, the oldest 20", async () => {
+    const test = await startTestEngine();
+    const entries = Array.from({ length: 22 }, (_, place) => savedOnBase(22 - place));
+    for (const entry of entries) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- the owner saves one address at a time
+      await test.stores.agents.addAddress(entry, { signal: new AbortController().signal });
+    }
+    const facts = expectOk(await test.engine.handlers["facts/get"](testCall({ agent: testAgent })));
+    expect(facts.addresses).toHaveLength(20);
+    expect(facts.addresses?.[0]).toStrictEqual({
+      entry: fixtureId("adr", 1),
+      label: "Base 1",
+      chain: base,
+    });
+    expect(facts.addresses?.at(-1)?.label).toBe("Base 20");
+    expect(facts.moreAddresses).toBe(true);
+  });
+
+  it("name no saved address and no more for an agent whose book is empty", async () => {
+    const test = await startTestEngine();
+    const facts = expectOk(await test.engine.handlers["facts/get"](testCall({ agent: testAgent })));
+    expect(facts).toMatchObject({ addresses: [] });
+    expect(facts).not.toHaveProperty("moreAddresses");
   });
 
   it("answer not_found for an agent the engine does not hold", async () => {
