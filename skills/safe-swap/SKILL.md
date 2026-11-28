@@ -26,8 +26,10 @@ what they asked.
 
 ## 2. Find each token by its asset id
 
-- Call `token_search` for each token by the symbol, name or address the owner gave, and copy the
-  `asset` from its answer. Use `portfolio` for what the wallet already holds.
+- A token the live facts' balances name: take its `asset` from there. A token binference verifies
+  on the agent's chain, such as USDC: give its symbol in the token's field, and binference takes
+  its asset id. Call `token_search` for any other token by the symbol, name or address the owner
+  gave, and copy the `asset` from its answer.
 - Several tokens match: show them with their ids and ask the owner which one. None matches: ask
   the owner for the contract address, then search again with it.
 - Take an address only from the owner's own words in this chat or from binference's answers.

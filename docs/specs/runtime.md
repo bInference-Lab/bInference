@@ -500,6 +500,12 @@ content, so the tool's text tells the model to end its turn instead of polling i
 - The runtime fills the agent and the wallet; the model gives the terms and its reason, shown on the
   card as "agent says". A wallet outside the agent's own is refused
   ([decision 0176](../DECISIONS.md#d0176)).
+- `quote`, `bridge_quote`, `swap`, `buy`, `sell`, `send` and `bridge` take, in a field that names a
+  token, its asset id or the symbol of a token binference verifies on the agent's chain. The
+  runtime finds it with `asset/search` on the chains of the agent's wallets and calls the engine
+  with its asset id only when exactly one verified token has that symbol, in any case; otherwise
+  the call fails before the engine with words that point to `token_search`. An unlisted token
+  never resolves by symbol ([decision 0471](../DECISIONS.md#d0471)).
 - A tool that shows the owner something in the chat, such as a deposit address, a question or a
   launch draft, also names what it showed. The turn keeps those texts, at most 200, and its drafts
   and final text leave out each paragraph that repeats one: both lowercase, without pictographs or

@@ -6,7 +6,7 @@ export interface ToolText {
   readonly description: string;
 }
 
-const { units, ids, waits, search } = toolSentences;
+const { units, ids, waits, search, searchFirst } = toolSentences;
 
 /** What the model reads about the `requestId` a propose tool takes. */
 export const requestIdText =
@@ -24,7 +24,7 @@ export const toolTexts: Readonly<Record<string, ToolText>> = {
   },
   binference_token_search: {
     title: "Find a token",
-    description: `${search} Check an unlisted token with binference_token_risk before you use it. For BNB Smart Chain, chain is eip155:56. ${ids}`,
+    description: `${search} ${searchFirst} Check an unlisted token with binference_token_risk before you use it. For BNB Smart Chain, chain is eip155:56. ${ids}`,
   },
   binference_addresses: {
     title: "Saved addresses",

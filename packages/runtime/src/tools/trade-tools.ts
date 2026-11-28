@@ -27,6 +27,7 @@ import { z } from "zod";
 import type { ToolOutcome, ToolRunContext } from "../loop/turn-records.js";
 import { agentToolTexts } from "./agent-tool-texts.js";
 import { type AgentTool, defineTool } from "./define-tool.js";
+import { withTokenSymbols } from "./token-symbols.js";
 import { failedAnswer, isEngineRefusal, isRefusedState } from "./tool-answer.js";
 import type { AgentToolParts, ToolClient } from "./tool-client.js";
 
@@ -196,15 +197,15 @@ function orderCreateTool({ agent, client }: AgentToolParts): AgentTool {
 /** The agent's propose tools, in the order the model sees them. */
 export function tradeTools(parts: AgentToolParts): readonly AgentTool[] {
   return [
-    swapTool(parts),
-    buyTool(parts),
-    sellTool(parts),
-    sendTool(parts),
+    withTokenSymbols(swapTool(parts), [["from"], ["to"]], parts),
+    withTokenSymbols(buyTool(parts), [["token"], ["spend", "asset"]], parts),
+    withTokenSymbols(sellTool(parts), [["token"], ["receive"]], parts),
+    withTokenSymbols(sendTool(parts), [["amount", "asset"]], parts),
     approvalRevokeTool(parts),
     orderCreateTool(parts),
     stakingTool(parts, "stake"),
     stakingTool(parts, "unstake"),
     claimTool(parts),
-    bridgeTool(parts),
+    withTokenSymbols(bridgeTool(parts), [["amount", "asset"]], parts),
   ];
 }
