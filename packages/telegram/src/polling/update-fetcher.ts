@@ -8,8 +8,11 @@ import { type PolledUpdate, polledBatchOf } from "./poll-messages.schema.js";
 const pollLimit = 100;
 /** How long Telegram holds one `getUpdates` call open while no update comes. */
 const pollTimeoutSeconds = 30;
-/** The longest one `getUpdates` call may take, long poll included. */
-export const fetchTimeoutMs: number = (pollTimeoutSeconds + 30) * 1000;
+/**
+ * The longest one `getUpdates` call may take, long poll included: Telegram's hold and 15 seconds
+ * for its answer to arrive, so a call on a connection gone silent ends this soon.
+ */
+export const fetchTimeoutMs: number = (pollTimeoutSeconds + 15) * 1000;
 // Groups stay off, so group-only kinds are never asked for.
 const allowedUpdates = ["message", "edited_message", "callback_query"] as const;
 
