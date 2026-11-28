@@ -50,6 +50,7 @@ export const cardKeys = [
   "card.launch.action",
   "card.launch.token",
   "card.launch.firstBuyMin",
+  "card.launch.ownerValue",
   "card.launch.fee",
   "card.launch.description",
   "card.launch.link",

@@ -37,6 +37,11 @@ interface LaunchFirstBuy {
    * 0270): the simulation before the card holds it to `minOut`, and the card says so.
    */
   readonly isUnbound?: true;
+  /**
+   * The owner's dollar value of the first buy, in micro-dollars, which the caps counted as
+   * binference had no USD price for the pair (decision 0478); absent when binference priced it.
+   */
+  readonly ownerUsdMicros?: bigint;
 }
 
 /**
@@ -88,6 +93,7 @@ interface TokenLaunchQuoteWire {
     readonly expectedOut: string;
     readonly minOut: string;
     readonly isUnbound?: true;
+    readonly ownerUsdMicros?: string;
   };
   readonly image?: {
     readonly contentType: string;
@@ -121,6 +127,7 @@ const tokenLaunchQuoteSchema: z.ZodType<TokenLaunchQuote, TokenLaunchQuoteWire> 
       expectedOut: decimalStringSchema,
       minOut: decimalStringSchema,
       isUnbound: z.literal(true).exactOptional(),
+      ownerUsdMicros: decimalStringSchema.exactOptional(),
     })
     .exactOptional(),
   image: z

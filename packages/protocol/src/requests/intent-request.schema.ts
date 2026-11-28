@@ -8,7 +8,7 @@ import {
   assetRefSchema,
   chainRefSchema,
 } from "@binference/chain";
-import { type Bps, bpsSchema } from "@binference/core";
+import { type Bps, bpsSchema, decimalStringSchema } from "@binference/core";
 import { z } from "zod";
 import { type ProtocolId, protocolIdSchema } from "../ids/id-prefixes.js";
 import { plainIdSchema, venueIdSchema } from "../values/plain-id.schema.js";
@@ -156,6 +156,12 @@ export interface LaunchTokenRequest extends RequestBase {
   readonly links?: TokenLinks;
   readonly pairWith: AssetRef;
   readonly firstBuy?: Amount;
+  /**
+   * The owner's dollar value of the first buy, in micro-dollars (decision 0478). The policy counts
+   * it against the caps only when binference has no USD price for the pair; with one, binference's
+   * value counts. Only the owner's own surfaces give it: an agent's draft never carries it.
+   */
+  readonly firstBuyUsdMicros?: bigint;
   /** The launchpad's own settings, such as a tax; its plugin checks them. */
   readonly venueOptions?: Readonly<Record<string, unknown>>;
 }
@@ -192,9 +198,10 @@ export type ClaimTerms = Omit<StakeTerms, "amount">;
 
 /**
  * A token launch's terms as the agent drafts them (decision 0285): without who acts or the
- * picture, which the engine fills from the owner's own photo or `none`.
+ * picture, which the engine fills from the owner's own photo or `none`, and without the owner's
+ * dollar value of the first buy, which only the owner gives (decision 0478).
  */
-export type LaunchTerms = Omit<LaunchTokenRequest, ActorFields | "image">;
+export type LaunchTerms = Omit<LaunchTokenRequest, ActorFields | "image" | "firstBuyUsdMicros">;
 
 /** What `intent/propose` asks for: one action, by `kind`. */
 export type IntentRequest =
@@ -315,6 +322,7 @@ const launchTokenShape = {
     .exactOptional(),
   pairWith: assetRefSchema,
   firstBuy: amountSchema.exactOptional(),
+  firstBuyUsdMicros: decimalStringSchema.exactOptional(),
   venueOptions: z.record(z.string(), z.unknown()).exactOptional(),
 };
 

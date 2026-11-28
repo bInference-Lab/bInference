@@ -69,6 +69,17 @@ export interface PolicySubject extends Pick<
   readonly slippage?: RequestedSlippage;
   /** Where a send, a bridge or a rescue pays. */
   readonly target?: AccountRef;
+  /**
+   * The owner's dollar value of one outflow, which counts only when its asset has no USD price
+   * (decision 0478): a launch's first buy against a pair binference cannot price.
+   */
+  readonly ownerValued?: OwnerValued;
+}
+
+/** The owner's dollar value of one outflow, given with the request (decision 0478). */
+interface OwnerValued {
+  readonly outflow: Amount;
+  readonly usdMicros: bigint;
 }
 
 /** What the store knows about the agent and the intent's wallet when the policy runs. */
@@ -103,6 +114,8 @@ export interface PolicyFigures {
   readonly valueUsdMicros: bigint;
   /** What the agent's outflows of the last 24 hours add up to, before this intent. */
   readonly rollingDaySpentUsdMicros: bigint;
+  /** The owner's value of an outflow counted in `valueUsdMicros`, as no price was found for it. */
+  readonly isOwnerValued?: true;
 }
 
 /** What each rule reads. `figures` is absent when an outflow had no USD price. */

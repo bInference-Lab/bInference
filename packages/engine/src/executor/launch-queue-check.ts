@@ -1,5 +1,6 @@
 import { assetRefParts } from "@binference/chain";
 import type { Clock } from "@binference/core";
+import type { LaunchTokenRequest } from "@binference/protocol";
 import type { IntentSnapshot } from "../intents/create-stored-intents.js";
 import { requestDocument } from "../intents/intent-documents.schema.js";
 import type { IntentRecord } from "../intents/intent-record.js";
@@ -22,11 +23,20 @@ export function launchQuoteOf(record: IntentRecord): TokenLaunchQuote | undefine
     : undefined;
 }
 
+// The request as the recheck judges it: with the owner's dollar value only when the launch's quote
+// kept it, as its card showed it (decision 0478), never the request's own.
+function judgedOf(request: LaunchTokenRequest, quote: TokenLaunchQuote): LaunchTokenRequest {
+  const { firstBuyUsdMicros: _asked, ...rest } = request;
+  const shown = quote.firstBuy?.ownerUsdMicros;
+  return shown === undefined ? rest : { ...rest, firstBuyUsdMicros: shown };
+}
+
 /**
  * The policy run again on a confirmed token launch as the wallet queue takes it (decision 0234):
  * its first buy and its confirmed fee, from the wallet it was stored for, with that wallet's facts
- * now and the launch's own outflow left out of the agent's. A launch the wallet's account or the
- * chain no longer gives is not passed.
+ * now and the launch's own outflow left out of the agent's, and the owner's dollar value of the
+ * first buy only when the card showed it (decision 0478). A launch the wallet's account or the chain
+ * no longer gives is not passed.
  */
 export async function recheckLaunch(
   snapshot: IntentSnapshot,
@@ -63,7 +73,7 @@ export async function recheckLaunch(
     nativeAsset: nativeAssetOf(chain.value),
     nowMs: parts.clock.now(),
   });
-  const subject = launchSubjectOf(request, quote.fee, stored.status);
+  const subject = launchSubjectOf(judgedOf(request, quote), quote.fee, stored.status);
   const verdict = await parts.policy.check(subject, policyFacts, { signal });
   return { hasPassed: verdict.ok, networkFeeCapNativeBase: facts.networkFeeCapNativeBase };
 }

@@ -64,6 +64,11 @@ export interface LaunchDetails {
   readonly token?: AssetRef;
   /** The least of the token the first buy accepts; absent with no first buy or no quote. */
   readonly firstBuyMinOut?: Amount;
+  /**
+   * The owner's dollar value of the first buy, which the caps counted as binference has no USD
+   * price for the pair (decision 0478); absent when binference priced it.
+   */
+  readonly firstBuyOwnerUsdMicros?: bigint;
   /** The launchpad's fee; absent before the launchpad quoted it. */
   readonly fee?: Amount;
   readonly description?: string;
@@ -162,7 +167,8 @@ function optional<T>(value: T | undefined, draw: (value: T) => CardLine): readon
 
 /**
  * The lines a token launch's card shows under its action line (spec 4, section 3.3): the token it
- * makes, the first buy's minimum, the launch fee, the description, each link, the picture when
+ * makes, the first buy's minimum, the owner's dollar value of it when the caps counted that, the
+ * launch fee, the description, each link, the picture when
  * the launchpad takes one, uploaded or written into the create call, each launchpad setting, and,
  * once the picture is uploaded, that it is public already.
  */
@@ -176,6 +182,10 @@ export function launchDetailLines(details: LaunchDetails): readonly CardLine[] {
     ...optional(details.firstBuyMinOut, (minOut) => ({
       key: "card.launch.firstBuyMin",
       values: { minOut: { type: "amount", amount: minOut } },
+    })),
+    ...optional(details.firstBuyOwnerUsdMicros, (usdMicros) => ({
+      key: "card.launch.ownerValue",
+      values: { usd: { type: "usd", usdMicros }, pair: { type: "asset", asset: details.pair } },
     })),
     ...optional(details.fee, (fee) => ({
       key: "card.launch.fee",

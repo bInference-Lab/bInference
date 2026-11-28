@@ -40,6 +40,7 @@
   "launch.action": "在 {venue} 发射 {symbol}（{tokenName}），与 {pair} 配对交易 · 首笔买入 {firstBuy}",
   "launch.token": "新代币 {token}",
   "launch.firstBuyMin": "首笔买入至少获得 {minOut}",
+  "launch.ownerValue": "首笔买入按你给出的估值 {usd} 计价：binference 没有 {pair} 的美元价格，因此上限按你的估值计算",
   "launch.fee": "发射手续费 {fee}",
   "launch.description": "简介：{description}",
   "launch.link": "{site, select, website {网站} x {X} telegram {Telegram} other {链接}}：{url}",

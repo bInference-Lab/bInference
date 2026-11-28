@@ -133,12 +133,16 @@ const linkMost = 200;
 const characters = (text: string | undefined): number => Array.from(text ?? "").length;
 
 // The first buy spends the pair the token launches against, so the card's pair and first buy say
-// one thing (decision 0239); the words fit the card whole.
+// one thing (decision 0239); the owner's value of it comes with a first buy alone and is above 0
+// (decision 0478); the words fit the card whole.
 function isWhole(request: LaunchTokenRequest): boolean {
-  const { firstBuy, pairWith, description, links } = request;
+  const { firstBuy, firstBuyUsdMicros, pairWith, description, links } = request;
   const linkTexts = [links?.website, links?.x, links?.telegram];
+  const isValued =
+    firstBuyUsdMicros === undefined || (firstBuy !== undefined && firstBuyUsdMicros > 0n);
   return (
     (firstBuy === undefined || firstBuy.asset === pairWith) &&
+    isValued &&
     characters(description) <= descriptionMost &&
     linkTexts.every((link) => characters(link) <= linkMost)
   );

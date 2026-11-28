@@ -7095,6 +7095,10 @@
                           ],
                           "additionalProperties": false
                         },
+                        "firstBuyUsdMicros": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                        },
                         "venueOptions": {
                           "type": "object",
                           "propertyNames": {
@@ -15143,6 +15147,10 @@
                   ],
                   "additionalProperties": false
                 },
+                "firstBuyUsdMicros": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                },
                 "venueOptions": {
                   "type": "object",
                   "propertyNames": {
@@ -15933,6 +15941,10 @@
                             "base"
                           ],
                           "additionalProperties": false
+                        },
+                        "firstBuyUsdMicros": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9]\\d{0,77})$"
                         },
                         "venueOptions": {
                           "type": "object",
@@ -17820,6 +17832,10 @@
                             "base"
                           ],
                           "additionalProperties": false
+                        },
+                        "firstBuyUsdMicros": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9]\\d{0,77})$"
                         },
                         "venueOptions": {
                           "type": "object",
@@ -20250,6 +20266,10 @@
                                 ],
                                 "additionalProperties": false
                               },
+                              "firstBuyUsdMicros": {
+                                "type": "string",
+                                "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                              },
                               "venueOptions": {
                                 "type": "object",
                                 "propertyNames": {
@@ -22159,6 +22179,10 @@
                           ],
                           "additionalProperties": false
                         },
+                        "firstBuyUsdMicros": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                        },
                         "venueOptions": {
                           "type": "object",
                           "propertyNames": {
@@ -24052,6 +24076,10 @@
                           ],
                           "additionalProperties": false
                         },
+                        "firstBuyUsdMicros": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                        },
                         "venueOptions": {
                           "type": "object",
                           "propertyNames": {
@@ -25943,6 +25971,10 @@
                             "base"
                           ],
                           "additionalProperties": false
+                        },
+                        "firstBuyUsdMicros": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9]\\d{0,77})$"
                         },
                         "venueOptions": {
                           "type": "object",
@@ -37666,6 +37698,10 @@
                                         ],
                                         "additionalProperties": false
                                       },
+                                      "firstBuyUsdMicros": {
+                                        "type": "string",
+                                        "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                                      },
                                       "venueOptions": {
                                         "type": "object",
                                         "propertyNames": {
@@ -41327,6 +41363,10 @@
                             "base"
                           ],
                           "additionalProperties": false
+                        },
+                        "firstBuyUsdMicros": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9]\\d{0,77})$"
                         },
                         "venueOptions": {
                           "type": "object",

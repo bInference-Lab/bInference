@@ -58,6 +58,9 @@ function detailsOf(request: LaunchTokenRequest, quote: TokenLaunchQuote): Launch
     pair: request.pairWith,
     token,
     ...(firstBuy === undefined ? {} : { firstBuyMinOut: { asset: token, base: firstBuy.minOut } }),
+    ...(firstBuy?.ownerUsdMicros === undefined
+      ? {}
+      : { firstBuyOwnerUsdMicros: firstBuy.ownerUsdMicros }),
     fee: quote.fee,
     ...(description === undefined ? {} : { description }),
     links: linksOf(request.links),

@@ -76,16 +76,18 @@ interface Quoted {
   readonly pass: PolicyPass;
 }
 
-// The first buy's terms: its spend, the quote's output, and that less the slippage the policy
-// allows for a token no registry lists.
-function firstBuyOf(run: LaunchRun, quote: LaunchQuote) {
-  const { firstBuy } = run.resolved.request;
-  const expectedOut = quote.firstBuyOut;
+// The first buy's terms: its spend, the quote's output, that less the slippage the policy allows
+// for a token no registry lists, and the owner's dollar value when the caps counted it (decision
+// 0478).
+function firstBuyOf(run: LaunchRun, quoted: Pick<Quoted, "quote" | "pass">) {
+  const { firstBuy, firstBuyUsdMicros: ownerUsdMicros } = run.resolved.request;
+  const expectedOut = quoted.quote.firstBuyOut;
   if (firstBuy === undefined || expectedOut === undefined) {
     return undefined;
   }
-  const slippage = run.resolved.settings.limits.slippageOtherBps;
-  return { spend: firstBuy, expectedOut, minOut: minOutFloor(expectedOut, slippage) };
+  const minOut = minOutFloor(expectedOut, run.resolved.settings.limits.slippageOtherBps);
+  const isValued = quoted.pass.figures?.isOwnerValued === true && ownerUsdMicros !== undefined;
+  return { spend: firstBuy, expectedOut, minOut, ...(isValued ? { ownerUsdMicros } : {}) };
 }
 
 /** What the launch stores once built: its quote document and its plan's drafts. */
@@ -156,7 +158,7 @@ async function pinAndBuild(
   if (!pictured.ok) {
     return pictured;
   }
-  const firstBuy = firstBuyOf(run, quoted.quote);
+  const firstBuy = firstBuyOf(run, quoted);
   const minOut = firstBuy === undefined ? {} : { minOutBase: firstBuy.minOut };
   const plan = await options.launch.host.build(
     hostedLaunchOf(resolved),

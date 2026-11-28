@@ -278,3 +278,80 @@ describe("the policy check over random intents", () => {
     );
   });
 });
+
+/** An intent with one outflow the owner valued, and the value it gave. */
+interface OwnerCase {
+  readonly item: Case;
+  readonly outflow: Amount;
+  readonly usdMicros: bigint;
+}
+
+const ownerCases: fc.Arbitrary<OwnerCase> = fc.record({
+  item: cases,
+  outflow: fc.record({
+    asset: fc.constantFrom(...assets),
+    base: fc.bigInt({ min: 1n, max: 200n }),
+  }),
+  usdMicros: fc.bigInt({ min: 0n, max: 12_000n }),
+});
+
+// The owner's outflow alone counts at the owner's value: a value above 0, binference has no price
+// for its asset, and no other outflow moves it (decision 0478).
+function isOwnerValueCounted({ item, outflow, usdMicros }: OwnerCase): boolean {
+  const others = item.subject.outflows.filter((each) => each.asset === outflow.asset);
+  const isUnpriced = !item.prices.has(outflow.asset);
+  return usdMicros > 0n && isUnpriced && others.every((each) => each.base === 0n);
+}
+
+// How the intent must be judged: as if the owner's value were binference's price of the asset when
+// it counts, and as the same intent without it otherwise.
+function ownerOracle(owner: OwnerCase): Case {
+  const { item, outflow, usdMicros } = owner;
+  const subject = { ...item.subject, outflows: [...item.subject.outflows, outflow] };
+  const valued = { numerator: usdMicros, denominator: outflow.base };
+  return isOwnerValueCounted(owner)
+    ? { ...item, subject, prices: new Map([...item.prices, [outflow.asset, valued] as const]) }
+    : { ...item, subject };
+}
+
+function ownerValuedOf({ item, outflow, usdMicros }: OwnerCase): Case {
+  const outflows = [...item.subject.outflows, outflow];
+  return { ...item, subject: { ...item.subject, outflows, ownerValued: { outflow, usdMicros } } };
+}
+
+// The figures a verdict carries, passed or refused.
+const figuresOf = (verdict: PolicyVerdict) =>
+  verdict.ok ? verdict.value.figures : verdict.figures;
+
+// Whether the verdict's figures mark the owner's value as counted.
+const isMarked = (verdict: PolicyVerdict): boolean => figuresOf(verdict)?.isOwnerValued === true;
+
+// Whether the owner's value must count: the intent was priced, and only the value priced the
+// owner's outflow.
+const mustMark = (verdict: PolicyVerdict, owner: OwnerCase): boolean =>
+  figuresOf(verdict) !== undefined && isOwnerValueCounted(owner);
+
+// The verdict without the mark that the owner's value counted, which the oracle cannot carry.
+function unmarked(verdict: PolicyVerdict): PolicyVerdict {
+  const figures = verdict.ok ? verdict.value.figures : verdict.figures;
+  if (figures === undefined) {
+    return verdict;
+  }
+  const { isOwnerValued: _mark, ...plain } = figures;
+  return verdict.ok
+    ? { ...verdict, value: { ...verdict.value, figures: plain } }
+    : { ...verdict, figures: plain };
+}
+
+describe("the policy check with the owner's value of one outflow", () => {
+  it("counts the value for both caps exactly when binference has no price for it", async () => {
+    await fc.assert(
+      fc.asyncProperty(ownerCases, async (owner) => {
+        const verdict = await verdictOf(ownerValuedOf(owner));
+        expect(unmarked(verdict)).toStrictEqual(await verdictOf(ownerOracle(owner)));
+        expect(isMarked(verdict)).toBe(mustMark(verdict, owner));
+      }),
+      { numRuns: 1_000 },
+    );
+  });
+});

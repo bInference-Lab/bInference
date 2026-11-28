@@ -40,6 +40,7 @@
   "launch.action": "Launch {symbol} ({tokenName}) on {venue}, paired with {pair} · first buy {firstBuy}",
   "launch.token": "New token {token}",
   "launch.firstBuyMin": "First buy gets at least {minOut}",
+  "launch.ownerValue": "First buy valued at {usd} by you: binference has no USD price for {pair}, so your caps count your value",
   "launch.fee": "Launch fee {fee}",
   "launch.description": "Description: {description}",
   "launch.link": "{site, select, website {Website} x {X} telegram {Telegram} other {Link}}: {url}",

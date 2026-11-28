@@ -173,7 +173,7 @@ The reason stored with `rejected_policy` is one of:
 | `outside_content_send` | A send or bridge proposed in a turn with the outside-content mark, to an address not in the address book; it comes before `unsaved_address` ([decision 0310](../DECISIONS.md#d0310))                            |
 | `unsaved_address`      | The send target is neither the rescue address nor a saved address ([decision 0091](../DECISIONS.md#d0091)); saving one needs the owner key                                                                      |
 | `validator_jailed`     | A stake names a validator StakeHub lists as jailed; an unstake or a claim from one passes. Jailed after the card, the wallet queue stores it with `failed_check`                                                |
-| `no_price`             | No USD value could be found ([decision 0059](../DECISIONS.md#d0059))                                                                                                                                            |
+| `no_price`             | No USD value could be found ([decision 0059](../DECISIONS.md#d0059)); a launch's first buy may take the owner's value ([decision 0478](../DECISIONS.md#d0478))                                                  |
 
 Risk reasons for `risk_blocked`: `honeypot`, `cannot_sell`, `hidden_owner`, `snipe_tax` (a buy
 whose quote names a launch-window tax above the agent's maximum tax,

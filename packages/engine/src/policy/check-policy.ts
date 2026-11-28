@@ -52,7 +52,8 @@ export interface PolicyCheck {
    * Checks a resolved intent against the owner's limits. Every outflow is priced through the
    * `PriceSource` and rounded up, so a cap never rounds in the agent's favor. With the trade's own
    * `quote`, a token the source cannot price takes its price from the quote, valued at the other
-   * side's price (decision 0059); without one, that token has no price.
+   * side's price (decision 0059); without one, that token has no price, and the subject's
+   * `ownerValued` outflow counts at the owner's value instead (decision 0478).
    */
   check(
     subject: PolicySubject,
@@ -103,26 +104,48 @@ async function priceOf(
     : undefined;
 }
 
+/** What the outflows are worth, and whether the owner's value of one counted. */
+interface OutflowValue {
+  readonly usdMicros: bigint;
+  readonly isOwnerValued: boolean;
+}
+
+const isSameAmount = (one: Amount, two: Amount): boolean =>
+  one.asset === two.asset && one.base === two.base;
+
 // An outflow of nothing is worth nothing at any price, so it needs none: a sale by share of a
-// token the wallet does not hold ends as nothing to sell, not as a token without a price.
+// token the wallet does not hold ends as nothing to sell, not as a token without a price. The
+// owner's value counts once, for its own outflow, only when its asset has no price and only above
+// 0, so no caller can make an outflow free (decision 0478); with a price, binference's counts.
 async function valueOf(
-  outflows: readonly Amount[],
+  subject: Pick<PolicySubject, "outflows" | "ownerValued">,
   prices: PriceSource,
   signal: AbortSignal,
-): Promise<bigint | undefined> {
-  const moving = outflows.filter((outflow) => outflow.base !== 0n);
+): Promise<OutflowValue | undefined> {
+  const moving = subject.outflows.filter((outflow) => outflow.base !== 0n);
   const assets = [...new Set(moving.map((outflow) => outflow.asset))];
   const found = await Promise.all(assets.map(async (asset) => priceOf(asset, prices, signal)));
   const byAsset = new Map(assets.map((asset, index) => [asset, found[index]]));
-  let totalUsdMicros = 0n;
+  let owned = subject.ownerValued;
+  let usdMicros = 0n;
+  let isOwnerValued = false;
   for (const outflow of moving) {
     const price = byAsset.get(outflow.asset);
-    if (price === undefined) {
+    if (price !== undefined) {
+      usdMicros += mulDiv(outflow.base, price, "up");
+    } else if (
+      owned !== undefined &&
+      owned.usdMicros > 0n &&
+      isSameAmount(owned.outflow, outflow)
+    ) {
+      usdMicros += owned.usdMicros;
+      isOwnerValued = true;
+      owned = undefined;
+    } else {
       return undefined;
     }
-    totalUsdMicros += mulDiv(outflow.base, price, "up");
   }
-  return totalUsdMicros;
+  return { usdMicros, isOwnerValued };
 }
 
 function verdictOf(input: PolicyInput): PolicyVerdict {
@@ -148,13 +171,14 @@ async function checkIntent(
     return verdictOf({ subject, facts, nowMs });
   }
   const prices = quote === undefined ? options.prices : withQuotePrice(options.prices, quote);
-  const valueUsdMicros = await valueOf(subject.outflows, prices, signal);
-  const figures =
-    valueUsdMicros === undefined
+  const value = await valueOf(subject, prices, signal);
+  const figures: PolicyFigures | undefined =
+    value === undefined
       ? undefined
       : {
-          valueUsdMicros,
+          valueUsdMicros: value.usdMicros,
           rollingDaySpentUsdMicros: spentInWindow(facts.recentOutflows, nowMs),
+          ...(value.isOwnerValued ? { isOwnerValued: true } : {}),
         };
   return verdictOf({ subject, facts, nowMs, ...(figures === undefined ? {} : { figures }) });
 }

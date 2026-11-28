@@ -118,6 +118,8 @@ export interface Launching {
    * to nothing when absent.
    */
   readonly signsIn?: { readonly message: string; readonly held: "rule" | "older" | "none" };
+  /** The fake launchpad's launch fee in base units of the coin; 2,000 when absent. */
+  readonly feeBase?: bigint;
 }
 
 // The create call a test launchpad marks as a launch wallet's alone.
@@ -247,9 +249,11 @@ function recipientOf(launching: Launching): {
   };
 }
 
-// The message a test launchpad signs in with, if any.
-function signInOf(launching: Launching): Pick<FakeLauncherOptions, "signsIn"> {
-  return launching.signsIn === undefined ? {} : { signsIn: launching.signsIn.message };
+// The message a test launchpad signs in with, if any, and the fee it charges when the test names
+// one.
+function signInOf(launching: Launching): Pick<FakeLauncherOptions, "signsIn" | "feeBase"> {
+  const fee = launching.feeBase === undefined ? {} : { feeBase: launching.feeBase };
+  return launching.signsIn === undefined ? fee : { ...fee, signsIn: launching.signsIn.message };
 }
 
 // The fake launchers of a test: the uploading fake that counts uploads and pin reads, and the one
