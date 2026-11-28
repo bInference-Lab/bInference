@@ -48,6 +48,7 @@ async function runChannel(options: BotChannelOptions, signal: AbortSignal): Prom
         intake: telegram.ingress,
         clock: host.clock,
         random: host.random,
+        logger,
       },
       { signal },
     );

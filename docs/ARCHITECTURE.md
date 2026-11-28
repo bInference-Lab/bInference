@@ -708,7 +708,8 @@ a hijacked Telegram account cannot redirect it.
     opens it; that person becomes the owner, and the earlier owner is told in their chat, with the
     freeze command ([decision 0139](DECISIONS.md#d0139)).
   - Long polling runs in a worker thread, with each update stored before it is acknowledged. A lease
-    keeps it to one poller per token.
+    keeps it to one poller per token. After 120 seconds with no `getUpdates` answered and no update
+    stored, polling starts again on a new worker from the same offset.
   - Webhooks are optional; they require a secret checked in constant time, or the engine refuses to
     start.
 - **Several agents.** Each agent gets its own topic in the owner's DM with the bot (Bot API topics

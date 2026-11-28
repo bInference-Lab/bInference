@@ -10,7 +10,10 @@ Rules for this package:
   it, and acknowledge an update to Telegram only after `receive` resolves: it resolves once the
   update is stored in the inbox under `tg:<bot id>:<update id>`. An update nested past
   `maxJsonDepth` is dropped with `telegram.update_too_deep` and acknowledged, before anything
-  walks it (decision 0417); the poll worker hands one on as its id alone.
+  walks it (decision 0417); the poll worker hands one on as its id alone. After 120 seconds with
+  no `getUpdates` sent or answered and no update stored, outside a flood wait, `runPolling` polls
+  again on a new poll worker with the same offset (`src/polling/poll-watch.ts`), logging
+  `telegram.poll_stalled` once per stall and `telegram.poll_resumed` at the next answer.
 - Screening runs before anything stores, logs or hands on an update. A text that looks like a
   secret never reaches the inbox, a log, an error or the agent: the inbox keeps the update's ids
   only, and the owner's message is deleted with a warning.

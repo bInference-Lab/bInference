@@ -110,8 +110,14 @@ interface WorkerLink {
   readonly failure: () => BinferenceError | undefined;
 }
 
+/** What the caller hears from a poll worker besides its replies. */
+export interface PollWorkerHooks {
+  /** The thread answered a fetch under way, with updates or a fault. */
+  readonly onAnswer?: () => void;
+}
+
 // Replies settle their waiters; a thread that fails or ends fails every waiter, then every call.
-function link(worker: Worker, waiters: Map<number, Waiter>): WorkerLink {
+function link(worker: Worker, waiters: Map<number, Waiter>, hooks: PollWorkerHooks): WorkerLink {
   let failure: BinferenceError | undefined;
   const failAll = (error: BinferenceError): void => {
     failure ??= error;
@@ -121,8 +127,10 @@ function link(worker: Worker, waiters: Map<number, Waiter>): WorkerLink {
   };
   worker.on("message", (value) => {
     const reply = pollReplyOf(value);
-    if (reply !== undefined) {
-      waiters.get(reply.id)?.settle(reply);
+    const waiter = reply === undefined ? undefined : waiters.get(reply.id);
+    if (reply !== undefined && waiter !== undefined) {
+      hooks.onAnswer?.();
+      waiter.settle(reply);
     }
   });
   worker.on("error", () => failAll(fault("telegram.poller_failed", "The poll worker failed.")));
@@ -139,8 +147,12 @@ function link(worker: Worker, waiters: Map<number, Waiter>): WorkerLink {
  * Starts a poll worker: a thread that calls `getUpdates` with grammY for the parent, which stores
  * each update before it asks for the next offset. grammY's requests in the thread go out through
  * the parent's `http`. The token reaches the thread as worker data and never appears in an error.
+ * `hooks.onAnswer` hears each fetch the thread answers, not one the parent stopped waiting for.
  */
-export function openPollWorker(options: PollWorkerOptions): PollWorker {
+export function openPollWorker(
+  options: PollWorkerOptions,
+  hooks: PollWorkerHooks = {},
+): PollWorker {
   const worker = new Worker(options.worker, {
     workerData: {
       token: options.token.reveal(),
@@ -149,7 +161,7 @@ export function openPollWorker(options: PollWorkerOptions): PollWorker {
     execArgv: [...(options.execArgv ?? [])],
   });
   const waiters = new Map<number, Waiter>();
-  const { send, exited, failure } = link(worker, waiters);
+  const { send, exited, failure } = link(worker, waiters, hooks);
   const relay = serveRelay(worker, options.http);
   let lastId = 0;
   return {

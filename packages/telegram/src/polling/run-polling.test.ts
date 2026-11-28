@@ -1,5 +1,9 @@
-import { createSecret, type JsonValue } from "@binference/core";
-import { createManualClock, createSeededRandom } from "@binference/core/testing";
+import { createSecret, type Http, type JsonValue } from "@binference/core";
+import {
+  createManualClock,
+  createMemoryLogger,
+  createSeededRandom,
+} from "@binference/core/testing";
 import { describe, expect, it } from "vitest";
 import type { UpdateIntake } from "../ingress/create-telegram-ingress.js";
 import { createFakeBotApi, fakeBotToken } from "../testing/fake-bot-api.js";
@@ -12,6 +16,28 @@ import { runPolling } from "./run-polling.js";
 const execArgv = ["--conditions=@binference/source", "--import", "tsx"];
 const workerTest = { timeout: 60_000 };
 const noop = (): void => undefined;
+
+// The first getUpdates never answers, even when it is aborted: a connection gone silent.
+function silentFirstPoll(http: Http): { readonly http: Http; readonly firstPoll: Promise<void> } {
+  const polls = { count: 0 };
+  let firstPollSent = noop;
+  const firstPoll = new Promise<void>((resolve) => {
+    firstPollSent = resolve;
+  });
+  const silent: Http = {
+    request: async (request) => {
+      if (request.url.endsWith("/getUpdates")) {
+        polls.count += 1;
+        if (polls.count === 1) {
+          firstPollSent();
+          return new Promise<never>(noop);
+        }
+      }
+      return http.request(request);
+    },
+  };
+  return { http: silent, firstPoll };
+}
 
 describe("runPolling", () => {
   it(
@@ -45,6 +71,7 @@ describe("runPolling", () => {
         intake,
         clock: createManualClock(1),
         random: createSeededRandom(1),
+        logger: createMemoryLogger({ subsystem: "telegram" }),
       };
       const controller = new AbortController();
       const run = runPolling(options, { signal: controller.signal });
@@ -57,6 +84,59 @@ describe("runPolling", () => {
       await expect(run).rejects.toBe(reason);
       expect(received).toMatchObject([{ update_id: 1 }, { update_id: 2 }]);
       expect(leases.acquire(options.token).ok).toBe(true);
+    },
+  );
+
+  it(
+    "starts polling again after 120 s with no getUpdates answered, and logs the stall once",
+    workerTest,
+    async () => {
+      const botApi = createFakeBotApi();
+      const clock = createManualClock(1);
+      const logger = createMemoryLogger({ subsystem: "telegram" });
+      const { http, firstPoll } = silentFirstPoll(botApi.http);
+      let received = noop;
+      const update = new Promise<void>((resolve) => {
+        received = resolve;
+      });
+      const intake: UpdateIntake = {
+        receive: async () => {
+          received();
+          await Promise.resolve();
+        },
+      };
+      botApi.push(textUpdate({ updateId: 3, from: ownerId, text: "three" }));
+      const controller = new AbortController();
+      const run = runPolling(
+        {
+          worker: pollWorker,
+          token: createSecret(fakeBotToken),
+          http,
+          execArgv,
+          leases: createPollerLeases(),
+          intake,
+          clock,
+          random: createSeededRandom(1),
+          logger,
+        },
+        { signal: controller.signal },
+      );
+      await firstPoll;
+      await clock.advance(119_000);
+      expect(logger.records().map((record) => record.event)).toStrictEqual([]);
+      await clock.advance(31_000);
+      const stalled = logger.records().filter((record) => record.event === "telegram.poll_stalled");
+      expect(stalled).toHaveLength(1);
+      await clock.advance(1_000);
+      await update;
+      await botApi.idle();
+      const reason = new Error("stopped by the test");
+      controller.abort(reason);
+      await expect(run).rejects.toBe(reason);
+      expect(logger.records().map((record) => record.event)).toStrictEqual([
+        "telegram.poll_stalled",
+        "telegram.poll_resumed",
+      ]);
     },
   );
 });

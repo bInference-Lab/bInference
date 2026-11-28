@@ -27,7 +27,8 @@ const backoff: RetryPolicy = {
   budgetMs: Number.POSITIVE_INFINITY,
 };
 
-function floodWaitMs(error: Error): number | undefined {
+/** How long Telegram asked the poller to wait, when a fault is its flood wait. */
+export function floodWaitMs(error: Error): number | undefined {
   if (!(error instanceof BinferenceError) || error.code !== "telegram.flood") {
     return undefined;
   }

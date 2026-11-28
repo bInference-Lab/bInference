@@ -102,7 +102,16 @@ const ingress = createTelegramIngress({
 });
 await ingress.resume({ signal });
 await runPolling(
-  { worker: pollWorker, token, http, leases: createPollerLeases(), intake: ingress, clock, random },
+  {
+    worker: pollWorker,
+    token,
+    http,
+    leases: createPollerLeases(),
+    intake: ingress,
+    clock,
+    random,
+    logger: logger.child("telegram"),
+  },
   { signal },
 );
 ```
