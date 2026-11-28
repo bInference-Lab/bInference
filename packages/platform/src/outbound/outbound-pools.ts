@@ -65,8 +65,15 @@ interface ProxyPool {
 }
 
 // A long-poll origin's pool: no HTTP/2, whose one connection carries every request and outlives a
-// stream given up on it; idle connections kept past a pause between messages.
-const longPollPool = { allowH2: false, keepAliveTimeout: 30_000, connections: 10 } as const;
+// stream given up on it; idle connections kept past a pause between messages; an IPv6 address
+// given 300 ms to connect before IPv4 is tried, so a network without working IPv6 costs little.
+const longPollPool = {
+  allowH2: false,
+  keepAliveTimeout: 30_000,
+  connections: 10,
+  autoSelectFamily: true,
+  autoSelectFamilyAttemptTimeout: 300,
+} as const;
 
 /** Makes the pool of one origin from the options its agent gives. */
 type PoolFactory = (origin: string | URL, options: object) => Dispatcher;
