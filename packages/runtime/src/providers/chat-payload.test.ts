@@ -76,6 +76,12 @@ describe("chatPayloadOf", () => {
     });
   });
 
+  it("asks for the reasoning effort it is given, and for none without one", () => {
+    const asked = chatPayloadOf(request, { model: "gpt-5-mini", reasoningEffort: "minimal" });
+    expect(asked.reasoning_effort).toBe("minimal");
+    expect(chatPayloadOf(request, { model: "gpt-5-mini" })).not.toHaveProperty("reasoning_effort");
+  });
+
   it("sends no system message for no instructions and no tools for none", () => {
     const bare: ModelRequest = {
       prefix: "",

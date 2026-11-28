@@ -1,6 +1,6 @@
 # 0375. The status message shows only once work starts, with a fixed label
 
-Status: Accepted
+Status: Amended by 0468
 
 Accepted by the tech lead on 2026-11-05, on the owner's decision.
 

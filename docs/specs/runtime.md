@@ -893,6 +893,9 @@ nothing after the history carries one.
   are dropped, a `final` tag goes and its words stay, and a tag inside a code block or a code span
   stays text. A draft never shows a tag or its words.
 - Each call asks for at most 4,096 output tokens, because the gateway reserves them.
+- Each Chat Completions call asks for `models.reasoningEffort`, `low` by default, as
+  `reasoning_effort`, until the provider refuses it by name; that call goes once more without it
+  ([decision 0470](../DECISIONS.md#d0470)). A Messages call asks for no effort.
 - A call with no event for `models.idleTimeoutMs` (120 seconds) is aborted.
 - Images go to `main` when it reads images; otherwise `models.vision` describes them, and `main`
   gets the description, which is outside content. A model reads images when `models.imageInput`

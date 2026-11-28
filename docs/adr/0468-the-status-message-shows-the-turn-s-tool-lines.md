@@ -1,6 +1,8 @@
 # 0468. The status message shows the turn's tool lines
 
-Status: Proposed
+Status: Accepted
+
+Accepted by the lead on 2026-11-28.
 
 ## Context
 

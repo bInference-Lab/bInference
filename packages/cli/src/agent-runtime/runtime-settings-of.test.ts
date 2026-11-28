@@ -95,6 +95,26 @@ describe("runtimeSettingsOf", () => {
     expect(runtimeSettingsSchema.parse(wire).network).toStrictEqual(settings.network);
   });
 
+  it("hands the runtime the reasoning effort, low unless the owner set another", async () => {
+    const set = configSchema.parse({
+      ...input,
+      models: { ...input.models, reasoningEffort: "high" },
+    });
+    const efforts = await Promise.all(
+      [configSchema.parse(input), set].map(async (each) => {
+        const settings = await runtimeSettingsOf(each, {
+          proxy: { noProxy: [] },
+          secrets,
+          logger: createMemoryLogger({ subsystem: "runtime" }),
+          signal: new AbortController().signal,
+        });
+        const wire = runtimeSettingsSchema.encode(settings);
+        return runtimeSettingsSchema.parse(wire).models.reasoningEffort;
+      }),
+    );
+    expect(efforts).toStrictEqual(["low", "high"]);
+  });
+
   it("hands the runtime the models whose malformed calls it repairs", async () => {
     const listed = configSchema.parse({
       ...input,

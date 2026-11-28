@@ -181,6 +181,13 @@ export const configMigrations: readonly ConfigMigration[] = [
       "(decision 0456), so nothing reads it.",
     edits: (file) => (valueAt(file, cex) === undefined ? [] : [{ kind: "remove", path: cex }]),
   },
+  {
+    from: 25,
+    summary:
+      "Adds models.reasoningEffort, how hard a reasoning model thinks before it answers, low: " +
+      "each call to a binference or openai provider asks for it (decision 0470).",
+    edits: () => [],
+  },
 ];
 
 /** The version of `config.json5` this binference writes and reads. */

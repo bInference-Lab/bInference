@@ -68,8 +68,9 @@ const pickedPlace: ModelPlace = {
 };
 
 // The transport of one model under the settings in force: Chat Completions for the `binference`
-// and `openai` kinds and Messages for the `anthropic` kind, with the provider's key and base URL,
-// and `models.idleTimeoutMs` as the time the provider may take to start its answer. A model that is
+// and `openai` kinds, asking for `models.reasoningEffort`, and Messages for the `anthropic` kind,
+// which asks for none (decision 0470), with the provider's key and base URL, and
+// `models.idleTimeoutMs` as the time the provider may take to start its answer. A model that is
 // missing or whose provider is not configured gets a transport that refuses every call as a
 // `request` failure naming why.
 function transportOf(
@@ -92,9 +93,13 @@ function transportOf(
     timeoutMs: models.idleTimeoutMs,
     ...parts,
   };
+  const effort = models.reasoningEffort;
   return provider.kind === "anthropic"
     ? createMessagesTransport(options)
-    : createChatCompletionsTransport(options);
+    : createChatCompletionsTransport({
+        ...options,
+        ...(effort === undefined ? {} : { reasoningEffort: effort }),
+      });
 }
 
 // A model of a `binference` provider is on bInference's AI gateway, whose one key's credit pays

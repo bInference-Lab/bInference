@@ -7,6 +7,7 @@ const models: ModelsConfig = {
   main: "binference/openai/gpt-5",
   imageInput: [],
   repairToolCalls: [],
+  reasoningEffort: "low",
   fallbacks: { main: [], fast: [] },
   idleTimeoutMs: 1,
   cooldownMs: 1,

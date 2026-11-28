@@ -1,6 +1,8 @@
 # 0469. The live facts name held tokens and saved addresses by id
 
-Status: Proposed
+Status: Accepted
+
+Accepted by the lead on 2026-11-28.
 
 ## Context
 

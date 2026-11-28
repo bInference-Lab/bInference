@@ -1,6 +1,6 @@
 # 0372. The bot shows the typing indicator while a turn runs
 
-Status: Accepted
+Status: Amended by 0467
 
 Accepted by the tech lead on 2026-11-05.
 

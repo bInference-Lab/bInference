@@ -61,6 +61,8 @@ export interface ModelsConfig {
   readonly imageInput: readonly string[];
   /** The models whose malformed tool calls the runtime repairs (decision 0447). */
   readonly repairToolCalls: readonly string[];
+  /** How hard a reasoning model thinks before it answers (decision 0470). */
+  readonly reasoningEffort: "minimal" | "low" | "medium" | "high";
   /** The model that makes videos, on the bInference gateway (decision 0405). */
   readonly videoMaking?: string;
   /** What speaks: a model on an openai provider, or `local` for this machine's voice (decision 0405). */
@@ -162,6 +164,12 @@ export const modelsSchema: z.ZodType<ModelsConfig> = z
       .prefault([])
       .describe(
         "The models whose malformed tool calls the runtime repairs in form: a read runs repaired, and any other call waits for the model to send it again.",
+      ),
+    reasoningEffort: z
+      .enum(["minimal", "low", "medium", "high"])
+      .prefault("low")
+      .describe(
+        "How hard a reasoning model thinks before it answers: minimal, low, medium or high. Each call to a binference or openai provider asks for it, until a model refuses it; an anthropic provider gets none.",
       ),
     fallbacks: z
       .strictObject({ main: fallbackList("main"), fast: fallbackList("fast") })

@@ -365,6 +365,15 @@ describe("migrate config", () => {
     });
   });
 
+  it("moves a version 25 file to version 26 unchanged, low reasoning effort by default", () => {
+    const twentyFifth: JsonObject = { version: 25, models: { main: "local/qwen" } };
+    expect(migrateConfig(twentyFifth, configMigrations.slice(0, 25))).toMatchObject({
+      ok: true,
+      file: { version: 26, models: { main: "local/qwen" } },
+      steps: [{ from: 25, to: 26, edits: [] }],
+    });
+  });
+
   it("keeps the shipped migrations in order, one version each", () => {
     expect(() => {
       assertMigrationOrder(configMigrations);

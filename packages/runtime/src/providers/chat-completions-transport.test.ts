@@ -24,17 +24,52 @@ const request: ModelRequest = {
   tools: [],
 };
 
-function transportOn(answers: readonly RecordedAnswer[], model = "gpt-5-mini") {
+function transportOn(
+  answers: readonly RecordedAnswer[],
+  options: { readonly model?: string; readonly reasoningEffort?: "low" } = {},
+) {
   const http = createRecordedHttp(answers);
   const transport = createChatCompletionsTransport({
     baseUrl,
     apiKey: "sk-test-key",
-    model,
+    model: options.model ?? "gpt-5-mini",
     timeoutMs: 120_000,
     http,
     clock,
+    ...(options.reasoningEffort === undefined ? {} : { reasoningEffort: options.reasoningEffort }),
   });
   return { http, transport };
+}
+
+// The reasoning effort each request asked for, in order; none when a request named none.
+function effortsOf(http: ReturnType<typeof createRecordedHttp>): readonly unknown[] {
+  return http.requests.map(
+    ({ body }) => (JSON.parse(body ?? "{}") as Record<string, unknown>)["reasoning_effort"],
+  );
+}
+
+// OpenAI's answer to a model that takes no reasoning effort.
+const effortRefused: RecordedAnswer = {
+  status: 400,
+  headers: { "content-type": "application/json" },
+  chunks: [
+    JSON.stringify({
+      error: {
+        message: "Unsupported parameter: 'reasoning_effort' is not supported with this model.",
+        type: "invalid_request_error",
+        param: "reasoning_effort",
+        code: "unsupported_parameter",
+      },
+    }),
+  ],
+};
+
+async function drained(stream: AsyncIterable<ModelEvent>): Promise<readonly ModelEvent[]> {
+  const events: ModelEvent[] = [];
+  for await (const event of stream) {
+    events.push(event);
+  }
+  return events;
 }
 
 async function eventsOf(
@@ -161,6 +196,23 @@ describe("createChatCompletionsTransport", () => {
       { type: "text", delta: "The price" },
       { type: "error", failure: "aborted", message: "The model call was stopped." },
     ]);
+  });
+
+  it("asks for the reasoning effort, and no more once the provider refuses it", async () => {
+    const { http, transport } = transportOn([effortRefused, textStream, textStream], {
+      reasoningEffort: "low",
+    });
+    const live = new AbortController().signal;
+    const first = await drained(transport.stream(request, live));
+    await drained(transport.stream(request, live));
+    expect(first.map(({ type }) => type)).not.toContain("error");
+    expect(effortsOf(http)).toStrictEqual(["low", undefined, undefined]);
+  });
+
+  it("asks for no reasoning effort when none is set", async () => {
+    const { http, transport } = transportOn([textStream]);
+    await drained(transport.stream(request, new AbortController().signal));
+    expect(effortsOf(http)).toStrictEqual([undefined]);
   });
 
   it("sends the call to its own base URL whatever OPENAI_* variables are set", async () => {

@@ -5,6 +5,7 @@ import type {
   ChatCompletionMessageParam,
   ChatCompletionTool,
 } from "openai/resources/chat/completions";
+import type { ReasoningEffort } from "../control/runtime-settings.schema.js";
 import type { ModelMessage, ToolDeclaration } from "../loop/model-message.js";
 import type { ModelRequest } from "../loop/turn-records.js";
 import { withCacheMarks } from "./cache-marks.js";
@@ -19,6 +20,8 @@ const maxOutputTokens = 4_096;
 export interface ChatPayloadOptions {
   /** The model's id at its provider, such as `anthropic/claude-sonnet-4.5`. */
   readonly model: string;
+  /** The reasoning effort to ask for (decision 0470); none asked for when absent. */
+  readonly reasoningEffort?: ReasoningEffort;
 }
 
 // A call the model wrote with no arguments goes back as an empty object: some providers refuse to
@@ -103,7 +106,8 @@ function tailOf(request: ModelRequest): ChatCompletionMessageParam[] {
 /**
  * The Chat Completions request for one model call (runtime spec, section 7.1): the stable prefix
  * as the system message, the conversation, the live facts as a user message after it, the tools
- * when there are any, at most 4,096 output tokens, and a streamed answer that ends with its usage.
+ * when there are any, at most 4,096 output tokens, the reasoning effort when one is given, and a
+ * streamed answer that ends with its usage.
  * A model of Anthropic's gets cache marks at the end of its stable prefix and of its history,
  * never on the live facts (decisions 0175 and 0201).
  */
@@ -116,6 +120,7 @@ export function chatPayloadOf(
     messages: [...withCacheMarks(historyOf(request), options.model), ...tailOf(request)],
     ...(request.tools.length === 0 ? {} : { tools: request.tools.map(toolOf) }),
     max_completion_tokens: maxOutputTokens,
+    ...(options.reasoningEffort === undefined ? {} : { reasoning_effort: options.reasoningEffort }),
     stream: true,
     stream_options: { include_usage: true },
   };

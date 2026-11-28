@@ -1,5 +1,5 @@
 {
-  "version": 25,
+  "version": 26,
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -300,6 +300,17 @@
               "pattern": "^[^\\s/]+\\/\\S+$",
               "valueFormat": "model"
             }
+          },
+          "reasoningEffort": {
+            "description": "How hard a reasoning model thinks before it answers: minimal, low, medium or high. Each call to a binference or openai provider asks for it, until a model refuses it; an anthropic provider gets none.",
+            "default": "low",
+            "type": "string",
+            "enum": [
+              "minimal",
+              "low",
+              "medium",
+              "high"
+            ]
           },
           "fallbacks": {
             "description": "Fallback models per role.",

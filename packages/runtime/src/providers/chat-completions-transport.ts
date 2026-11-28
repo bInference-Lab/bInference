@@ -1,5 +1,6 @@
 import type { Clock } from "@binference/core";
-import { OpenAI } from "openai";
+import { APIError, OpenAI } from "openai";
+import type { ReasoningEffort } from "../control/runtime-settings.schema.js";
 import type { ModelEvent } from "../loop/model-event.js";
 import type { ModelTransport } from "../loop/ports.js";
 import type { ModelRequest } from "../loop/turn-records.js";
@@ -21,6 +22,11 @@ export interface ChatCompletionsOptions {
   readonly timeoutMs: number;
   readonly http: StreamingHttp;
   readonly clock: Clock;
+  /**
+   * The reasoning effort each call asks for (decision 0470), until the provider refuses it; none
+   * when absent.
+   */
+  readonly reasoningEffort?: ReasoningEffort;
 }
 
 // The client refuses to start without a key; a provider called without one gets this text, which
@@ -66,18 +72,57 @@ export function createChatClient(options: ChatCompletionsOptions): OpenAI {
   });
 }
 
+/** The reasoning effort a transport asks for, which it forgets once the provider refuses it. */
+interface EffortAsked {
+  current(): ReasoningEffort | undefined;
+  refused(): void;
+}
+
+/** One call of a transport: the request, the model, and the effort it asks for while it may. */
+interface StreamCall {
+  readonly request: ModelRequest;
+  readonly model: string;
+  readonly clock: Clock;
+  readonly effort: EffortAsked;
+}
+
+function effortAsked(given: ReasoningEffort | undefined): EffortAsked {
+  let asked = given;
+  return {
+    current: () => asked,
+    refused: () => {
+      asked = undefined;
+    },
+  };
+}
+
+// A provider that takes no reasoning effort, or not this one, names the parameter in its 400, as
+// OpenAI does for a model that does not reason.
+function refusesEffort(error: ErrorOptions["cause"]): boolean {
+  return error instanceof APIError && error.status === 400 && error.param === "reasoning_effort";
+}
+
 async function* streamOf(
   client: OpenAI,
-  call: { readonly request: ModelRequest; readonly model: string; readonly clock: Clock },
+  call: StreamCall,
   signal: AbortSignal,
 ): AsyncGenerator<ModelEvent, void, undefined> {
   try {
-    const chunks = await client.chat.completions.create(
-      chatPayloadOf(call.request, { model: call.model }),
-      { signal },
-    );
+    const asked = call.effort.current();
+    const payload = chatPayloadOf(call.request, {
+      model: call.model,
+      ...(asked === undefined ? {} : { reasoningEffort: asked }),
+    });
+    const chunks = await client.chat.completions.create(payload, { signal });
     yield* reduceChatStream(chunks, signal);
   } catch (error) {
+    if (call.effort.current() !== undefined && refusesEffort(error)) {
+      // The request never started an answer: it goes once more without the effort, and so does
+      // every later call of the transport.
+      call.effort.refused();
+      yield* streamOf(client, call, signal);
+      return;
+    }
     const failure = chatFailureOf(error, { signal, nowMs: call.clock.now() });
     yield { type: "error", ...failure };
   }
@@ -88,12 +133,14 @@ async function* streamOf(
  * `binference` and `openai` provider kinds (runtime spec, section 8.1): no retries, no logging,
  * no setting from the environment, and every request through {@link createModelFetch}. Each call
  * streams its answer reduced into the loop's events and ends with one `done` or one classified
- * `error`; it never throws.
+ * `error`; it never throws. A call asks for the reasoning effort until the provider refuses it by
+ * name; that call goes once more without it, and no later call asks for it.
  */
 export function createChatCompletionsTransport(options: ChatCompletionsOptions): ModelTransport {
   const client = createChatClient(options);
+  const effort = effortAsked(options.reasoningEffort);
   return {
     stream: (request, signal) =>
-      streamOf(client, { request, model: options.model, clock: options.clock }, signal),
+      streamOf(client, { request, model: options.model, clock: options.clock, effort }, signal),
   };
 }

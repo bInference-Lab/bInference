@@ -29,6 +29,9 @@ export interface AgentModelPicks {
   readonly vision?: string;
 }
 
+/** How hard a reasoning model thinks before it answers (decision 0470). */
+export type ReasoningEffort = "minimal" | "low" | "medium" | "high";
+
 /** The models section of the settings (config spec, section 6.3), keys resolved. */
 export interface RuntimeModels {
   readonly providers: Readonly<Record<string, RuntimeProvider>>;
@@ -48,6 +51,10 @@ export interface RuntimeModels {
   readonly imageInput: readonly string[];
   /** The models whose malformed tool calls the runtime repairs (decision 0447); none when absent. */
   readonly repairToolCalls?: readonly string[];
+  /**
+   * The reasoning effort each Chat Completions call asks for (decision 0470); none when absent.
+   */
+  readonly reasoningEffort?: ReasoningEffort;
   readonly fallbacks: { readonly main: readonly string[]; readonly fast: readonly string[] };
   readonly idleTimeoutMs: number;
   readonly cooldownMs: number;
@@ -173,6 +180,7 @@ const modelsSchema = z.strictObject({
   speech: nameSchema.exactOptional(),
   imageInput: z.array(nameSchema).max(64),
   repairToolCalls: z.array(nameSchema).max(64).exactOptional(),
+  reasoningEffort: z.enum(["minimal", "low", "medium", "high"]).exactOptional(),
   fallbacks: z.strictObject({
     main: z.array(nameSchema).max(16),
     fast: z.array(nameSchema).max(16),

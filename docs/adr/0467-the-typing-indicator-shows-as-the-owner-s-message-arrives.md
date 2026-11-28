@@ -1,6 +1,8 @@
 # 0467. The typing indicator shows as the owner's message arrives
 
-Status: Proposed
+Status: Accepted
+
+Accepted by the lead on 2026-11-28.
 
 ## Context
 
