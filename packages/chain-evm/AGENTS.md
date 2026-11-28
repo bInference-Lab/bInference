@@ -44,6 +44,8 @@ Rules for this package:
 - The launch feed (`src/launches/`, decision 0256) asks one log query a read for every launchpad's
   declared events from any contract, hands each transaction's logs to every launchpad, reads one
   header per block with a launch, and completes at most 50 launches a read in one Multicall3 call.
+  A launch whose logs left out its quote asset and whose completion did not read it is asked again
+  with the next three reads that have room (decision 0476), in memory only.
 - Prices come from the Chainlink feeds the composition root names. A feed that cannot be read, a
   broken answer, or one older than its heartbeat plus 30 s is `no_price`, never a throw. A token
   the registry prices by a rate (decision 0328) is the coin's price times its contract's rate,

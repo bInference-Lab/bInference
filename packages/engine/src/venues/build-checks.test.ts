@@ -212,6 +212,54 @@ describe("build-step checks", () => {
     });
   });
 
+  describe("of a venue that pays back what it rounds off (decision 0476)", () => {
+    // 1 basis point of a 1,000,000 input is 100.
+    const large = { asset: token, base: 1_000_000n };
+    const refunding: TradeBounds = { ...bounds, amountIn: large, allowsRoundingRefund: true };
+    const selling = (base: bigint) => ({ amountIn: { asset: token, base } });
+
+    it("passes a call that spends up to 1 basis point less, approved exactly what it spends", () => {
+      const steps = [approvalStep({ amountBase: 999_900n }), tradeStep(selling(999_900n))];
+      expect(checkSteps(steps, refunding)).toStrictEqual({
+        ok: true,
+        value: { ...effect, ...selling(999_900n) },
+      });
+    });
+
+    it.each<[string, readonly PlanStep[], BuildMismatch]>([
+      ["1 basis point and 1 base unit less", [tradeStep(selling(999_899n))], "other_amount"],
+      ["more than the input", [tradeStep(selling(1_000_001n))], "other_amount"],
+      [
+        "an approval of the input above what the call spends",
+        [approvalStep({ amountBase: 1_000_000n }), tradeStep(selling(999_900n))],
+        "other_approval",
+      ],
+    ])("refuses %s", (_name, steps, mismatch) => {
+      expect(checkSteps(steps, refunding)).toStrictEqual({ ok: false, error: mismatch });
+    });
+
+    it("holds a coin input's value to all that the call spends", () => {
+      const coins = { ...refunding, amountIn: { asset: coin, base: 1_000_000n }, assetOut: token };
+      const spent = {
+        amountIn: { asset: coin, base: 999_950n },
+        minOut: { asset: token, base: 990n },
+      };
+      expect(checkSteps([tradeStep(spent, { nativeValue: 999_950n })], coins).ok).toBe(true);
+      expect(checkSteps([tradeStep(spent, { nativeValue: 1_000_000n })], coins)).toStrictEqual({
+        ok: false,
+        error: "other_amount",
+      });
+    });
+
+    it("keeps a venue that declares nothing to the exact input", () => {
+      const exact = { ...refunding, allowsRoundingRefund: false };
+      expect(checkSteps([tradeStep(selling(999_999n))], exact)).toStrictEqual({
+        ok: false,
+        error: "other_amount",
+      });
+    });
+  });
+
   it("rounds the policy's minimum out up", () => {
     expect(minOutFloor(2_002n, 50 as Bps)).toBe(1_992n);
     expect(minOutFloor(2_000n, 50 as Bps)).toBe(1_990n);

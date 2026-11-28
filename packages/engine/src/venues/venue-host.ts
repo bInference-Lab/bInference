@@ -5,8 +5,6 @@ import {
   type ChainRef,
   type ChainRegistry,
   type Venue,
-  isBridgeVenue,
-  type VenueContracts,
   type VenueQuote,
   venueQuoteSchema,
   type WalletRole,
@@ -31,11 +29,12 @@ import {
   type TradeBounds,
 } from "./build-checks.js";
 import { callVenue, ownCopy, type VenueCallOptions } from "./call-venue.js";
+import { declaredBy } from "./declared-answers.js";
 import { frozenAmount, frozenQuote, nativeAssetOf } from "./host-terms.js";
 import type { HostedLaunchReader, HostedVenue } from "./hosted-venue.js";
-import { hostVenues, launchCallsOf, launchReadersOf, roleWalletCallsOf } from "./hosted-venue.js";
+import { hostVenues } from "./hosted-venue.js";
 import { type LaunchContracts, tradeLaunchOf } from "./launch-contracts.js";
-import { type CurveClaim, isLaunchpad, readCurves } from "./read-curves.js";
+import { type CurveClaim, readCurves } from "./read-curves.js";
 import { readInsiders } from "./read-insiders.js";
 import { type HostedPriceRead, readPrices } from "./read-prices.js";
 import { readSteps } from "./read-steps.js";
@@ -160,6 +159,12 @@ export interface VenueHost {
    */
   hasNoDeadline(venue: string, chain: ChainRef): boolean;
   /**
+   * Whether the venue declares that its trade calls on the chain pay back what their contract
+   * rounds off the input (decision 0476), so a call may spend up to 1 basis point of its input
+   * less. A venue the host does not hold, or a chain it does not serve, spends exactly its input.
+   */
+  refundsRounding(venue: string, chain: ChainRef): boolean;
+  /**
    * Whether the venue declares contracts each launch has, on any chain (decision 0212): no wallet
    * ceiling can list them, so its live trades need a launch wallet of their own.
    */
@@ -191,24 +196,6 @@ export interface VenueHost {
   roleWalletCalls(role: WalletRole, venues?: readonly string[]): readonly JsonValue[];
   /** The launchpads that read their launches on the chain, with their contracts (decision 0256). */
   launchReaders(chain: ChainRef): readonly HostedLaunchReader[];
-}
-
-// The venue's contracts on a chain ask nothing of a main wallet: every call is a launch wallet's,
-// and no spender is a main wallet's.
-const isLaunchWalletsAlone = (declared: VenueContracts): boolean =>
-  (declared.calls ?? []).every((call) => call.onlyWallet === "launch") &&
-  (declared.spenders ?? []).length === 0;
-
-const isHostedLaunchpad = (hosted: HostedVenue | undefined): boolean =>
-  hosted !== undefined && isLaunchpad(hosted.venue);
-
-// A venue with a launcher and no curve, which asks nothing of a main wallet (decision 0282).
-function launchesOnlyIn(venue: Venue | undefined): boolean {
-  return (
-    venue?.launcher !== undefined &&
-    !isLaunchpad(venue) &&
-    venue.contracts.every(isLaunchWalletsAlone)
-  );
 }
 
 /** What the host is made from. */
@@ -261,6 +248,7 @@ function boundsOf(context: TradeContext, minOut: Amount, deadlineMs: number): Tr
     minOutBase: minOut.base,
     latestDeadlineMs: deadlineMs,
     allowsNoDeadline: context.hosted.noDeadline.has(chain.ref),
+    allowsRoundingRefund: context.hosted.refundsRounding.has(chain.ref),
     family: chain.family,
   };
 }
@@ -390,20 +378,7 @@ export function createVenueHost(options: VenueHostOptions): VenueHost {
       signal.throwIfAborted();
       return readInsiders(venues.get(venue), token, callOf(signal));
     },
-    isLaunchpad: (venue) => isHostedLaunchpad(venues.get(venue)),
-    hasNoDeadline(venue, chain) {
-      return venues.get(venue)?.noDeadline.has(chain) === true;
-    },
-    launchesOnly: (venue) => launchesOnlyIn(venues.get(venue)?.venue),
-    bridgesOnly: (venue) => isBridgeVenue(venues.get(venue)?.venue ?? { contracts: [] }),
-    hasLaunchContracts(venue) {
-      const names = [...(venues.get(venue)?.launchNames.values() ?? [])];
-      return names.some((declared) => declared.size > 0);
-    },
-    launchCalls: (venue) => launchCallsOf(venues, venue),
-    roleWalletCalls: (role, named) =>
-      roleWalletCallsOf(venues, named === undefined ? { role } : { role, named }),
-    launchReaders: (chain) => launchReadersOf(venues, chain),
+    ...declaredBy(venues),
   };
   return host;
 }

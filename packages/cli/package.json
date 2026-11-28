@@ -49,6 +49,7 @@
     "@binference/engine": "workspace:*",
     "@binference/erc8004": "workspace:*",
     "@binference/flap": "workspace:*",
+    "@binference/fourmeme": "workspace:*",
     "@binference/geckoterminal": "workspace:*",
     "@binference/geniusfun": "workspace:*",
     "@binference/goplus": "workspace:*",

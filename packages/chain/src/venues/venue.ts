@@ -105,6 +105,14 @@ export interface VenueContracts {
    */
   readonly noDeadline?: boolean;
   /**
+   * The venue's trade calls on this chain may spend less than their input and pay back the rest,
+   * because the contract rounds what it trades, as four.meme's curve aligns its tokens to whole
+   * gwei (decision 0476). The host then lets a trade call spend at most 1 basis point of the input
+   * less than the input, never more and never another asset. Left out, a call spends exactly its
+   * input.
+   */
+  readonly refundsRounding?: boolean;
+  /**
    * The names among `names` whose own `approve` no ceiling allows and the signer refuses, such as
    * a registry of ERC-721 tokens, whose `approve` shares ERC-20's selector (decision 0304). Left
    * out, none.
@@ -258,6 +266,7 @@ export const venueDeclarationSchema: z.ZodType<VenueDeclaration, VenueDeclaratio
             .refine(isUnique, { message: "A launch's contract name repeats." })
             .exactOptional(),
           noDeadline: z.boolean().exactOptional(),
+          refundsRounding: z.boolean().exactOptional(),
           unapproved: z.array(kebabCaseSchema).exactOptional(),
         })
         .refine(namesDeclared, { message: "A call or a spender names no declared contract." })

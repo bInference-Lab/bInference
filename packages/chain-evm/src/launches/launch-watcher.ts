@@ -9,6 +9,7 @@ import {
   type LogWatchSteps,
   type WatchCursor,
 } from "../watching/log-watch.js";
+import type { WaitingQuote } from "./complete-launches.js";
 import { type FeedLaunchpad, type LaunchRead, readLaunchSpan } from "./read-launch-span.js";
 
 /** Where the launch feed stores what it reads, and where it stopped. */
@@ -52,11 +53,14 @@ export interface LaunchWatcherOptions {
  * curve changes and cursor reach the book in one write before the next read starts, so a restart
  * after an outage reads on from the block after the last one stored, with no gap and no double. A
  * read whose first block does not follow the stored one reads again from the last final block. A
- * read that fails is tried again from the same block; the feed never stops for the chain. With no
- * launchpad, it reads nothing.
+ * read that fails is tried again from the same block; the feed never stops for the chain. A launch
+ * whose quote asset its completion did not read is asked again with the next reads (decision
+ * 0476), in memory only. With no launchpad, it reads nothing.
  */
 export function createLaunchWatcher(options: LaunchWatcherOptions): LogWatch {
   const { chain, rpc, multicall, launchpads } = options;
+  // The launches whose quote asset no completion read yet, kept in memory: a restart forgets them.
+  let waiting: readonly WaitingQuote[] = [];
   const steps: LogWatchSteps<undefined> = {
     cursor: async (signal) => options.book.cursor(signal),
     plan: async ({ cursor, head }) =>
@@ -70,11 +74,13 @@ export function createLaunchWatcher(options: LaunchWatcherOptions): LogWatch {
         logsRpc: options.logsRpc ?? rpc,
         multicall,
         launchpads,
+        waiting,
         signal,
         ...(options.callTimeoutMs === undefined ? {} : { timeoutMs: options.callTimeoutMs }),
       };
-      const read = await readLaunchSpan(reader, { from, to, toHash, atHead: to === head });
-      await options.book.record(read, signal);
+      const span = await readLaunchSpan(reader, { from, to, toHash, atHead: to === head });
+      await options.book.record(span.read, signal);
+      waiting = span.waiting;
     },
   };
   return createLogWatch({ ...options, steps });

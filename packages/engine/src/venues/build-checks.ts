@@ -11,6 +11,7 @@ import {
   type TxDraft,
 } from "@binference/chain";
 import { type Bps, bpsPerWhole, err, mulDiv, ok, type Result } from "@binference/core";
+import { spendsWithinRoundingRefund } from "../simulation/rounding-refund.js";
 
 /**
  * Why the venue host refused what a venue quoted or built (ARCHITECTURE.md section 7, step 3).
@@ -90,6 +91,12 @@ export interface TradeBounds {
    * passes; any other call without one is refused as `late_deadline`.
    */
   readonly allowsNoDeadline: boolean;
+  /**
+   * The venue declares that its trade calls on the chain pay back what their contract rounds off
+   * the input (decision 0476): a call may spend up to 1 basis point of the input less, and its
+   * approval is exactly what the call spends. Left out, a call spends exactly the input.
+   */
+  readonly allowsRoundingRefund?: boolean;
   /** The family that writes the wallet's addresses, which compares accounts. */
   readonly family: ChainFamily;
 }
@@ -112,24 +119,38 @@ function isFromWallet(draft: TxDraft, bounds: TradeBounds): boolean {
   return isOnChain && isSameAccount(draft.from, bounds.wallet, bounds.family);
 }
 
+// What an approval grants exactly: the input, or what the trade call spends where the venue pays
+// back what it rounds off, which the trade call's own check holds within the input.
+function approvedBase(trade: TradeStep, bounds: TradeBounds): bigint {
+  return bounds.allowsRoundingRefund === true ? trade.effect.amountIn.base : bounds.amountIn.base;
+}
+
 // Rule 8: an approval is exact, on the input token, to a contract the venue declared.
-function approvalMismatch(step: ApprovalStep, bounds: TradeBounds): BuildMismatch | undefined {
+function approvalMismatch(
+  step: ApprovalStep,
+  trade: TradeStep,
+  bounds: TradeBounds,
+): BuildMismatch | undefined {
   const { approval } = step;
   if (!isDeclared(approval.spender, bounds)) {
     return "undeclared_contract";
   }
   const isExact =
-    approval.asset === bounds.amountIn.asset && approval.amountBase === bounds.amountIn.base;
+    approval.asset === bounds.amountIn.asset && approval.amountBase === approvedBase(trade, bounds);
   return isExact && step.call.nativeValue === 0n ? undefined : "other_approval";
 }
 
-// The call spends exactly the input; only the native coin travels as the call's value.
+// The call spends exactly the input, or within 1 basis point under it where the venue pays back
+// what it rounds off; only the native coin travels as the call's value, all that the call spends.
 function spendsExactly({ call, effect }: TradeStep, bounds: TradeBounds): boolean {
   const { amountIn } = bounds;
-  const value = amountIn.asset === bounds.nativeAsset ? amountIn.base : 0n;
-  const isInput =
-    effect.amountIn.asset === amountIn.asset && effect.amountIn.base === amountIn.base;
-  return isInput && call.nativeValue === value;
+  const spentBase = effect.amountIn.base;
+  const isSpent =
+    bounds.allowsRoundingRefund === true
+      ? spendsWithinRoundingRefund(spentBase, amountIn.base)
+      : spentBase === amountIn.base;
+  const value = amountIn.asset === bounds.nativeAsset ? spentBase : 0n;
+  return effect.amountIn.asset === amountIn.asset && isSpent && call.nativeValue === value;
 }
 
 // A call with no deadline never expires: only a venue that declared so may build one.
@@ -177,7 +198,9 @@ function orderOf(steps: readonly PlanStep[]): OrderedPlan | undefined {
  * The build-step checks of the money path. Every step goes from the wallet on its chain; the plan
  * is at most one token approval, then exactly one trade call; the approval is exact on the input
  * token, to a contract the venue declared; and the trade call goes to a declared contract, pays
- * the wallet, spends exactly the input, accepts no less than the policy's minimum output and
+ * the wallet, spends exactly the input (or, where the venue pays back what it rounds off, at most
+ * the input and no more than 1 basis point below it, with the approval exactly what it spends,
+ * decision 0476), accepts no less than the policy's minimum output and
  * expires by the latest deadline, or carries none where the venue declared its calls carry none.
  * Gives the trade call's effect, or the first check that fails.
  */
@@ -194,7 +217,7 @@ export function checkSteps(
   }
   const { approval, trade } = plan;
   const mismatch =
-    (approval === undefined ? undefined : approvalMismatch(approval, bounds)) ??
+    (approval === undefined ? undefined : approvalMismatch(approval, trade, bounds)) ??
     tradeMismatch(trade, bounds);
   return mismatch === undefined ? ok(trade.effect) : err(mismatch);
 }

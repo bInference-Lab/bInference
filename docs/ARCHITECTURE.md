@@ -392,12 +392,14 @@ client (agent runtime, MCP): swap(tokenIn, tokenOut, amount, maxSlippage, reason
   ├─3 quote/build  venue adapter: quote → unsigned txs (exact approve + action)
   │                decode and assert: `to` in the adapter's declared contracts (or the token's
   │                launch contracts its curve read named, decision 0212), recipient = own wallet,
-  │                amounts = intent, minOut ≥ policy, deadline ≤ 60 s (none only where the
-  │                venue declares its calls carry none, decision 0180)
+  │                amounts = intent (up to 1 bp less only where the venue declares a rounding
+  │                refund, decision 0476), minOut ≥ policy, deadline ≤ 60 s (none only where
+  │                the venue declares its calls carry none, decision 0180)
   ├─4 risk         unknown tokens: GoPlus + honeypot.is + our buy → transfer → sell simulation from
   │                fresh addresses; launchpad mode and tax decode         → risk_blocked
-  ├─5 simulate     eth_simulateV1 (traceTransfers): net balance changes must match the intent;
-  │                no other outflows, no extra approvals
+  ├─5 simulate     eth_simulateV1 (traceTransfers): net balance changes must match the intent,
+  │                the input spent exactly, or up to 1 bp less where the venue declares a rounding
+  │                refund (decision 0476); no other outflows, no extra approvals
   ├─6 card         store intent (hash, quote time, expiry) → Telegram + console, EN/ZH
   ├─7 confirm      first answer wins; re-quote and re-simulate if the quote is old; new card if
   │                minOut moved past tolerance                             → denied | expired
@@ -447,8 +449,9 @@ hash and nonce and never signed again, and the intent goes on to `executing` or 
   keep, by maker: the sum of their fees along the maker's costliest path
   ([decision 0214](DECISIONS.md#d0214)).
 - 1inch and 0x join when the owner adds their keys.
-- Launchpad tokens still on their curve trade directly on Flap's Portal or the curve of their own
-  Genius.fun launch ([decision 0212](DECISIONS.md#d0212)). four.meme joins once its plugin is built.
+- Launchpad tokens still on their curve trade directly on Flap's Portal, four.meme's
+  TokenManager2 ([decision 0476](DECISIONS.md#d0476)) or the curve of their own Genius.fun launch
+  ([decision 0212](DECISIONS.md#d0212)).
 
 **Risk tiers:**
 

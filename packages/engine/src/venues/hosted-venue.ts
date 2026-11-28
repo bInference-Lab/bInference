@@ -20,6 +20,11 @@ export interface HostedVenue {
   /** The chains on which the venue declares that its trade calls carry no deadline. */
   readonly noDeadline: ReadonlySet<ChainRef>;
   /**
+   * The chains on which the venue declares that its trade calls pay back what their contract
+   * rounds off the input (decision 0476).
+   */
+  readonly refundsRounding: ReadonlySet<ChainRef>;
+  /**
    * The names of the contracts each launch of the venue has on each chain it declares them on: a
    * curve read may name their addresses for a token it holds, and under no other name.
    */
@@ -77,9 +82,10 @@ function host(venue: Venue, chains: ChainRegistry): HostedVenue {
       contractsOn(venue, declared, chains),
     ],
   );
-  const noDeadline = declaration.data.contracts
-    .filter((declared) => declared.noDeadline === true)
-    .map((declared) => declared.chain);
+  const chainsWhere = (flag: (declared: VenueContracts) => boolean) =>
+    declaration.data.contracts.filter(flag).map((declared) => declared.chain);
+  const noDeadline = chainsWhere((declared) => declared.noDeadline === true);
+  const refundsRounding = chainsWhere((declared) => declared.refundsRounding === true);
   const launchNames = declaration.data.contracts.flatMap(
     (declared): [ChainRef, ReadonlySet<string>][] =>
       declared.launchContracts === undefined
@@ -105,6 +111,7 @@ function host(venue: Venue, chains: ChainRegistry): HostedVenue {
     venue,
     contracts: new Map(contracts),
     noDeadline: new Set(noDeadline),
+    refundsRounding: new Set(refundsRounding),
     launchNames: new Map(launchNames),
     launchCalls,
     roleWalletCalls,

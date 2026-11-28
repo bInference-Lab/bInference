@@ -147,6 +147,7 @@ async function forgetsReorganizedLaunches(store: LaunchStore): Promise<void> {
 async function followsCurveChanges(store: LaunchStore): Promise<void> {
   await store.record(readOf([1, 1], [launchOf(1, 1), launchOf(2, 1)]), live());
   const changes = [
+    { token: tokenOf(1), quoteToken: quote },
     { token: tokenOf(1), curveProgressBps: bpsSchema.parse(1_000) },
     { token: tokenOf(1), curveProgressBps: bpsSchema.parse(2_500) },
     { token: tokenOf(2), graduated: true },
@@ -155,14 +156,15 @@ async function followsCurveChanges(store: LaunchStore): Promise<void> {
   const read = readOf([2, 2], [], { changes });
   await store.record(read, live());
   const stored = await store.list({ chain, limit: 10 }, live());
-  const curves = stored.map(({ curveProgressBps, graduated, changedAtMs }) => [
+  const curves = stored.map(({ curveProgressBps, graduated, quoteToken, changedAtMs }) => [
     curveProgressBps,
     graduated,
+    quoteToken,
     changedAtMs,
   ]);
   assert.deepEqual(curves, [
-    [0, true, read.atMs],
-    [2_500, false, read.atMs],
+    [0, true, coin, read.atMs],
+    [2_500, false, quote, read.atMs],
   ]);
 }
 
@@ -231,7 +233,7 @@ export function launchStoreContract(harness: LaunchStoreHarness): readonly Contr
       forgetsReorganizedLaunches,
     ),
     checkOn(
-      "follows each launch's curve changes, the later one winning",
+      "follows each launch's curve changes and a quote token read later, the later change winning",
       create,
       followsCurveChanges,
     ),

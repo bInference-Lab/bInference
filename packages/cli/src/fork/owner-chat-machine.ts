@@ -11,7 +11,13 @@ import {
   createSeededRandom,
   type MemoryLogger,
 } from "@binference/core/testing";
-import { type EnginePush, noBreaker, noQuotas, type PositionStore } from "@binference/engine";
+import {
+  createVenueHost,
+  type EnginePush,
+  noBreaker,
+  noQuotas,
+  type PositionStore,
+} from "@binference/engine";
 import {
   type AgentInboxMessage,
   createRunningTurns,
@@ -128,7 +134,12 @@ function composedOn(fork: Fork, made: Made): ComposedEngine {
     chains,
     venues: [],
     communityPluginsOn: () => false,
-    simulator: createSimulationCheck({ simulator, chains, clock }),
+    simulator: createSimulationCheck({
+      simulator,
+      chains,
+      clock,
+      venues: createVenueHost({ venues: [], chains, clock, callTimeoutMs: 15_000 }),
+    }),
     risk: { cache: createMemoryRiskCacheStore(["goplus"]), cacheTtlMs: () => 600_000, simulator },
     wallets: rig.wallets,
     executor: rig.executor({

@@ -59,6 +59,22 @@ describe("settledTradeOf", () => {
     });
   });
 
+  it.each([
+    ["a transfer", [{ from: router, to: wallet, amount: { asset: testCoin, base: 8n } }], 0n],
+    ["coin received without a log", [], 8n],
+  ] as const)(
+    "books what a refund of rounding left spent, never the input, when it comes back as %s",
+    (_case, refund, nativeReceivedBase) => {
+      const trade = settledTradeOf([step(1, [...swapped, ...refund])], {
+        quote,
+        holder,
+        nativeReceivedBase,
+        atMs: 7,
+      });
+      expect(trade.amountIn).toStrictEqual({ asset: testCoin, base: 92n });
+    },
+  );
+
   it("counts a net change the other way as nothing, and a step without a receipt as no fee", () => {
     const backwards = [
       { from: router, to: wallet, amount: { asset: testCoin, base: 5n } },

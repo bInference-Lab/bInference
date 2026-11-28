@@ -154,6 +154,7 @@ function engineOf(
   const chains = selfHostedChains();
   const { rpc, chain } = fork;
   const host = hostOf(fork, fixtures);
+  const simulator = createEvmTxSimulator({ rpc, chain });
   const account = evmAccountRef(chain, forkWallet(walletKey).address);
   const engine = createEngine({
     breaker: noBreaker,
@@ -168,12 +169,8 @@ function engineOf(
     wallets: createFakeWalletFacts(new Map([[fillAgent, [fillWallet]]]), walletFacts),
     host,
     risk: riskOf(fork, { host, fixtures }),
-    simulator: createSimulationCheck({
-      simulator: createEvmTxSimulator({ rpc, chain }),
-      chains,
-      clock,
-    }),
-    chainSimulator: createEvmTxSimulator({ rpc, chain }),
+    simulator: createSimulationCheck({ simulator, chains, clock, venues: host }),
+    chainSimulator: simulator,
     executor: createFakeExecutor(),
     // The rig trades on a fork; it reads no market data.
     marketReads: createSourceMarketReads({ sources: [], clock, timeoutMs: 5_000 }),

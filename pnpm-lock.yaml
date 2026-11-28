@@ -676,6 +676,9 @@ importers:
       '@binference/flap':
         specifier: workspace:*
         version: link:../../plugins/flap
+      '@binference/fourmeme':
+        specifier: workspace:*
+        version: link:../../plugins/fourmeme
       '@binference/geckoterminal':
         specifier: workspace:*
         version: link:../../plugins/geckoterminal
@@ -1302,6 +1305,22 @@ importers:
         version: link:../../packages/chain-evm
 
   plugins/flap:
+    dependencies:
+      '@binference/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+      viem:
+        specifier: 'catalog:'
+        version: 2.57.1(typescript@7.0.2)(zod@4.6.6)
+      zod:
+        specifier: 4.6.6
+        version: 4.6.6
+    devDependencies:
+      '@binference/chain-evm':
+        specifier: workspace:*
+        version: link:../../packages/chain-evm
+
+  plugins/fourmeme:
     dependencies:
       '@binference/plugin-sdk':
         specifier: workspace:*

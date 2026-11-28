@@ -126,7 +126,7 @@ function composedOn(made: Made): ComposedEngine {
     unboundFirstBuys: selfHostedUnboundFirstBuys(),
     communityPluginsOn: () => false,
     venues,
-    simulator: createSimulationCheck({ simulator, chains, clock }),
+    simulator: createSimulationCheck({ simulator, chains, clock, venues: host }),
     risk: { cache: createMemoryRiskCacheStore(["goplus"]), cacheTtlMs: () => 600_000, simulator },
     wallets,
     executor,

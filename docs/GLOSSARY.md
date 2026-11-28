@@ -69,6 +69,10 @@ new name here first, in the change that uses it.
   exit order sells the whole position, the position's other exit orders end.
 - **place**: where a buy or sell runs: the token's launchpad curve while it is on one, else the DEX
   pools. The engine picks it; the card names it.
+- **rounding refund**: what a venue's trade call pays back of its input, or leaves unspent,
+  because its contract trades in whole steps, such as four.meme's curve trading tokens in whole
+  gwei. Only on a chain where the venue declares it (`refundsRounding`) may a call spend up to 1
+  basis point of its input less (decision 0476).
 - **fill**: one execution of an auto order or a webhook rule.
 - **watcher**: code that reads blocks, prices, leader wallets or launches and triggers fills. No
   model runs in it.

@@ -17,6 +17,7 @@ import {
   registryCeilingChain,
 } from "@binference/custody-privy";
 import { flapDeclaration } from "@binference/flap";
+import { fourmemeDeclaration } from "@binference/fourmeme";
 import { baseUnitsOf } from "@binference/i18n";
 import { createKyberswapVenue } from "@binference/kyberswap";
 import { listaDeclaration } from "@binference/lista";
@@ -30,7 +31,7 @@ import { type InitStep, refused } from "./init-context.js";
 
 /**
  * The core venues this binference installs, by what each declares: its id and its registry
- * contracts per chain. KyberSwap, the Flap launchpad, StakeHub, whose `delegate` carries up to
+ * contracts per chain. KyberSwap, the Flap and four.meme launchpads (decision 0476), StakeHub, whose `delegate` carries up to
  * 100 BNB in a ceiling rule of its own (decision 0325), Lista (decision 0332), and the Across and
  * Relay bridges (decisions 0461 and 0463) need no key; OKX is installed only when
  * `venues.keys.okx` names the owner's key. Only a bridge wallet bridges with Relay (decision
@@ -49,6 +50,7 @@ export function coreVenues(http: Http, venues: VenuesConfig): readonly VenueDecl
   const keyless = [
     { id: kyberswap.id, contracts: kyberswap.contracts },
     flapDeclaration([chain.ref]),
+    fourmemeDeclaration([chain.ref]),
     stakeHubDeclaration([chain.ref]),
     listaDeclaration([chain.ref]),
     acrossDeclaration([chain.ref]),

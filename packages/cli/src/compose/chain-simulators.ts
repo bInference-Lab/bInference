@@ -1,7 +1,7 @@
 import type { ChainRef, ChainRegistry, TxSimulator } from "@binference/chain";
 import { createEvmTxSimulator } from "@binference/chain-evm";
 import { BinferenceError, type Clock } from "@binference/core";
-import type { Simulator } from "@binference/engine";
+import type { Simulator, VenueHost } from "@binference/engine";
 import { createSimulationCheck } from "@binference/engine/simulation";
 import type { ChainReads } from "./chain-reads.js";
 
@@ -42,11 +42,16 @@ export interface ComposedSimulators {
 /**
  * The self-hosted simulators: for each chain the reads hold, `eth_simulateV1` with transfer
  * traces over the chain's one RPC failover, which also reports the gas each step used (decision
- * 0107); the engine's simulation check runs over them.
+ * 0107); the engine's simulation check runs over them, asking the venue host where a trade call
+ * pays back what it rounds off its input (decision 0476).
  */
 export function composeSimulators(
   reads: ReadonlyMap<ChainRef, ChainReads>,
-  options: { readonly chains: ChainRegistry; readonly clock: Clock },
+  options: {
+    readonly chains: ChainRegistry;
+    readonly clock: Clock;
+    readonly venues: Pick<VenueHost, "refundsRounding">;
+  },
 ): ComposedSimulators {
   const simulators = [...reads].map(([chain, { rpc, evm }]): [ChainRef, TxSimulator] => [
     chain,

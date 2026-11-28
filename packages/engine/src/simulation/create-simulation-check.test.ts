@@ -1,5 +1,6 @@
 import {
   accountRefSchema,
+  type ChainRef,
   type SimulatedStep,
   type SimulationOptions,
   type TxDraft,
@@ -13,10 +14,11 @@ import type { BuiltQuote } from "../confirmations/stored-intent.js";
 import { simulatorContract } from "../contracts/simulator-contract.js";
 import { testNowMs } from "../intents/test-intents.js";
 import { testChains } from "../operations/test-engine.js";
+import type { VenueHost } from "../venues/venue-host.js";
 import { createSimulationCheck } from "./create-simulation-check.js";
 import { coins, effectAccounts, moved, others, saleSteps, step, tokens } from "./test-effects.js";
 
-const { wallet, thief } = effectAccounts;
+const { wallet, thief, pair } = effectAccounts;
 const intent = "int_0190f1c2-3a4b-7c5d-8e6f-000000000001" as Id<"int">;
 const approve = fakeDraft(wallet, {
   to: "0x0000000a",
@@ -27,10 +29,14 @@ const swap = fakeDraft(wallet, { to: "0x0000000b", value: 0n, data: "swap" });
 const skim = fakeDraft(wallet, { to: "0x0000000b", value: 0n, data: "swap,skim" });
 const [approved = step([]), swapped = step([])] = saleSteps();
 const [, skimmed = step([])] = saleSteps([moved(wallet, thief, others(1n))]);
+// A swap whose contract pays back 100 of the 1,000,000 it was given: 1 basis point.
+const refund = fakeDraft(wallet, { to: "0x0000000b", value: 0n, data: "swap,refund" });
+const [, refunded = step([])] = saleSteps([moved(pair, wallet, tokens(100n))]);
 const table = new Map<string, SimulatedStep>([
   [approve.payload, approved],
   [swap.payload, swapped],
   [skim.payload, skimmed],
+  [refund.payload, refunded],
 ]);
 const live = { signal: new AbortController().signal };
 
@@ -64,14 +70,29 @@ function counted(simulator: TxSimulator): { simulator: TxSimulator; calls: () =>
   };
 }
 
-function setup(simulator: TxSimulator = createFakeTxSimulator(table)) {
+// No venue pays back what it rounds off.
+const exactVenues: Pick<VenueHost, "refundsRounding"> = { refundsRounding: () => false };
+
+function setup(
+  simulator: TxSimulator = createFakeTxSimulator(table),
+  venues: Pick<VenueHost, "refundsRounding"> = exactVenues,
+) {
   const spy = counted(simulator);
   const check = createSimulationCheck({
     simulator: spy.simulator,
     chains: testChains(),
     clock: createManualClock(testNowMs),
+    venues,
   });
   return { check, calls: spy.calls };
+}
+
+// The route's venue, paying back what it rounds off on one chain, as its host says.
+function refundingOn(refunding: string): Pick<VenueHost, "refundsRounding"> {
+  return {
+    refundsRounding: (venue: string, chain: ChainRef) =>
+      venue === "fake-swap" && chain === refunding,
+  };
 }
 
 describe("simulation check", () => {
@@ -99,6 +120,32 @@ describe("simulation check", () => {
         gasUsed: 200_000n,
       },
     });
+  });
+
+  it("lets a route of a venue that pays back what it rounds off spend 1 basis point less (decision 0476)", async () => {
+    const simulation = await setup(undefined, refundingOn("fake:1")).check.simulate(
+      intent,
+      built([approve, refund]),
+      live,
+    );
+    expect(simulation).toMatchObject({ ok: true, value: { spent: [tokens(999_900n)] } });
+  });
+
+  it.each([
+    ["declares nothing", exactVenues],
+    ["declares it on another chain", refundingOn("fake:2")],
+  ])("holds a route whose venue %s to the exact input", async (_case, venues) => {
+    await expect(
+      setup(undefined, venues).check.simulate(intent, built([approve, refund]), live),
+    ).resolves.toStrictEqual({ ok: false, error: "effects_differ" });
+  });
+
+  it("holds a quote that names no route to the exact input, whatever the venues declare", async () => {
+    const unrouted = built([approve, refund]);
+    const quote = { ...unrouted.quote, route: [] };
+    await expect(
+      setup(undefined, refundingOn("fake:1")).check.simulate(intent, { ...unrouted, quote }, live),
+    ).resolves.toStrictEqual({ ok: false, error: "effects_differ" });
   });
 
   it("runs the steps with the balances it is given, such as a paper intent's", async () => {

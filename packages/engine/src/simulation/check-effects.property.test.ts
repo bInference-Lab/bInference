@@ -91,6 +91,15 @@ function stepsOf(transfers: readonly AssetTransfer[], cut: number) {
   return [step(transfers.slice(0, cut)), step(transfers.slice(cut))];
 }
 
+// What a sale that got `back` of its input returned should give where the venue pays back what it
+// rounds off: the measured spend while the refund is at most 1 basis point of the input.
+function refundedOutcome(passing: Sale, back: bigint) {
+  const input = passing.bounds.amountIn.base;
+  return back * 10_000n <= input
+    ? { ok: true, value: { spent: tokens(input - back), received: coins(passing.received) } }
+    : { ok: false, error: "other_amount" };
+}
+
 describe("simulation check invariants", () => {
   it("passes every sale that spends exactly the input and receives at least the minimum", () => {
     fc.assert(
@@ -135,6 +144,18 @@ describe("simulation check invariants", () => {
           ok: false,
           error: "other_approval",
         });
+      }),
+    );
+  });
+
+  it("lets a venue that pays back what it rounds off refund up to 1 basis point, never more", () => {
+    fc.assert(
+      fc.property(sale, fc.bigInt({ min: 0n, max: 10n ** 24n }), (passing: Sale, back: bigint) => {
+        const bounds = { ...passing.bounds, refundsRounding: true };
+        const refund = moved(pair, wallet, tokens(back));
+        expect(checkEffects([step([...passing.transfers, refund])], bounds)).toStrictEqual(
+          refundedOutcome(passing, back),
+        );
       }),
     );
   });

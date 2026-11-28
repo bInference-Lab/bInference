@@ -1,5 +1,6 @@
 import {
   type AccountRef,
+  type AssetRef,
   assetRefSchema,
   isTxHash,
   type LaunchesFound,
@@ -143,6 +144,62 @@ function oddLaunches(request: LaunchLogsRequest): LaunchesFound {
 }
 const padAccount: AccountRef = evmAccountRef(chain, pad0);
 
+// A launchpad whose logs name no quote asset: each launch names the coin, and its completion
+// reads the asset, one of the chain's for token 5 and one of another chain's for token 6.
+function unquotedLaunches(request: LaunchLogsRequest): LaunchesFound {
+  const [log] = request.logs;
+  const completed = (quoteAsset: AssetRef) => ({
+    calls: [{ target: evmAccountRef(chain, tokenOf(5)), input: symbolCall }],
+    facts: () => ({ quoteAsset }),
+  });
+  const launchOf = (n: number, quoteAsset: AssetRef) => ({
+    token: tokenRef(n),
+    creator: evmAccountRef(chain, creator),
+    quoteAsset: chain.nativeAsset,
+    graduated: false,
+    insiders: [],
+    index: log?.index ?? 0,
+    complete: completed(quoteAsset),
+  });
+  const elsewhere = assetRefSchema.parse(`eip155:1/erc20:${quote}`);
+  return log === undefined
+    ? { launches: [], changes: [] }
+    : { launches: [launchOf(5, erc20AssetRef(chain, quote)), launchOf(6, elsewhere)], changes: [] };
+}
+
+// A launchpad whose logs name no quote asset and mark it unread: its completion reads the
+// asset through the launch's token, and a read that fails leaves it out.
+function lateQuoteLaunches(request: LaunchLogsRequest): LaunchesFound {
+  const launches = unquotedLaunches(request).launches.map((launch) => ({
+    token: launch.token,
+    creator: launch.creator,
+    quoteAsset: chain.nativeAsset,
+    quoteUnread: true,
+    graduated: false,
+    insiders: [],
+    index: launch.index,
+    complete: {
+      calls: [{ target: evmAccountRef(chain, tokenAddressOf(launch.token)), input: symbolCall }],
+      facts: ([answer]: readonly (string | undefined)[]) =>
+        answer === undefined ? {} : { quoteAsset: erc20AssetRef(chain, quote) },
+    },
+  }));
+  return { launches, changes: [] };
+}
+
+const tokenAddressOf = (token: AssetRef): Address => getAddress(token.slice(-42));
+
+// Answers token 5's read from its second ask on and never token 6's, counting each token's asks.
+function lateAnswers(
+  asks: Map<Address, number>,
+): (target: Address, callData: Hex) => Hex | undefined {
+  return (target, callData) => {
+    const asked = (asks.get(target) ?? 0) + 1;
+    asks.set(target, asked);
+    return target === tokenOf(5) && asked > 1 ? reads(target, callData) : undefined;
+  };
+}
+
 function madeLog(token: Address, by: Address = pad0): FakeLog {
   const data = encodeAbiParameters([{ type: "address" }, { type: "address" }], [creator, quote]);
   return { address: by, topics: [madeTopic, pad(token).toLowerCase() as Hex], data };
@@ -199,6 +256,8 @@ interface FeedExtras {
   readonly callTimeoutMs?: number;
   /** The log endpoint, the chain's own node when absent. */
   readonly logs?: (request: HttpRequest) => HttpResponse;
+  /** The feed is given no log endpoint at all, so it asks its chain's node. */
+  readonly noLogsRpc?: true;
 }
 
 /** The chain, book and clock a feed runs on. */
@@ -227,7 +286,7 @@ function feedOn(parts: FeedParts, extras: FeedExtras = {}): Feed {
   const watcher = createLaunchWatcher({
     chain,
     rpc,
-    logsRpc: endpoint(logsUrl),
+    ...(extras.noLogsRpc === true ? {} : { logsRpc: endpoint(logsUrl) }),
     blocks: createBlockSource({ rpc, clock, blockTimeMs }),
     clock,
     multicall,
@@ -280,6 +339,16 @@ async function caughtUp(feed: Feed, turns = 100): Promise<void> {
   }
   await feed.clock.advance(blockTimeMs);
   await caughtUp(feed, turns - 1);
+}
+
+// Mines `count` empty blocks, letting the feed read each one.
+async function quietBlocks(feed: Feed, count: number): Promise<void> {
+  if (count === 0) {
+    return;
+  }
+  feed.fake.mine([]);
+  await caughtUp(feed);
+  await quietBlocks(feed, count - 1);
 }
 
 const toldTokens = (feed: Feed): readonly string[] =>
@@ -367,6 +436,17 @@ describe("launch watcher", () => {
     await caughtUp(feed);
     expect(feed.methods(logsUrl)).toStrictEqual(feed.book.reads.map(() => "eth_getLogs"));
     expect(feed.methods(nodeUrl)).not.toContain("eth_getLogs");
+  });
+
+  it("asks its chain's own node for the logs when it has no log endpoint", async () => {
+    const feed = newFeed(undefined, { noLogsRpc: true });
+    await caughtUp(feed);
+    feed.fake.mine([launchTx(1)]);
+    feed.fake.mine();
+    await caughtUp(feed);
+    expect(feed.methods(logsUrl)).toStrictEqual([]);
+    expect(feed.methods(nodeUrl)).toContain("eth_getLogs");
+    expect(feed.book.reads.flatMap((read) => read.launches)).toHaveLength(1);
   });
 
   it("resumes after an outage from the block after its last, with no gap and no double", async () => {
@@ -481,6 +561,33 @@ describe("launch watcher", () => {
       name: `N${String.fromCodePoint(0xfffd)}${"N".repeat(198)}`,
     });
     expect(toldLaunch(feed, 4).symbol).toBeUndefined();
+  });
+
+  it("takes a launch's quote asset from its completion, on its own chain only", async () => {
+    const unquoted: LaunchReader = { launchEvents: [madeTopic], readLaunches: unquotedLaunches };
+    const feed = newFeed(undefined, { reader: unquoted });
+    await caughtUp(feed);
+    feed.fake.mine([launchTx(1)]);
+    await caughtUp(feed);
+    expect(toldLaunch(feed, 5).quoteAsset).toBe(erc20AssetRef(chain, quote));
+    expect(toldLaunch(feed, 6).quoteAsset).toBe(chain.nativeAsset);
+  });
+
+  it("asks a launch's unread quote asset again with the next reads, three times at most", async () => {
+    const asks = new Map<Address, number>();
+    const fake = createFakeLeaderChain({ start: 4_096n, multicall, reads: lateAnswers(asks) });
+    const late: LaunchReader = { launchEvents: [madeTopic], readLaunches: lateQuoteLaunches };
+    const parts = { fake, book: memoryBook(), clock: createManualClock(1_000_000) };
+    const feed = feedOn(parts, { reader: late });
+    await caughtUp(feed);
+    feed.fake.mine([launchTx(1)]);
+    await caughtUp(feed);
+    await quietBlocks(feed, 4);
+    expect(toldLaunch(feed, 5).quoteAsset).toBe(chain.nativeAsset);
+    expect(feed.book.reads.flatMap(({ quotes }) => quotes)).toStrictEqual([
+      { token: tokenRef(5), quoteAsset: erc20AssetRef(chain, quote) },
+    ]);
+    expect([asks.get(tokenOf(5)), asks.get(tokenOf(6))]).toStrictEqual([2, 4]);
   });
 
   it("completes at most 50 launches a read, keeps a fact whose read reverted out, and hands on curve changes", async () => {

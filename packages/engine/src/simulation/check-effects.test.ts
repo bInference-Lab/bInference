@@ -190,3 +190,39 @@ describe("checkEffects", () => {
     },
   );
 });
+
+describe("checkEffects for a venue that pays back what it rounds off", () => {
+  // 1 basis point of the 1,000,000 the sale sells is 100.
+  const refunding = { ...saleBounds, refundsRounding: true };
+  const refunded = (base: bigint) => saleSteps([moved(pair, wallet, tokens(base))]);
+
+  it("passes a wallet that gets back 1 basis point of the input, and names what it spent", () => {
+    expect(checkEffects(refunded(100n), refunding)).toStrictEqual({
+      ok: true,
+      value: { ...sold, spent: tokens(999_900n) },
+    });
+  });
+
+  it.each([
+    ["1 basis point and 1 base unit back", refunded(101n), "other_amount"],
+    [
+      "more input spent than the intent",
+      saleSteps([moved(wallet, pair, tokens(1n))]),
+      "other_amount",
+    ],
+    [
+      "another asset arriving with the refund",
+      saleSteps([moved(pair, wallet, tokens(1n)), moved(pair, wallet, others(1n))]),
+      "other_asset",
+    ],
+  ] as const)("refuses %s", (_name, steps, mismatch) => {
+    expect(checkEffects(steps, refunding)).toStrictEqual({ ok: false, error: mismatch });
+  });
+
+  it("keeps a venue that declares nothing to the exact input", () => {
+    expect(checkEffects(refunded(1n), saleBounds)).toStrictEqual({
+      ok: false,
+      error: "other_amount",
+    });
+  });
+});

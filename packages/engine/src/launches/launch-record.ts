@@ -45,11 +45,13 @@ export interface StoredLaunch extends NewLaunch {
   readonly creatorLaunches30d: number;
 }
 
-/** A stored launch's curve as a later log or read told it. */
+/** A stored launch's curve, or the asset it trades against, as a later log or read told it. */
 export interface LaunchCurveChange {
   readonly token: AssetRef;
   readonly curveProgressBps?: Bps;
   readonly graduated?: boolean;
+  /** What its curve trades it against, as a later read of its launch told it (decision 0476). */
+  readonly quoteToken?: AssetRef;
 }
 
 /** One read of the launch feed of a chain, from `from` to `to`, stored in one write. */
@@ -137,6 +139,7 @@ export const launchReadRecordSchema: z.ZodType<LaunchReadRecord> = z
         token: assetRefSchema,
         curveProgressBps: bpsSchema.exactOptional(),
         graduated: z.boolean().exactOptional(),
+        quoteToken: assetRefSchema.exactOptional(),
       }),
     ),
   })

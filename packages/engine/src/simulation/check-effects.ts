@@ -11,6 +11,7 @@ import {
 } from "@binference/chain";
 import { err, ok, type Result } from "@binference/core";
 import type { SimulationFailure } from "../intents/intent-reason.js";
+import { spendsWithinRoundingRefund } from "./rounding-refund.js";
 import { transferChange, walletChanges } from "./wallet-changes.js";
 
 /**
@@ -45,6 +46,12 @@ export interface EffectBounds {
   readonly approvals: readonly TokenApproval[];
   /** The family of the wallet's chain, which compares accounts. */
   readonly family: ChainFamily;
+  /**
+   * The trade's venue declares that its calls pay back what their contract rounds off the input
+   * (decision 0476): the wallet may spend up to 1 basis point of the input less, never more.
+   * Left out, it spends exactly the input.
+   */
+  readonly refundsRounding?: boolean;
 }
 
 /** The wallet's net balance changes of steps that passed: what it spent and what it received. */
@@ -72,16 +79,24 @@ function hasOtherChange(changes: ReadonlyMap<AssetRef, bigint>, bounds: EffectBo
   return false;
 }
 
+// The input the wallet spent net: exactly the input, or for a venue that pays back what it rounds
+// off, at most the input and no more than 1 basis point below it.
+function spendsTheInput(spentBase: bigint, bounds: EffectBounds): boolean {
+  const inputBase = bounds.amountIn.base;
+  return bounds.refundsRounding === true
+    ? spendsWithinRoundingRefund(spentBase, inputBase)
+    : spentBase === inputBase;
+}
+
 function balanceMismatch(
   changes: ReadonlyMap<AssetRef, bigint>,
-  received: Amount,
+  net: NetEffects,
   bounds: EffectBounds,
 ): SimulationMismatch | undefined {
-  const { amountIn, minOut } = bounds;
-  if (-(changes.get(amountIn.asset) ?? 0n) !== amountIn.base) {
+  if (!spendsTheInput(net.spent.base, bounds)) {
     return "other_amount";
   }
-  if (received.base < minOut.base) {
+  if (net.received.base < bounds.minOut.base) {
     return "low_out";
   }
   return hasOtherChange(changes, bounds) ? "other_asset" : undefined;
@@ -116,11 +131,13 @@ function hasOtherApproval(steps: readonly SimulatedStep[], bounds: EffectBounds)
 
 /**
  * The simulation check of the money path: the steps' net balance changes must match the intent.
- * No step reverts; only the input asset leaves the wallet, exactly the input net; at least the
+ * No step reverts; only the input asset leaves the wallet, exactly the input net, or for a venue
+ * that pays back what it rounds off, at most the input and at least the input less 1 basis point
+ * of it (decision 0476); at least the
  * minimum out of the output asset arrives net; no other asset's balance changes; and the wallet
  * sets no allowance but on the input, up to the input, as the plan's approval steps grant. The
  * network fee is never among the transfers, so it is counted apart. Gives the wallet's net
- * changes, or the first check that fails.
+ * changes as measured, or the first check that fails.
  */
 export function checkEffects(
   steps: readonly SimulatedStep[],
@@ -134,14 +151,16 @@ export function checkEffects(
     return err("other_outflow");
   }
   const changes = walletChanges(transfers, bounds);
-  const received = { asset: bounds.minOut.asset, base: changes.get(bounds.minOut.asset) ?? 0n };
+  const netOf = (asset: AssetRef): bigint => changes.get(asset) ?? 0n;
+  const spent = { asset: bounds.amountIn.asset, base: -netOf(bounds.amountIn.asset) };
+  const received = { asset: bounds.minOut.asset, base: netOf(bounds.minOut.asset) };
   const mismatch =
-    balanceMismatch(changes, received, bounds) ??
+    balanceMismatch(changes, { spent, received }, bounds) ??
     (hasOtherApproval(steps, bounds) ? "other_approval" : undefined);
   if (mismatch !== undefined) {
     return err(mismatch);
   }
-  return ok({ spent: { asset: bounds.amountIn.asset, base: bounds.amountIn.base }, received });
+  return ok({ spent, received });
 }
 
 /** The reason an intent stores for a failed simulation check. */

@@ -10,7 +10,10 @@ The engine's venue host gives the venue its contracts' addresses, sets the trade
 decodes every transaction the venue builds; it refuses one that calls another contract, pays
 another account, spends another amount, accepts less than the policy's minimum output or runs past
 60 seconds. A chain whose trade calls carry no deadline, such as a launchpad's curve, says so with
-`noDeadline`, and only there does the host pass a call without one.
+`noDeadline`, and only there does the host pass a call without one. A chain whose trade calls pay
+back what their contract rounds off the input, such as four.meme's curve, says so with
+`refundsRounding`, and only there may a call spend up to 1 basis point of its input less
+(decision 0476).
 
 A launchpad defines itself with `defineLaunchpad`: a venue that also reads its curve. Given a token,
 `curve` answers from the launchpad's own contracts whether the token is on its bonding curve now and

@@ -1,6 +1,7 @@
 import {
   type AccountRef,
   type ChainFamily,
+  type ChainRef,
   type ChainRegistry,
   isSameAccount,
   type SimulationOptions,
@@ -12,6 +13,7 @@ import { type Clock, err, ok, type Result } from "@binference/core";
 import type { BuiltQuote } from "../confirmations/stored-intent.js";
 import type { SimulationFailure } from "../intents/intent-reason.js";
 import type { Simulator } from "../ports.js";
+import type { VenueHost } from "../venues/venue-host.js";
 import { checkEffects, simulationFailureOf } from "./check-effects.js";
 import type { SimulatedSteps } from "./simulated-steps.js";
 
@@ -21,11 +23,17 @@ export interface SimulationCheckOptions {
   readonly simulator: TxSimulator;
   readonly chains: ChainRegistry;
   readonly clock: Clock;
+  /**
+   * The venue host's word on whether a venue's trade calls on a chain pay back what their
+   * contract rounds off the input (decision 0476), the same the build check reads.
+   */
+  readonly venues: Pick<VenueHost, "refundsRounding">;
 }
 
 /** What the check reads from a plan's steps before it runs them. */
 interface ReadPlan {
   readonly wallet: AccountRef;
+  readonly chain: ChainRef;
   readonly family: ChainFamily;
   readonly approvals: readonly TokenApproval[];
 }
@@ -48,7 +56,17 @@ function readPlan(steps: readonly TxDraft[], chains: ChainRegistry): ReadPlan | 
     return undefined;
   }
   const approvals = calls.flatMap((call) => (call.approval === undefined ? [] : [call.approval]));
-  return { wallet: first.from, family, approvals };
+  return { wallet: first.from, chain: first.chain, family, approvals };
+}
+
+// A route whose every leg runs on a venue that pays back what it rounds off, on the plan's chain.
+function refundsRounding(
+  built: BuiltQuote,
+  plan: ReadPlan,
+  venues: SimulationCheckOptions["venues"],
+): boolean {
+  const { route } = built.quote;
+  return route.length > 0 && route.every(({ venue }) => venues.refundsRounding(venue, plan.chain));
 }
 
 async function check(
@@ -66,7 +84,9 @@ async function check(
     return err("effects_differ");
   }
   const { amountIn, minOut } = built.quote;
-  const checked = checkEffects(steps, { ...plan, amountIn, minOut });
+  const rounding = refundsRounding(built, plan, options.venues) ? { refundsRounding: true } : {};
+  const { wallet, family, approvals } = plan;
+  const checked = checkEffects(steps, { wallet, family, approvals, amountIn, minOut, ...rounding });
   if (!checked.ok) {
     return err(simulationFailureOf(checked.error));
   }
@@ -78,7 +98,9 @@ async function check(
 /**
  * Creates the simulate step of the money path as the engine's `Simulator`: it runs a quote's
  * steps unsent through the chain's `TxSimulator`, with the balances it is given, holds what they
- * do to the wallet to the quote's terms (see {@link checkEffects}), and adds up their gas. A plan it cannot read,
+ * do to the wallet to the quote's terms (see {@link checkEffects}), and adds up their gas. A route
+ * whose every venue declares that its calls pay back what they round off on the chain may spend up
+ * to 1 basis point of its input less (decision 0476). A plan it cannot read,
  * with no step, a step from another sender or a draft the family cannot read, is `effects_differ`
  * and runs nothing. When the chain cannot simulate, it rejects and the intent stays where it is.
  */

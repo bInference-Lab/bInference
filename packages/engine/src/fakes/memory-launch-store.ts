@@ -109,11 +109,12 @@ function change(state: State, read: LaunchReadRecord, curve: LaunchCurveChange):
   const key = keyOf(read.chain, curve);
   const row = state.rows.get(key);
   if (row !== undefined) {
-    const { curveProgressBps: progress, graduated } = curve;
+    const { curveProgressBps: progress, graduated, quoteToken } = curve;
     state.rows.set(key, {
       ...row,
       ...(progress === undefined ? {} : { curveProgressBps: progress }),
       ...(graduated === true ? { graduated } : {}),
+      ...(quoteToken === undefined ? {} : { quoteToken }),
       changedAtMs: read.atMs,
     });
   }

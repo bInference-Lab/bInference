@@ -234,22 +234,24 @@ function executorOf(parts: RigParts): RunningExecutor {
 function engineOf(parts: RigParts, executor: RunningExecutor): Engine {
   const { fork, chains, clock } = parts;
   const { rpc, chain } = fork;
+  const host = createVenueHost({
+    venues: [pancakeV2Venue(fork, chain.nativeAsset)],
+    chains,
+    clock,
+    callTimeoutMs: 15_000,
+  });
   return createEngine({
     ...parts,
     breaker: noBreaker,
     ceilings: createFakeCeilingEditor({ clock }),
     walletMaker: createFakeWalletMaker({ clock, chain: chain.ref, family: "evm" }),
-    host: createVenueHost({
-      venues: [pancakeV2Venue(fork, chain.nativeAsset)],
-      chains,
-      clock,
-      callTimeoutMs: 15_000,
-    }),
+    host,
     risk: createFakeRiskCheck({ chains, clock }),
     simulator: createSimulationCheck({
       simulator: createEvmTxSimulator({ rpc, chain }),
       chains,
       clock,
+      venues: host,
     }),
     chainSimulator: createEvmTxSimulator({ rpc, chain }),
     executor,

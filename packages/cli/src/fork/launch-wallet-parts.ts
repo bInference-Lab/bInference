@@ -315,6 +315,7 @@ export function engineOf(parts: RigParts, walletMaker: WalletMaker): Engine {
       simulator: createEvmTxSimulator({ rpc, chain }),
       chains,
       clock,
+      venues: host,
     }),
     chainSimulator: createEvmTxSimulator({ rpc, chain }),
     executor: executorOf(parts),

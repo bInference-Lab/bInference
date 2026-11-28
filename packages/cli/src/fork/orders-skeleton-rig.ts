@@ -9,7 +9,7 @@ import {
   createSeededRandom,
   type MemoryLogger,
 } from "@binference/core/testing";
-import { noBreaker, noQuotas } from "@binference/engine";
+import { createVenueHost, noBreaker, noQuotas } from "@binference/engine";
 import { createRunningTurns, type RunningTurns } from "@binference/engine/chat";
 import { createSourceMarketReads } from "@binference/engine/market";
 import { createSimulationCheck } from "@binference/engine/simulation";
@@ -147,7 +147,12 @@ export async function startOrdersMachine(
     chains,
     venues: [venue],
     communityPluginsOn: () => false,
-    simulator: createSimulationCheck({ simulator, chains, clock }),
+    simulator: createSimulationCheck({
+      simulator,
+      chains,
+      clock,
+      venues: createVenueHost({ venues: [venue], chains, clock, callTimeoutMs: 15_000 }),
+    }),
     risk: { cache: createMemoryRiskCacheStore(["goplus"]), cacheTtlMs: () => 600_000, simulator },
     wallets: createFakeWalletFacts(new Map([[skeletonAgent, [skeletonWallet]]]), walletFacts),
     executor: createFakeExecutor(),

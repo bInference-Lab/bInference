@@ -7,19 +7,17 @@ import {
   type LaunchFacts,
   type LaunchLog,
   type LaunchReader,
-  type ReadAnswer,
   type TxHash,
 } from "@binference/chain";
 import { BinferenceError } from "@binference/core";
-import { type Address, type Hex, isHex, toHex } from "viem";
+import { type Address, type Hex, toHex } from "viem";
 import { type EvmChain, evmAccountRef } from "../evm-chain.js";
 import { blockHeaderSchema, type ChainLog } from "../leaders/chain-block.schema.js";
 import { requestResult } from "../rpc/request-result.js";
 import type { RpcFailover } from "../rpc/rpc-call.js";
-import { accountAddressOn } from "../sending/account-address-on.js";
 import { onChainText } from "../tokens/on-chain-text.js";
 import { askLogs, type LogReader } from "../watching/ask-logs.js";
-import { readAggregate } from "../watching/read-aggregate.js";
+import { completeLaunches, type QuoteChange, type WaitingQuote } from "./complete-launches.js";
 
 /** A launchpad the launch feed reads on a chain: its venue id, its reading and its contracts. */
 export interface FeedLaunchpad {
@@ -30,7 +28,7 @@ export interface FeedLaunchpad {
 }
 
 /** One launch as the launch feed read it, its facts completed. */
-export interface FeedLaunch extends Omit<FoundLaunch, "index" | "complete"> {
+export interface FeedLaunch extends Omit<FoundLaunch, "index" | "complete" | "quoteUnread"> {
   /** The launchpad venue's id. */
   readonly launchpad: string;
   readonly block: bigint;
@@ -52,6 +50,14 @@ export interface LaunchRead {
   readonly launches: readonly FeedLaunch[];
   /** In block and log order. */
   readonly changes: readonly LaunchChange[];
+  /** The quote assets of launches of earlier reads that this read told (decision 0476). */
+  readonly quotes: readonly QuoteChange[];
+}
+
+/** One read of a span, and the launches whose quote asset the feed's next read asks again. */
+interface SpanRead {
+  readonly read: LaunchRead;
+  readonly waiting: readonly WaitingQuote[];
 }
 
 /** What the launch feed reads one span with. */
@@ -64,6 +70,8 @@ export interface LaunchSpanReader {
   readonly launchpads: readonly FeedLaunchpad[];
   readonly signal: AbortSignal;
   readonly timeoutMs?: number;
+  /** The launches of earlier reads whose quote asset no completion read yet. */
+  readonly waiting: readonly WaitingQuote[];
 }
 
 /** The blocks of one read: the hash of `to`, and whether `to` is the newest block. */
@@ -74,8 +82,6 @@ export interface LaunchSpan {
   readonly atHead: boolean;
 }
 
-// A read completes at most this many launches; the rest keep what their logs say (decision 0256).
-const maxCompletedLaunches = 50;
 // What a launch keeps of what its creator wrote, so one launch never fills a write.
 const maxInsiders = 100;
 const maxWordLength = 200;
@@ -188,36 +194,8 @@ async function blockTimes(
   return new Map(times);
 }
 
-// The facts the completions of the first launches read at one block, by launch; none for the rest.
-async function completions(
-  reader: LaunchSpanReader,
-  span: LaunchSpan,
-  found: readonly Found[],
-): Promise<readonly LaunchFacts[]> {
-  const completing = found.slice(0, maxCompletedLaunches).map(({ launch }) => launch.complete);
-  const calls = completing.flatMap((complete) => complete?.calls ?? []);
-  if (calls.length === 0) {
-    return found.map(() => ({}));
-  }
-  const answers = await readAggregate(reader.rpc, {
-    multicall: reader.multicall,
-    calls: calls.map(({ target, input }) => ({
-      target: accountAddressOn(reader.chain, target),
-      callData: isHex(input) ? input : "0x",
-    })),
-    signal: reader.signal,
-    ...(span.atHead ? { block: span.to, atHead: true } : {}),
-    ...(reader.timeoutMs === undefined ? {} : { timeoutMs: reader.timeoutMs }),
-  });
-  const queue: ReadAnswer[] = [...answers];
-  return found.map((_found, place) => {
-    const complete = completing[place];
-    return complete === undefined ? {} : complete.facts(queue.splice(0, complete.calls.length));
-  });
-}
-
 function feedLaunchOf(found: Found, facts: LaunchFacts, launchedAtMs: number): FeedLaunch {
-  const { complete: _complete, index, ...launch } = found.launch;
+  const { complete: _complete, index, quoteUnread: _unread, ...launch } = found.launch;
   const { symbol, name } = { ...launch, ...facts };
   return {
     ...launch,
@@ -239,14 +217,15 @@ function feedLaunchOf(found: Found, facts: LaunchFacts, launchedAtMs: number): F
  * Reads one span of blocks for the launch feed (decision 0256): every launchpad's declared events
  * in one log query from any contract, asked again in halves when an endpoint refuses it as too
  * large; each transaction's logs read by every launchpad, which believes only its own contracts;
- * the time of each block a launch is in; and the reads that complete the first 50 launches, in
- * one Multicall3 call at the span's last block when it is the newest, else at the latest. Rejects
- * on a fault, so the caller reads the span again, and with the signal's reason once it aborts.
+ * the time of each block a launch is in; and the reads that complete the first 50 launches, then
+ * the launches still waiting for their quote asset (decision 0476), in one Multicall3 call at the
+ * span's last block when it is the newest, else at the latest. Rejects on a fault, so the caller
+ * reads the span again, and with the signal's reason once it aborts.
  */
 export async function readLaunchSpan(
   reader: LaunchSpanReader,
   span: LaunchSpan,
-): Promise<LaunchRead> {
+): Promise<SpanRead> {
   const events = [...new Set(reader.launchpads.flatMap(({ reader: pad }) => pad.launchEvents))];
   const logReader = {
     rpc: reader.logsRpc,
@@ -257,13 +236,19 @@ export async function readLaunchSpan(
   const logs = (await spanLogs(logReader, asked, events)).filter(({ removed }) => !removed);
   const read = byTransaction(logs).map((transaction) => readTransaction(reader, transaction));
   const found = read.flatMap((transaction) => transaction.found);
-  const [times, facts] = await Promise.all([
+  const { waiting } = reader;
+  const at = { block: span.to, atHead: span.atHead };
+  const [times, completed] = await Promise.all([
     blockTimes(reader, found),
-    completions(reader, span, found),
+    completeLaunches(reader, at, { launches: found.map(({ launch }) => launch), waiting }),
   ]);
   const launches = found.map((item, place) =>
-    feedLaunchOf(item, facts[place] ?? {}, times.get(item.log.blockNumber) ?? 0),
+    feedLaunchOf(item, completed.facts[place] ?? {}, times.get(item.log.blockNumber) ?? 0),
   );
   const changes = read.flatMap((transaction) => transaction.changes);
-  return { from: span.from, to: span.to, toHash: span.toHash, launches, changes };
+  const { quotes } = completed;
+  return {
+    read: { from: span.from, to: span.to, toHash: span.toHash, launches, changes, quotes },
+    waiting: completed.waiting,
+  };
 }

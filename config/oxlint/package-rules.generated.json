@@ -15377,6 +15377,8 @@
         "plugins/erc8004/src/testing.ts",
         "plugins/flap/src/index.ts",
         "plugins/flap/src/testing.ts",
+        "plugins/fourmeme/src/index.ts",
+        "plugins/fourmeme/src/testing.ts",
         "plugins/geckoterminal/src/index.ts",
         "plugins/geckoterminal/src/testing.ts",
         "plugins/geniusfun/src/index.ts",

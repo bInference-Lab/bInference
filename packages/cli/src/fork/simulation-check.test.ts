@@ -8,7 +8,12 @@ import {
 import { bscContract, bscToken, type Fork, withFork } from "@binference/chain-evm/fork";
 import { bpsSchema, idSchema, type Result } from "@binference/core";
 import { createManualClock } from "@binference/core/testing";
-import type { BuiltQuote, SimulatedSteps, Simulator } from "@binference/engine";
+import {
+  type BuiltQuote,
+  createVenueHost,
+  type SimulatedSteps,
+  type Simulator,
+} from "@binference/engine";
 import { checkEffects, createSimulationCheck } from "@binference/engine/simulation";
 import {
   type Address,
@@ -60,7 +65,9 @@ interface Bench {
 function benchOf(fork: Fork): Bench {
   const simulator = createEvmTxSimulator({ rpc: fork.rpc, chain: fork.chain });
   const clock = createManualClock(nowMs);
-  const check = createSimulationCheck({ simulator, chains: selfHostedChains(), clock });
+  const chains = selfHostedChains();
+  const venues = createVenueHost({ venues: [], chains, clock, callTimeoutMs: 15_000 });
+  const check = createSimulationCheck({ simulator, chains, clock, venues });
   return { fork, simulator, check };
 }
 

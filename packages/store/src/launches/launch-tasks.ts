@@ -189,11 +189,12 @@ function store(database: StoreConnection, read: LaunchReadRecord): readonly stri
 
 function change(database: StoreConnection, read: LaunchReadRecord): void {
   const { kysely, execute } = createSyncKysely<EngineTables>(database);
-  for (const { token, curveProgressBps, graduated } of read.changes) {
+  for (const { token, curveProgressBps, graduated, quoteToken } of read.changes) {
     const set = {
       changed_at: read.atMs,
       ...(curveProgressBps === undefined ? {} : { curve_progress_bps: curveProgressBps }),
       ...(graduated === true ? { graduated: 1 } : {}),
+      ...(quoteToken === undefined ? {} : { quote_token: quoteToken }),
     };
     execute(
       kysely

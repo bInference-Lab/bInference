@@ -177,6 +177,21 @@ describe("venue host", () => {
     ]).toStrictEqual([true, false, false, false]);
   });
 
+  it("says which venue pays back what it rounds off on a chain, and no other venue or chain", () => {
+    const base = createFakeVenue();
+    const refunding: Venue = {
+      ...base,
+      contracts: base.contracts.map((item) => Object.assign({}, item, { refundsRounding: true })),
+    };
+    const served = chainRefSchema.parse(fakeChain.id);
+    expect([
+      hostOf(refunding).refundsRounding("fake-swap", served),
+      hostOf(refunding).refundsRounding("fake-swap", chainRefSchema.parse("fake:2")),
+      hostOf(refunding).refundsRounding("other-swap", served),
+      hostOf().refundsRounding("fake-swap", served),
+    ]).toStrictEqual([true, false, false, false]);
+  });
+
   it("names the calls only a launch wallet makes: the ones a venue marks so", () => {
     const marked = hostOf(venueWithCreate({ onlyWallet: "launch" }));
     expect(marked.roleWalletCalls("launch", ["fake-swap", "other-swap"])).toStrictEqual([

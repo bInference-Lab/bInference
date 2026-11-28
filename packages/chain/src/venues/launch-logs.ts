@@ -36,6 +36,12 @@ export interface LaunchFacts {
   readonly snipeTaxBps?: Bps;
   readonly curveProgressBps?: Bps;
   readonly graduated?: boolean;
+  /**
+   * What the launch's curve trades it against, read for a launchpad whose logs do not name it,
+   * such as four.meme's (decision 0476): it takes the place of the launch's `quoteAsset`. One on
+   * another chain is left out.
+   */
+  readonly quoteAsset?: AssetRef;
 }
 
 /**
@@ -54,8 +60,17 @@ export interface FoundLaunch extends LaunchFacts {
   readonly token: AssetRef;
   /** The wallet that launched it. */
   readonly creator: AccountRef;
-  /** What its curve trades it against: a token, or the chain's coin. */
+  /**
+   * What its curve trades it against: a token, or the chain's coin. A launchpad whose logs do not
+   * name it names the coin here, sets `quoteUnread`, and reads it in its completion
+   * (`LaunchFacts.quoteAsset`).
+   */
   readonly quoteAsset: AssetRef;
+  /**
+   * Whether its logs leave out what its curve trades it against (decision 0476): when its
+   * completion does not read it, the feed asks the completion again with its next reads.
+   */
+  readonly quoteUnread?: boolean;
   /** The token's decimals, when the launchpad makes every token with the same. */
   readonly decimals?: number;
   readonly graduated: boolean;

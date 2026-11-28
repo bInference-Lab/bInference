@@ -27,6 +27,7 @@ import {
   type Random,
 } from "@binference/core";
 import { createFlapVenue, type FlapLaunchChain } from "@binference/flap";
+import { createFourmemeVenue } from "@binference/fourmeme";
 import {
   createGeniusfunVenue,
   type GeniusfunLaunchChain,
@@ -108,6 +109,10 @@ async function okxKeysOf(
 // The stablecoins Flap's Portal lists as quote tokens of its curves (`getQuoteTokenConfiguration`),
 // read on BNB Smart Chain on 2026-10-12. A chain whose registry lists none of them gives none.
 const flapQuoteSymbols: ReadonlySet<string> = new Set(["USDT", "USD1"]);
+
+// The stablecoins four.meme's public config lists as live raise tokens of its curves, read on BNB
+// Smart Chain on 2026-11-28; its other raise tokens are no registry tokens.
+const fourmemeQuoteSymbols: ReadonlySet<string> = new Set(["USDT", "USD1"]);
 
 // The tokens besides the coin Genius.fun's deployment manifest lists as quote tokens of its curves,
 // read on BNB Smart Chain on 2026-10-14.
@@ -219,9 +224,35 @@ function allowedHooksOf(
   });
 }
 
+// The launchpads that trade tokens on their own curves, each over every enabled chain's reads:
+// Flap and Genius.fun, which also launch, and four.meme, whose refusals the log names.
+function curveLaunchpadsOf(
+  enabled: readonly RegisteredChain[],
+  options: Pick<ReadVenuesOptions, "reads" | "http" | "random" | "logger">,
+): readonly Venue[] {
+  const { reads, http, random, logger } = options;
+  return [
+    createFlapVenue({
+      chains: curveChainsOf(enabled, reads, flapQuoteSymbols),
+      launches: { http, random, chains: flapLaunchChainsOf(enabled, reads) },
+    }),
+    createFourmemeVenue({
+      chains: curveChainsOf(enabled, reads, fourmemeQuoteSymbols),
+      onRefusal: ({ chain, token, reason }) => {
+        logger.info("venue.quote_refused", { sourceId: "fourmeme", chain, assetId: token, reason });
+      },
+    }),
+    createGeniusfunVenue({
+      chains: curveChainsOf(enabled, reads, geniusfunQuoteSymbols),
+      launches: { random, chains: geniusfunLaunchChainsOf(enabled, reads) },
+    }),
+  ];
+}
+
 /**
  * The venues the self-hosted engine quotes on, on each enabled chain of the EVM family: KyberSwap,
- * keyless, always; the Flap and Genius.fun launchpads, over each chain's RPC failover, always;
+ * keyless, always; the Flap, four.meme and Genius.fun launchpads, over each chain's RPC failover,
+ * always (four.meme's classic TokenManager2 curve, decision 0476);
  * OKX's DEX aggregator only when `venues.keys.okx` names the owner's key (decision 0105). Flap also
  * launches tax tokens through Flap's own API on each chain the registry lists its implementation
  * on (decision 0271), and Genius.fun launches tokens on each chain the registry lists its m4.2
@@ -254,26 +285,19 @@ export async function readVenues(options: ReadVenuesOptions): Promise<ReadVenues
     })),
   });
   const { reads } = options;
-  const flap = createFlapVenue({
-    chains: curveChainsOf(enabled, reads, flapQuoteSymbols),
-    launches: { http, random: options.random, chains: flapLaunchChainsOf(enabled, reads) },
-  });
-  const geniusfun = createGeniusfunVenue({
-    chains: curveChainsOf(enabled, reads, geniusfunQuoteSymbols),
-    launches: { random: options.random, chains: geniusfunLaunchChainsOf(enabled, reads) },
-  });
+  const curves = curveLaunchpadsOf(enabled, options);
   const brew = createBrewVenue(brewOptionsOf(enabled, { ...options, reads }));
   const relay = createRelayVenue(relayChainsOf(enabled));
   const held = { keys: await okxKeysOf(options.venues.keys.okx, options, options.signal) };
   if (held.keys === undefined) {
     return {
-      venues: [kyberswap, flap, geniusfun, brew, relay],
+      venues: [kyberswap, ...curves, brew, relay],
       followReload: async () => Promise.resolve(),
     };
   }
   const okx = createOkxVenue({ http, clock, keys: () => held.keys, chains });
   return {
-    venues: [kyberswap, flap, geniusfun, brew, relay, okx],
+    venues: [kyberswap, ...curves, brew, relay, okx],
     async followReload(changed, signal) {
       if (changed.some((path) => path.startsWith("venues.keys.okx"))) {
         const named = (options.current?.() ?? options.venues).keys.okx;

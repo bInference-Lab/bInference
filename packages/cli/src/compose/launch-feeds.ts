@@ -91,7 +91,11 @@ function recordOf(chain: ChainRef, read: LaunchRead, atMs: number): LaunchReadRe
     toHash: read.toHash,
     atMs,
     launches: read.launches.map(newLaunchOf),
-    changes: read.changes.map(({ index: _index, ...change }) => change),
+    // A quote asset a later read told comes first, as it names a launch of an earlier read.
+    changes: [
+      ...read.quotes.map(({ token, quoteAsset }) => ({ token, quoteToken: quoteAsset })),
+      ...read.changes.map(({ index: _index, ...change }) => change),
+    ],
   };
 }
 

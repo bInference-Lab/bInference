@@ -61,9 +61,9 @@ function progressOf(supply?: bigint, reserved?: bigint, sellable?: bigint): Bps 
   return toSell <= 0n || sold < 0n ? undefined : bpsOf((sold * fullBps) / toSell);
 }
 
-// Each fact given, none left `undefined`.
+// Each fact given, none left `undefined`; the quote asset is the launch log's own.
 function known(facts: {
-  readonly [K in keyof LaunchFacts]-?: LaunchFacts[K] | undefined;
+  readonly [K in Exclude<keyof LaunchFacts, "quoteAsset">]-?: LaunchFacts[K] | undefined;
 }): LaunchFacts {
   const { symbol, name, taxBps, snipeTaxBps, curveProgressBps, graduated } = facts;
   return {
