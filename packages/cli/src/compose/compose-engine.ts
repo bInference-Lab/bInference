@@ -40,6 +40,7 @@ import {
   type ProtocolServer,
   telegramCredentialOf,
 } from "@binference/server";
+import { createTypingPace } from "@binference/telegram";
 import type { WebPushRelay } from "../web-push/web-push-relay.js";
 import { accessHandlersOf } from "./access-handlers.js";
 import { composeServer } from "./compose-server.js";
@@ -189,26 +190,29 @@ function joinTelegram(
   },
 ): ComposedTelegram | undefined {
   const { telegram, owner, chains, clock, random, logger } = options;
-  return telegram === undefined
-    ? undefined
-    : composeTelegram(telegram, {
-        stores: parts.stores,
-        answer: engine.answer,
-        drafts: engine.drafts,
-        handlers: { ...engine.handlers, ...options.ownerChat },
-        chains,
-        ...(options.destinations === undefined ? {} : { destinations: options.destinations }),
-        venues: engine.venues,
-        owner,
-        stored: async () => engine.notices.idle(),
-        // The replaced owner's Mini App connections end at once, as a revoked device's do.
-        ownerReplaced: (userId) =>
-          engine.server().endSessions(telegramCredentialOf(userId), "auth.revoked"),
-        clock,
-        random,
-        logger: logger.child("telegram"),
-        ...(options.isLocked === undefined ? {} : { isLocked: options.isLocked }),
-      });
+  if (telegram === undefined) {
+    return undefined;
+  }
+  // The intake and the replies share one pace of the typing indicator (decision 0467).
+  const bot = { typingPace: createTypingPace(clock), ...telegram };
+  return composeTelegram(bot, {
+    stores: parts.stores,
+    answer: engine.answer,
+    drafts: engine.drafts,
+    handlers: { ...engine.handlers, ...options.ownerChat },
+    chains,
+    ...(options.destinations === undefined ? {} : { destinations: options.destinations }),
+    venues: engine.venues,
+    owner,
+    stored: async () => engine.notices.idle(),
+    // The replaced owner's Mini App connections end at once, as a revoked device's do.
+    ownerReplaced: (userId) =>
+      engine.server().endSessions(telegramCredentialOf(userId), "auth.revoked"),
+    clock,
+    random,
+    logger: logger.child("telegram"),
+    ...(options.isLocked === undefined ? {} : { isLocked: options.isLocked }),
+  });
 }
 
 /** The venue host, its launch side and the risk check the engine trades through. */

@@ -63,6 +63,8 @@ export interface IntakeRig {
   readonly posts: readonly PostArgs[];
   /** The texts the bot sent to the owner, in order. */
   readonly texts: () => readonly string[];
+  /** How many times the bot sent the typing indicator. */
+  readonly typed: () => number;
 }
 
 /** Starts the owner's chat intake on the fake Bot API, for the only agent {@link agent}. */
@@ -85,5 +87,7 @@ export function startIntake(locale: MessageLocale = "en"): IntakeRig {
   const display = () => ({ locale, timeZone: "UTC" });
   const owners = createMemoryOwnerStore();
   const intake = createChatIntake({ api, calls, owners, clock, logger, display });
-  return { botApi, clock, intake, posts, texts: () => botApi.sent().map(({ text }) => text) };
+  const texts = () => botApi.sent().map(({ text }) => text);
+  const typed = () => botApi.calls().filter(({ method }) => method === "sendChatAction").length;
+  return { botApi, clock, intake, posts, texts, typed };
 }

@@ -2,6 +2,7 @@ import type { Logger, Clock } from "@binference/core";
 import type { OwnerStore } from "@binference/engine/surfaces";
 import type { MessageLocale } from "@binference/i18n";
 import type { Api } from "grammy";
+import type { TypingPace } from "./chat-typing.js";
 import type { MediaReader } from "./made-media-messages.js";
 import type { MadeImageReader } from "./made-photos.js";
 import type { SentFileReader } from "./sent-documents.js";
@@ -23,6 +24,11 @@ export interface ChatRepliesOptions {
   readonly agentNames?: (call: {
     readonly signal: AbortSignal;
   }) => Promise<ReadonlyMap<string, string>>;
+  /**
+   * When the typing indicator last went to each chat, shared with the intake, which sends it as a
+   * message arrives; left out, the replies keep their own.
+   */
+  readonly typingPace?: TypingPace;
   /** How replies show as config.json5 holds it now, read as each turn starts; left out, `progress`. */
   readonly replies?: () => ReplySettings;
   /** Reads an image the agent made from the engine (decision 0392); left out, each shows its path. */

@@ -8,7 +8,7 @@ import { sendHtml, sendPiece } from "./answer-sends.js";
 import { type ChatHtml, chatHtmlOf, statusHtmlOf } from "./chat-html.js";
 import type { ChatRepliesOptions, ReplySettings } from "./chat-replies-options.js";
 import type { Call, Parts, TurnShowing } from "./chat-replies-parts.js";
-import { startTyping } from "./chat-typing.js";
+import { createTypingPace, startTyping } from "./chat-typing.js";
 import { showCredentialRequest } from "./credential-message.js";
 import { createGoalMessages } from "./goal-message.js";
 import { noteOtherReply } from "./other-reply.js";
@@ -115,7 +115,7 @@ async function started(parts: Parts, push: ChatPush, call: Call): Promise<void> 
   const fresh = (): StatusMessage =>
     (isPartial ? createAnswerPreview : createStatusMessage)(statusPartsOf(parts), chatId);
   const message = fresh();
-  const typing = startTyping({ api, clock, logger }, chatId);
+  const typing = startTyping({ api, clock, logger, pace: parts.typingPace }, chatId);
   const [reply, reasoning] = [{ isGiven: false }, settings.reasoning ?? "off"];
   const showing = { agent: push.agent, chatId, status: message, typing, reply, reasoning, fresh };
   parts.turns.set(key, showing);
@@ -339,6 +339,7 @@ export function createChatReplies(options: ChatRepliesOptions): ChatReplies {
     formatter: () => formatters(options.display()),
     turns: new Map(),
     removals: new Map(),
+    typingPace: options.typingPace ?? createTypingPace(options.clock),
     waiting: createWaitingLines(createBotCalls(options.api), options.logger),
   };
   const goals = createGoalMessages({ options, formatter: parts.formatter });

@@ -7,6 +7,7 @@ import { createFakeBotApi, fakeBotToken } from "../testing/fake-bot-api.js";
 import { ownerId } from "../testing/update-fixtures.js";
 import { createBotThrottlers } from "../throttle/create-bot-throttlers.js";
 import { createChatReplies } from "./chat-replies.js";
+import { createTypingPace, typeOnce } from "./chat-typing.js";
 
 const live = { signal: new AbortController().signal };
 const agent = "agt_0190f1c2-3a4b-7c5d-8e6f-0123456789ab";
@@ -32,10 +33,12 @@ async function setUp() {
   createBotThrottlers({ clock, logger }).install(api);
   const owners = createMemoryOwnerStore();
   await owners.bind({ userId: ownerId, pairedAtMs: 1 }, live);
-  const replies = createChatReplies({ api, owners, clock, logger, display });
+  const typingPace = createTypingPace(clock);
+  const replies = createChatReplies({ api, owners, clock, logger, display, typingPace });
+  const typeAtIngress = () => typeOnce({ api, clock, logger, pace: typingPace }, ownerId);
   const typedAt = () =>
     arrivals.filter(({ method }) => method === "sendChatAction").map(({ atMs }) => atMs);
-  return { botApi, clock, replies, typedAt };
+  return { botApi, clock, replies, typedAt, typeAtIngress };
 }
 
 function push(kind: string, data: JsonValue) {
@@ -90,5 +93,15 @@ describe("the typing indicator in Telegram", () => {
     await clock.advance(30_000);
     replies.close();
     expect(typedAt()).toStrictEqual([0, 4_000, 8_000, 12_000, 16_000]);
+  });
+
+  it("goes on from the typing sent at ingress, with no second send inside 4 s", async () => {
+    const { clock, replies, typedAt, typeAtIngress } = await setUp();
+    await typeAtIngress();
+    await clock.advance(500);
+    await replies.show(started, live);
+    await clock.advance(8_000);
+    replies.close();
+    expect(typedAt()).toStrictEqual([0, 4_000, 8_000]);
   });
 });

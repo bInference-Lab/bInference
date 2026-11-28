@@ -38,6 +38,7 @@ import {
   type TelegramLaunchDrafts,
   type TelegramIngress,
   type TelegramQuestions,
+  type TypingPace,
 } from "@binference/telegram";
 import type { Api } from "grammy";
 import { madeImagesOf } from "./telegram-made-images.js";
@@ -70,6 +71,8 @@ export interface TelegramParts {
   readonly miniAppUrl?: string;
   /** The photos the owner sends the bot, which the runtime reads with `inbox/readImage`. */
   readonly images?: OwnerImageSource;
+  /** When the typing indicator last went to each chat, which the intake and the replies share. */
+  readonly typingPace?: TypingPace;
 }
 
 /**

@@ -98,8 +98,9 @@ Rules for this package:
   `previewSignal`, and the throttler drops it rather than queue it behind another call or a wait.
   A dropped preview waits for the next refresh. A first send that may have reached Telegram is
   never sent again, and any failure but a passing one stops the edits for the turn. The typing
-  indicator (`src/chat/chat-typing.ts`, decision 0372) goes the same way, every 4 seconds while a
-  turn runs; `sendChatAction` also takes no place in its chat's pace. Nothing else is sent as a
+  indicator (`src/chat/chat-typing.ts`, decisions 0372 and 0467) goes the same way: once as the
+  intake takes a post for the agent, then every 4 seconds while a turn runs, the intake and the
+  replies sharing one `TypingPace` so no chat gets two inside 4 seconds; `sendChatAction` also takes no place in its chat's pace. Nothing else is sent as a
   preview. A message of the answer whose send provably never left goes again through
   `resendUnsent`, 3 tries at most (decision 0373); an answer Telegram refuses leaves the status
   message saying so, and a turn that ends with nothing for the owner gets `telegram.chat.noAnswer`.

@@ -1583,9 +1583,11 @@ How the owner's messages reach the agent and its replies reach the owner in Tele
   bold then the reasoning in italics, first sent once it holds 30 characters, deleted once the
   answer came and it has shown for 4 seconds. `kept` sends each model call's whole reasoning as
   that message before the answer, and keeps it.
-- **While the agent works** ([decision 0372](../DECISIONS.md#d0372)). The bot shows Telegram's
-  typing indicator in the chat from the turn's start, renewed every 4 seconds, until the turn
-  ends; after 5 failures in a row it stops for the turn.
+- **While the agent works** ([decisions 0372](../DECISIONS.md#d0372) and
+  [0467](../DECISIONS.md#d0467)). The bot shows Telegram's typing indicator in the chat the moment
+  it takes a message the agent will read, and again from the turn's start once 4 seconds have
+  passed since the last one, renewed every 4 seconds, until the turn ends; after 5 failures in a
+  row it stops for the turn.
 - **Rate limits.** A send or edit of the status message, and the typing indicator, are previews:
   when Telegram asks the bot to wait, or another message waits for the chat, they are dropped and
   the next one carries the newest text. The typing indicator takes no place in the chat's pace.

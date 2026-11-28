@@ -6,6 +6,16 @@ import { maxPhotoBytes } from "./chat-message.js";
 const live = { signal: new AbortController().signal };
 
 describe("the owner's chat intake", () => {
+  it("shows typing the moment it takes a message, before the message goes to the agent", async () => {
+    const { clock, intake, posts, typed } = startIntake();
+    await intake.take(ownerText(1, "bridge 8 USDC to my Base wallet"), live);
+    await intake.idle();
+    expect([typed(), posts.length]).toStrictEqual([1, 0]);
+    await clock.advance(300);
+    await intake.idle();
+    expect([typed(), posts.length]).toStrictEqual([1, 1]);
+  });
+
   it("posts a paste Telegram split in two as one message, 300 ms after its last part", async () => {
     const { clock, intake, posts } = startIntake();
     await intake.take(ownerText(1, "Buy 0.1 BNB of"), live);

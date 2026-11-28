@@ -1,7 +1,7 @@
 import type { Formatter } from "@binference/i18n";
 import type { BotCalls } from "../ingress/bot-calls.js";
 import type { ChatRepliesOptions, ReplySettings } from "./chat-replies-options.js";
-import type { ChatTyping } from "./chat-typing.js";
+import type { ChatTyping, TypingPace } from "./chat-typing.js";
 import type { StatusMessage } from "./status-message.js";
 import type { WaitingLines } from "./waiting-lines.js";
 
@@ -33,6 +33,8 @@ export interface Parts {
   readonly turns: Map<string, TurnShowing>;
   /** The status messages that wait for their time to go, by their removal. */
   readonly removals: Map<Promise<void>, StatusMessage>;
+  /** When the typing indicator last went to each chat. */
+  readonly typingPace: TypingPace;
   /** The lines that say a card waits for the owner, which go once it closes. */
   readonly waiting: WaitingLines;
 }

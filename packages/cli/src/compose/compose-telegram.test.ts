@@ -204,7 +204,7 @@ describe("the bot joined to the engine", () => {
         items: [{ kind: "inbox/message", text: "How is the market today?", surface: "telegram" }],
       },
     });
-    expect(test.botApi.calls()).toStrictEqual([]);
+    expect(test.botApi.calls()).toStrictEqual([{ method: "sendChatAction", chatId: ownerId }]);
   });
 
   it("shows the text written before a tool in the status message, then the answer", async () => {
