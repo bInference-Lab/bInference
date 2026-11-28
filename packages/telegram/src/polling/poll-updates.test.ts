@@ -1,6 +1,7 @@
 import type { JsonValue } from "@binference/core";
 import {
   createManualClock,
+  type ManualClock,
   createMemoryLogger,
   createSeededRandom,
 } from "@binference/core/testing";
@@ -18,7 +19,7 @@ import { createFakeBotApi, type FakeBotApi, fakeBotToken } from "../testing/fake
 import { ownerId, textUpdate } from "../testing/update-fixtures.js";
 import { chatUpdateSchema } from "../updates/chat-update.schema.js";
 import { pollUpdates } from "./poll-updates.js";
-import { createApiFetcher } from "./update-fetcher.js";
+import { createApiFetcher, type UpdateFetcher } from "./update-fetcher.js";
 
 const live = { signal: new AbortController().signal };
 const crash = new Error("the engine stopped");
@@ -66,6 +67,29 @@ function crashAfterStoring(inbox: InboxStore, controller: AbortController): Inbo
       return admitted;
     },
   };
+}
+
+// A Bot API that answers every poll at once, as some servers other than Telegram's do: with
+// nothing, but for one update at the 10th poll. It gives up after 20 polls, so a poller that never
+// waits ends instead of spinning.
+function emptyAtOnce(clock: ManualClock): { fetcher: UpdateFetcher; starts: number[] } {
+  const starts: number[] = [];
+  const fetcher: UpdateFetcher = {
+    fetch: async () => {
+      starts.push(clock.now());
+      if (starts.length >= 20) {
+        throw new Error("polled 20 times without a wait");
+      }
+      const update = textUpdate({ updateId: 1, from: ownerId, text: "x" });
+      return Promise.resolve(starts.length === 10 ? [{ updateId: 1, update }] : []);
+    },
+  };
+  return { fetcher, starts };
+}
+
+// The time from each poll's start to the next one's.
+function gapsOf(starts: readonly number[]): readonly number[] {
+  return starts.map((at, index) => at - (starts[index - 1] ?? at));
 }
 
 async function restartAndDrain(botApi: FakeBotApi, inbox: InboxStore): Promise<Engine> {
@@ -182,6 +206,30 @@ describe("pollUpdates", () => {
     await clock.advance(1_000);
     await botApi.idle();
     expect(received).toHaveLength(2);
+    controller.abort(stop);
+    await expect(run).rejects.toBe(stop);
+  });
+
+  it("paces polls that come back empty at once, from 50 ms doubling to 1 s, until one brings updates", async () => {
+    const clock = createManualClock(1);
+    const { fetcher, starts } = emptyAtOnce(clock);
+    const controller = new AbortController();
+    const intake: UpdateIntake = { receive: async () => Promise.resolve() };
+    const run = pollUpdates({
+      fetcher,
+      intake,
+      clock,
+      random: createSeededRandom(3),
+      signal: controller.signal,
+    });
+    await clock.advance(0);
+    expect(starts).toStrictEqual([1, 1]);
+    await clock.advance(49);
+    expect(starts).toHaveLength(2);
+    await clock.advance(1 + 100 + 200 + 400 + 800 + 1000 + 1000 + 1000 + 50);
+    expect(gapsOf(starts)).toStrictEqual([
+      0, 0, 50, 100, 200, 400, 800, 1000, 1000, 1000, 0, 0, 50,
+    ]);
     controller.abort(stop);
     await expect(run).rejects.toBe(stop);
   });
