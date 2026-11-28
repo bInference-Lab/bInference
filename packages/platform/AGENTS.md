@@ -30,7 +30,9 @@ The root [AGENTS.md](../../AGENTS.md) applies here. Rules for this package:
 - `src/outbound/` holds the connection pools of the engine's and the agent runtime's outbound
   HTTP adapters (decision 0347), the one place here that imports undici, exported alone as
   `@binference/platform/outbound` so the runtime's bundle takes nothing else of this package. They
-  refuse every request until a route is put in force. `client-cert-http.ts`, exported alone as
+  refuse every request until a route is put in force. The origins the composition root names as
+  long-poll origins (`longPollOrigins`, decision 0472) get pools of HTTP/1.1 connections of their
+  own, at most 10, an idle one kept 30 seconds, through the proxy too. `client-cert-http.ts`, exported alone as
   `@binference/platform/client-cert-http`, is the outbound `Http` for mutual TLS to one service
   (decision 0420): it presents the certificate the composition root hands in as data and trusts
   only the authority it names, by no proxy route.

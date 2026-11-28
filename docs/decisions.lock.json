@@ -1883,6 +1883,10 @@
     "0471": {
       "status": "Accepted",
       "sha256": "4b4f42775b90c1ff02c90c35e628791a078041f6876e26790dea183f6b79a995"
+    },
+    "0472": {
+      "status": "Accepted",
+      "sha256": "219f111e801ec972b9bee433f2e433011a82005b761fcddf74fdff912153d9a5"
     }
   }
 }

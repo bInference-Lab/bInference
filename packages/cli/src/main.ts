@@ -2,6 +2,7 @@
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { programFolders, readSystemFacts, readTextFile } from "@binference/platform";
+import { botApiOrigin } from "@binference/telegram";
 import { z } from "zod";
 import { runCli } from "./program/run-cli.js";
 import { createSystemClock } from "./runtime/system-clock.js";
@@ -36,7 +37,8 @@ const version = read.ok
 const consoleIndex = import.meta.resolve("@binference/console/dist/index.html");
 const consoleFolder = fileURLToPath(new URL(".", consoleIndex));
 
-const http = createSystemHttp({ version });
+// The Bot API holds long polls, so its requests each get a connection of their own.
+const http = createSystemHttp({ version, longPollOrigins: [botApiOrigin] });
 // A person answers questions only when both ends of the terminal are one.
 const hasTerminal = process.stdin.isTTY && process.stdout.isTTY;
 // The terminal `binference chat` runs in: raw keys from standard input, its size from the output.

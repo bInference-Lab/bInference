@@ -11,7 +11,7 @@ import {
   type SocketLookup,
 } from "@binference/core";
 // oxlint-disable-next-line eslint/no-restricted-imports -- the connection pools of the outbound HTTP adapters, which alone reach the network
-import { Agent, type Dispatcher, ProxyAgent, WebSocket } from "undici";
+import { Agent, type Dispatcher, Pool, ProxyAgent, WebSocket } from "undici";
 import { type PickedPool, type SentAnswer, sendPicked } from "./picked-send.js";
 import { publicTarget } from "./public-target.js";
 
@@ -49,6 +49,13 @@ export interface OutboundPoolsOptions {
   readonly lookupAll?: boolean;
   /** The route in force from the start; none refuses every request until `use`. */
   readonly route?: OutboundRoute;
+  /**
+   * Origins that hold long polls, such as a chat service's API: their requests go over HTTP/1.1,
+   * each on a connection of its own, at most 10 at once, an idle one kept 30 seconds. A request
+   * that ends without its answer closes its connection, so the next one opens a new connection and
+   * never waits behind one whose path went dead.
+   */
+  readonly longPollOrigins?: readonly string[];
 }
 
 /** One pool through the proxy, and the proxy URL it was made for. */
@@ -57,11 +64,34 @@ interface ProxyPool {
   readonly agent: ProxyAgent;
 }
 
+// A long-poll origin's pool: no HTTP/2, whose one connection carries every request and outlives a
+// stream given up on it; idle connections kept past a pause between messages.
+const longPollPool = { allowH2: false, keepAliveTimeout: 30_000, connections: 10 } as const;
+
+/** Makes the pool of one origin from the options its agent gives. */
+type PoolFactory = (origin: string | URL, options: object) => Dispatcher;
+
+// Each origin's pool, a long-poll origin's with its own settings.
+function poolFactoryOf(options: OutboundPoolsOptions): PoolFactory {
+  const longPollOrigins = new Set(
+    (options.longPollOrigins ?? []).map((url) => new URL(url).origin),
+  );
+  return (origin, agentOptions) =>
+    new Pool(
+      origin,
+      longPollOrigins.has(new URL(origin).origin)
+        ? { ...agentOptions, ...longPollPool }
+        : agentOptions,
+    );
+}
+
 /** The pools of one route, and the sockets opened by it. */
 interface RoutePools {
   readonly route: OutboundRoute | undefined;
   readonly any: Agent;
   readonly publicOnly: Agent;
+  /** Makes each origin's pool, through the proxy too. */
+  readonly factory: PoolFactory;
   /** The pool through the proxy, once a request needed it. */
   readonly made: { proxy?: ProxyPool };
   readonly sockets: Set<WebSocket>;
@@ -91,10 +121,12 @@ function socketLookupOf(lookup: HostLookup): SocketLookup {
 function routePoolsOf(options: OutboundPoolsOptions, route: OutboundRoute | undefined): RoutePools {
   const anyConnect =
     options.lookupAll === true ? { connect: { lookup: socketLookupOf(options.lookup) } } : {};
+  const factory = poolFactoryOf(options);
   return {
     route,
-    any: new Agent(anyConnect),
-    publicOnly: new Agent({ connect: { lookup: publicOnlyLookup(options.lookup) } }),
+    factory,
+    any: new Agent({ ...anyConnect, factory }),
+    publicOnly: new Agent({ connect: { lookup: publicOnlyLookup(options.lookup) }, factory }),
     made: {},
     sockets: new Set(),
   };
@@ -102,9 +134,9 @@ function routePoolsOf(options: OutboundPoolsOptions, route: OutboundRoute | unde
 
 // The connection to the proxy is always a tunnel (`CONNECT`), for http: hosts too, so the proxy's
 // answer to it is never read as the host's: binference reads a 407 or a 502 as the proxy's alone.
-function proxyPoolOf(proxy: Secret): ProxyPool {
+function proxyPoolOf(proxy: Secret, factory: PoolFactory): ProxyPool {
   const url = proxy.reveal();
-  return { url, agent: new ProxyAgent({ uri: url, proxyTunnel: true }) };
+  return { url, agent: new ProxyAgent({ uri: url, proxyTunnel: true, factory }) };
 }
 
 function noRoute(request: Pick<HttpRequest, "method" | "url">): BinferenceError {
@@ -135,7 +167,7 @@ function poolOf(
     return { dispatcher, proxied: false };
   }
   const { made } = pools;
-  made.proxy ??= proxyPoolOf(route.proxy);
+  made.proxy ??= proxyPoolOf(route.proxy, pools.factory);
   return { dispatcher: made.proxy.agent, proxied: true };
 }
 

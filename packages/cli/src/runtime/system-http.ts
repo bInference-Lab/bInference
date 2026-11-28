@@ -47,6 +47,8 @@ export interface SystemHttpOptions {
    * until `use` (decision 0347).
    */
   readonly route?: OutboundRoute;
+  /** Origins that hold long polls, each request on an HTTP/1.1 connection of its own. */
+  readonly longPollOrigins?: readonly string[];
 }
 
 // An answer binference reads is small JSON; a larger one is refused before it fills memory.
@@ -131,6 +133,7 @@ export function createSystemHttp(options: SystemHttpOptions): SystemHttp {
     lookup: options.lookup ?? systemLookup,
     lookupAll: options.lookup !== undefined,
     ...(options.route === undefined ? {} : { route: options.route }),
+    ...(options.longPollOrigins === undefined ? {} : { longPollOrigins: options.longPollOrigins }),
   });
   const userAgent = `binference/${options.version}`;
   return {
