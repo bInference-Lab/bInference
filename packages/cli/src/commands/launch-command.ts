@@ -18,6 +18,7 @@ import type { LaunchFlags } from "../program/launch-flags.schema.js";
 import { loadHostConfig } from "../program/load-host-config.js";
 import { withAgent } from "./agent-choice.js";
 import { runCardAnswer } from "./card-answer-command.js";
+import { useConfigRoute } from "./config-route.js";
 import { countsOwnerValue, untilCard, watchIntentMoves } from "./launch-wait.js";
 import { viewAmountText } from "./view-amount-text.js";
 import {
@@ -87,6 +88,9 @@ async function uploadedPicture(
   }
   const plan = { contentType, bytes: bytes.byteLength };
   const { url } = await client.call("upload/start", plan, { signal });
+  // A command's requests go out only by a route it puts in force: none refuses every request,
+  // the engine's own listener on this machine too.
+  await useConfigRoute(run.host, signal);
   const posted = await run.host.http.request({
     method: "POST",
     url: `http://127.0.0.1:${String(loaded.config.engine.port)}${url}`,
