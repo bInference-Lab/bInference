@@ -11,12 +11,24 @@ function engineLines(context: CommandContext, status: EngineStatus): readonly st
   return status.state === "locked" ? [summary, words("cmd.status.locked")] : [summary];
 }
 
+// The most agents whose names `/status` reads, as `/agents` reads them.
+const agentPage = { limit: 200 } as const;
+
+// Each agent's name by its id. A list the engine refuses leaves every agent named by its id, so
+// the status still shows.
+async function agentNames(context: CommandContext): Promise<ReadonlyMap<string, string>> {
+  const { calls, senderId, signal } = context;
+  const listed = await calls.call({ op: "agent/list", args: agentPage, senderId }, { signal });
+  return new Map(listed.ok ? listed.value.items.map((agent) => [agent.agent, agent.name]) : []);
+}
+
 function agentLines(
   context: CommandContext,
   status: EngineStatus,
-  safety: SafetyStatus,
+  facts: { readonly safety: SafetyStatus; readonly names: ReadonlyMap<string, string> },
 ): readonly string[] {
   const { words, formatter } = context;
+  const { safety, names } = facts;
   if (status.agents.length === 0) {
     return [words("cmd.status.noAgents")];
   }
@@ -25,7 +37,7 @@ function agentLines(
     const own = safety.agents?.find((frozen) => frozen.agent === agent.id)?.frozenAt;
     const frozenAt = own ?? safety.breaker?.pulledAt;
     const line = words("cmd.status.agent", {
-      agent: agent.id,
+      agent: names.get(agent.id) ?? agent.id,
       mode: words("cmd.mode", { mode: agent.mode }),
       frozen: frozenAt === undefined ? "no" : "yes",
       when: frozenAt === undefined ? "" : formatter.dateTime(frozenAt),
@@ -81,7 +93,8 @@ function healthLine(context: CommandContext, health: EngineStatus["health"]): st
 
 /**
  * `/status`: the engine's state and release, a locked engine said so (decision 0104), the
- * breaker's hold (decision 0441) and the install's freeze, each agent with its mode and freeze,
+ * breaker's hold (decision 0441) and the install's freeze, each agent by its name with its mode
+ * and freeze,
  * the breaker's hold among them, and whether a community plugin keeps its
  * auto mode asking (decision 0350), the rescue under way, the rescue address
  * with a change that waits, and how many health signals fail.
@@ -92,10 +105,11 @@ export async function runStatus(context: CommandContext): Promise<void> {
   if (status === undefined || safety === undefined) {
     return;
   }
+  const names = await agentNames(context);
   const lines = [
     ...engineLines(context, status),
     ...safetyLines(context, safety),
-    ...agentLines(context, status, safety),
+    ...agentLines(context, status, { safety, names }),
     healthLine(context, status.health),
   ];
   await context.say(lines.join("\n"));

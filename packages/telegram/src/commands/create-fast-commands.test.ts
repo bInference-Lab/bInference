@@ -391,7 +391,7 @@ describe("the fast commands' replies", () => {
         `${icons.live} Every agent is frozen since Oct 10, 2026, 09:30:00, and every agent made until an unfreeze starts frozen.`,
         "A rescue is under way: sending.",
         "Rescue address: 0x00000000000000000000000000000000000000a1",
-        `${agent} · ${icons.live} Live · frozen since Oct 10, 2026, 09:30:00`,
+        `main · ${icons.live} Live · frozen since Oct 10, 2026, 09:30:00`,
         "Auto mode asks for every proposal while a community plugin is on.",
         `${warn} Health: 1 signal failing, 1 needs a look. Run \`binference health\` on the machine.`,
       ].join("\n"),
@@ -410,7 +410,7 @@ describe("the fast commands' replies", () => {
     expect(bot.texts()[0]?.split("\n").slice(1, 4)).toStrictEqual([
       `${icons.live} bInference's breaker holds every agent since Oct 10, 2026, 09:30:00. No unfreeze lifts it; a rescue still works, and you will be told when it lifts.`,
       "Rescue address: 0x00000000000000000000000000000000000000a1",
-      `${agent} · ${icons.live} Live · frozen since Oct 10, 2026, 09:30:00`,
+      `main · ${icons.live} Live · frozen since Oct 10, 2026, 09:30:00`,
     ]);
   });
 
@@ -428,7 +428,7 @@ describe("the fast commands' replies", () => {
     });
     await bot.send("/status");
     expect(bot.texts()[0]).toContain(
-      `${agent} · ${icons.live} Live\nAuto mode asks for every proposal while a listed MCP server is on.`,
+      `main · ${icons.live} Live\nAuto mode asks for every proposal while a listed MCP server is on.`,
     );
   });
 
@@ -442,10 +442,17 @@ describe("the fast commands' replies", () => {
       [
         "binference 2026.10.0 is running.",
         `${warn} No rescue address is set. Run \`binference rescue set\` on the machine with your own wallet's address.`,
-        `${agent} · ${icons.live} Live`,
+        `main · ${icons.live} Live`,
         "Health: all 2 signals are fine.",
       ].join("\n"),
     ]);
+  });
+
+  it("names an agent by its id when the engine does not list the agents", async () => {
+    const bot = await startCommandBot(servedWithout("agent/list"));
+    await bot.send("/status");
+    expect(bot.texts()).toHaveLength(1);
+    expect(bot.texts()[0]).toContain(`\n${agent} · ${icons.live} Live\n`);
   });
 
   it("switches the only agent to paper mode, and says when it was there already", async () => {
