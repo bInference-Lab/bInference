@@ -125,7 +125,7 @@ describe("the fast commands in Chinese", () => {
       ["config", "查看或更改设置"],
       ["restart", "重启 binference"],
       ["lang", "binference 与你沟通使用的语言"],
-      ["help", "所有命令，每行一个"],
+      ["help", "所有命令，按类别列出"],
     ]);
   });
 });

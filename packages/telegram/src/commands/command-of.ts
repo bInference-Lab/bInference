@@ -1,6 +1,9 @@
 import type { ChatPost } from "../updates/chat-update.schema.js";
 
-/** The fast commands, in the order the menu and `/help` list them (spec 4, section 5). */
+/**
+ * The fast commands, in the order the menu lists them (spec 4, section 5); `/help` lists them by
+ * group.
+ */
 export const fastCommandNames = [
   "balance",
   "wallet",
