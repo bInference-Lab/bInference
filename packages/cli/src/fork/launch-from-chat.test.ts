@@ -170,7 +170,7 @@ describe("a token launch started from a Telegram chat on a BSC fork", () => {
           expect.arrayContaining([
             "curves drafted this token launch. Nothing is uploaded or public until you tap Start launch.",
             expect.stringMatching(
-              /^Launch FCAT \(Fork Cat\) on flap, paired with BNB · first buy 0\.01 BNB$/u,
+              /^Launch FCAT \(Fork Cat\) on Flap, paired with BNB · first buy 0\.01 BNB$/u,
             ),
             "Description: A cat launched on a fork",
             "Website: https://fork.example",
@@ -179,7 +179,7 @@ describe("a token launch started from a Telegram chat on a BSC fork", () => {
             ),
             "Tax on every buy: 3.00%",
             "Tax on every sell: 5.00%",
-            `${warning} Start launch makes the picture and words public on flap's storage at once, and they stay public if you cancel the card`,
+            `${warning} Start launch makes the picture and words public on Flap's storage at once, and they stay public if you cancel the card`,
           ]),
         );
         // The owner saw the photo Start publishes right above the draft, which replies to it.
@@ -200,7 +200,7 @@ describe("a token launch started from a Telegram chat on a BSC fork", () => {
         // The owner's photo made the drafting turn outside content, so the launch's card warns.
         expect(card.text).toContain(`${warning} This came after reading outside content`);
         expect(card.text).toMatch(
-          /Launch FCAT \(Fork Cat\) on flap, paired with BNB · first buy 0\.01 BNB/u,
+          /Launch FCAT \(Fork Cat\) on Flap, paired with BNB · first buy 0\.01 BNB/u,
         );
         // The draft's message and the card's became how each ended.
         const messages = machine.botApi.messages();

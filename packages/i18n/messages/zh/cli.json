@@ -580,8 +580,8 @@
   "launch.ended": "发射 {intent} 在卡片之前结束：{reason}。",
   "launch.endedNoPrice": "发射 {intent} 在卡片之前结束：binference 没有其配对代币的美元价格。请用 --first-buy-usd 给出你对首笔买入的美元估值，例如 --first-buy-usd 250，然后重新发射。",
   "launch.endedUnpriced": "发射 {intent} 在卡片之前结束：binference 目前没有发射手续费所用原生币的美元价格。请用 `binference status` 检查价格来源，然后重新发射。",
-  "launch.uploading": "正在上传到 {launchpad}……",
-  "launch.pinning": "正在等待 {launchpad} 固定图片……",
+  "launch.uploading": "正在上传到 {launchpad, select, flap {Flap} fourmeme {four.meme} geniusfun {Genius.fun} brew {Brew} other {{launchpad}}}……",
+  "launch.pinning": "正在等待 {launchpad, select, flap {Flap} fourmeme {four.meme} geniusfun {Genius.fun} brew {Brew} other {{launchpad}}} 固定图片……",
   "launch.valueUnused": "binference 有该配对代币的美元价格，因此上限按该价格计算，而不是你用 --first-buy-usd 给出的首笔买入估值。",
   "launch.firstBuyMost": "目前首笔买入最多可花费：{amount}。",
   "launch.confirmLater": "确认其卡片即可开始发射：`binference confirm {intent}`。"

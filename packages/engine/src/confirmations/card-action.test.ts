@@ -94,7 +94,8 @@ const actions: readonly (readonly [CardAction, string, string])[] = [
 function argumentNames(line: CardLine): readonly string[] {
   const parsed = parseMessage(messages.en[line.key] ?? "");
   const forms = parsed.ok ? parsed.value.arguments : [];
-  return forms.map((form) => form.replace(/^\{([^,}]+).*$/, "$1")).toSorted();
+  // A message may name an argument twice, as a select and inside one of its branches.
+  return [...new Set(forms.map((form) => form.replace(/^\{([^,}]+).*$/, "$1")))].toSorted();
 }
 
 describe("action lines", () => {

@@ -1109,6 +1109,8 @@ is never verified, so its short address always follows its symbol.
   identity for it ([decision 0335](../DECISIONS.md#d0335)).
 - `notice.identityDuplicate` goes once per identity registration that landed for an agent
   binference holds an identity of already; the registration ends `reconciled` and stores none.
+- A launch's card lines and notices name its launchpad as people know it: `{venue}` is a select
+  of the launchpad's id, Flap, four.meme, Genius.fun and Brew, and any other launchpad by its id.
 - `notice.launchFailedPartWay` goes once per token launch whose create call reverted, was
   cancelled or was dropped after a step before it landed, on every launchpad: a lock of the token's
   address, its token pair's approval, or both; `{spender}` is the launchpad's contract the approval

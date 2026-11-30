@@ -23,6 +23,22 @@ describe("a notice as every surface writes it", () => {
     expect(text).toContain("1500000000000000000 0x6982…1933");
   });
 
+  it.each([
+    ["flap", "Flap", "en"],
+    ["fourmeme", "four.meme", "en"],
+    ["geniusfun", "Genius.fun", "zh"],
+    ["brew", "Brew", "zh"],
+    ["pad", "pad", "en"],
+  ] as const)("names the launchpad %s as people know it, %s", (venue, name, locale) => {
+    const notice = {
+      key: "notice.launchNotSigned",
+      values: { symbol: "MCAT", venue, cause: "stopped", private: "yes" },
+    };
+    const written = createFormatter({ locale, timeZone: "UTC" });
+    const text = writeNotice(notice, { formatter: written, assetInfo: () => undefined });
+    expect(text).toContain(` ${name} `);
+  });
+
   it("puts each message that follows the notice on a line of its own", () => {
     const alert = {
       key: "notice.alertWallet",

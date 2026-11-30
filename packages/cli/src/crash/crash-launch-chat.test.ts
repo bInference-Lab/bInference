@@ -127,7 +127,7 @@ describe("an engine killed once a launch from the chat began its upload", () => 
       expect(path).toStrictEqual(["proposed", "checked", "failed_check"]);
       expect([outcome.hashes, outcome.mined, outcome.uploads]).toStrictEqual([[], 0, 1]);
       const told = outcome.afterRestart.map(({ text }) => text);
-      expect(told).toStrictEqual([expect.stringContaining("The launch of CCAT on flap stopped")]);
+      expect(told).toStrictEqual([expect.stringContaining("The launch of CCAT on Flap stopped")]);
       // The press Telegram hands the restarted bot again finds the launch it started, which ended.
       const reason = english.message("reason.upload_lost");
       expect([outcome.draft?.text, outcome.answers]).toStrictEqual([

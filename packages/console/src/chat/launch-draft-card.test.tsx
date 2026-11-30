@@ -36,11 +36,11 @@ describe("the agent's launch draft in the chat", () => {
     await settle();
     expect(linesOf(draftCard())).toStrictEqual([
       "main drafted this token launch. Nothing is uploaded or public until you tap Start launch in Telegram.",
-      "Launch MCAT (Moon Cat) on flap, paired with BNB · first buy 0.1 BNB",
+      "Launch MCAT (Moon Cat) on Flap, paired with BNB · first buy 0.1 BNB",
       "Description: A cat\\u{202E} <b>on</b> the moon",
       "Website: https://moon.example",
       "Picture: your photo from the chat, PNG, 1 KB, SHA-256 a96735a8ad139cd1",
-      "Warning Start launch makes the picture and words public on flap's storage at once, and they stay public if you cancel the card",
+      "Warning Start launch makes the picture and words public on Flap's storage at once, and they stay public if you cancel the card",
       "Warning This came after reading outside content (web, X, token data or an image)",
       "Start it from this draft in your Telegram chat with the bot; the console only shows it. " +
         "After Start launch, the launch card shows the launch fee, the new token and the least the " +

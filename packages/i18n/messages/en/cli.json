@@ -580,8 +580,8 @@
   "launch.ended": "Launch {intent} ended before its card: {reason}.",
   "launch.endedNoPrice": "Launch {intent} ended before its card: binference has no USD price for its pair. Give your own dollar value of the first buy with --first-buy-usd, such as --first-buy-usd 250, and launch again.",
   "launch.endedUnpriced": "Launch {intent} ended before its card: binference has no USD price for the launch fee's coin right now. Check the price feeds with `binference status`, then launch again.",
-  "launch.uploading": "Uploading to {launchpad}...",
-  "launch.pinning": "Waiting for {launchpad} to pin the picture...",
+  "launch.uploading": "Uploading to {launchpad, select, flap {Flap} fourmeme {four.meme} geniusfun {Genius.fun} brew {Brew} other {{launchpad}}}...",
+  "launch.pinning": "Waiting for {launchpad, select, flap {Flap} fourmeme {four.meme} geniusfun {Genius.fun} brew {Brew} other {{launchpad}}} to pin the picture...",
   "launch.valueUnused": "binference has a USD price for the pair, so your caps count that price, not your --first-buy-usd value.",
   "launch.firstBuyMost": "The most a first buy can spend on it now: {amount}.",
   "launch.confirmLater": "Confirm its card to start the launch: `binference confirm {intent}`."

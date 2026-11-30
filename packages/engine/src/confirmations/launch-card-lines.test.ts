@@ -80,6 +80,20 @@ describe("a token launch's setting lines", () => {
     ]);
   });
 
+  it("names the launchpad whose storage holds the picture as people know it", () => {
+    const lines = launchDetailLines({
+      venue: "fourmeme",
+      pair: bnb,
+      links: [],
+      given: [],
+      settings: [],
+      picture: { format: "png", kib: 12, digest: "abcd", uri: "ipfs://cid" },
+    });
+    expect(lines.map((line) => cardLineText(line, display))).toContain(
+      "⚠️ The picture and words are already public on four.meme's storage, and stay public if you cancel",
+    );
+  });
+
   it("names a picture by its upload until it is read, and says nothing is public yet", () => {
     const lines = launchDetailLines({
       venue: "flap",
