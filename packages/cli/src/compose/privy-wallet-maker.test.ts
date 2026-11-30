@@ -27,6 +27,7 @@ import type { CeilingDraft } from "../init/ceiling-request.js";
 import { selfHostedChains } from "./open-engine-parts.js";
 import { createPrivyWalletMaker } from "./privy-wallet-maker.js";
 import { selfHostedCeilingAddresses } from "./self-hosted-destinations.js";
+import { runningVenues } from "./test-running-venues.js";
 import { ceilingChainsOf } from "./wallet-ceilings.js";
 
 const live = { signal: new AbortController().signal };
@@ -110,7 +111,19 @@ function countingWallets(http: Http): Counted {
   };
 }
 
-async function subject() {
+// How a wallet's ceiling is planned: the test ceiling, or a launch or bridge wallet's.
+type PlanChains = (wallet: {
+  readonly venues: readonly string[];
+  readonly role?: WalletRole;
+}) => Result<Pick<CeilingDraft, "chains" | "capPlans">, "venue_not_run">;
+
+const testChains: PlanChains = (wallet) =>
+  wallet.role === undefined ? ok(draft) : roleDrafts[wallet.role](wallet);
+
+// The caps the install's ceilings name as the store would mirror them; as given by default.
+type Holds = (caps: readonly HeldCaps[]) => readonly HeldCaps[];
+
+async function subject(planChains: PlanChains = testChains, holds: Holds = (caps) => caps) {
   const clock = createManualClock(1_790_000_000_000);
   const privy = createFakePrivy({ clock, random: createSeededRandom(9) });
   const counted = countingWallets(privy.http);
@@ -144,9 +157,8 @@ async function subject() {
     api,
     clock,
     custody: async () => Promise.resolve(custody),
-    ceilingChains: (wallet: { readonly venues: readonly string[]; readonly role?: WalletRole }) =>
-      wallet.role === undefined ? ok(draft) : roleDrafts[wallet.role](wallet),
-    heldCaps: counted.heldCaps,
+    ceilingChains: planChains,
+    heldCaps: async () => holds(await counted.heldCaps()),
     onMade: (wallet, made) => signedFor.set(wallet, made),
     addresses: selfHostedCeilingAddresses([bsc]),
   });
@@ -183,6 +195,28 @@ async function subject() {
   };
 }
 
+// The caps of a ceiling made before its plan's last token cap joined it (decision 0305).
+const older: Holds = (caps) =>
+  caps.map((item) => ({
+    ...item,
+    caps: { ...item.caps, approvals: item.caps.approvals.slice(0, -1) },
+  }));
+
+// A wallet maker over the ceilings a running engine plans, for an agent whose venues hold Across's
+// deposits, and a request that saves an address on Base, which they pay (decision 0313): a later
+// wallet names the token caps the first one made, which Privy reads back without their tokens.
+async function acrossWallets(holds?: Holds) {
+  const { config } = bridgePlans;
+  const plans = { chains: selfHostedChains(), config, venues: runningVenues(config.venues).venues };
+  const made = await subject((wallet) => ceilingChainsOf(plans, wallet), holds);
+  const onBase = accountRefSchema.parse(`eip155:8453:${testAddresses.saved}`);
+  const venues = ["kyberswap", "flap", "across"];
+  const planned = ceilingChainsOf(plans, { venues });
+  const tokenCaps = planned.ok ? (planned.value.capPlans[0]?.approvals.length ?? 0) : 0;
+  const request = { ownerKey: made.ownerKey, venues, recipients: [...recipients, onBase] };
+  return { made, request, tokenCaps };
+}
+
 describe("the Privy wallet maker", () => {
   it("makes a bridge wallet whose stored ceiling allows Relay's deposits, whatever its venues", async () => {
     const made = await subject();
@@ -201,7 +235,7 @@ describe("the Privy wallet maker", () => {
     expect(readCeiling(rules)?.functions).toStrictEqual(["depositErc20"]);
   });
 
-  it.each(walletMakerContract({ create: subject }))(
+  it.each(walletMakerContract({ create: async () => subject() }))(
     "follows the wallet maker contract: $name",
     async ({ run }) => {
       await expect(run()).resolves.toBeUndefined();
@@ -230,6 +264,32 @@ describe("the Privy wallet maker", () => {
 
     expect([first.ok, second.ok]).toStrictEqual([true, true]);
     expect(made.aggregations()).toBe(1 + testCapPlan.approvals.length);
+  });
+
+  it.each([
+    ["a main", {}],
+    ["a launch", { role: "launch" }],
+  ] as const)(
+    "makes %s wallet after the first, naming the token caps its bridge routes need",
+    async (_kind, role) => {
+      const { made, request } = await acrossWallets();
+
+      const first = await made.maker.make({ ...request, wallet: made.nextWallet() }, live);
+      const later = await made.maker.make({ ...request, wallet: made.nextWallet(), ...role }, live);
+
+      expect([first.ok, later.ok]).toStrictEqual([true, true]);
+      expect(readCeiling(await made.rulesOf(later))?.bridges?.length).toBeGreaterThan(0);
+    },
+  );
+
+  it("makes the token cap a bridge route needs that the install's ceilings do not hold yet", async () => {
+    const { made, request, tokenCaps } = await acrossWallets(older);
+
+    const first = await made.maker.make({ ...request, wallet: made.nextWallet() }, live);
+    const later = await made.maker.make({ ...request, wallet: made.nextWallet() }, live);
+
+    expect([first.ok, later.ok]).toStrictEqual([true, true]);
+    expect(made.aggregations()).toBe(1 + tokenCaps + 1);
   });
 
   it("refuses every owner key before the install holds custody", async () => {

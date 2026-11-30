@@ -12,7 +12,10 @@ import {
 import {
   buildCeiling,
   type CeilingChain,
+  addPlannedCaps,
+  type ChainCapPlan,
   type ChainCaps,
+  capsWithTokens,
   createAgentWallet,
   createDayCaps,
   type HeldCaps,
@@ -112,7 +115,30 @@ function ceilingOf(
   if (error === "malformed_address" || error === "too_many_addresses") {
     return err("bad_recipients" as const);
   }
+  if (error === "uncapped_token") {
+    return err(error);
+  }
   throw unbuilt(error);
+}
+
+// The new ceiling over the caps the install holds; when a bridge route's token has no cap yet, the
+// caps its plan names are made first and the ceiling built again, so it holds both or neither.
+async function cappedCeilingOf(
+  options: PrivyWalletMakerOptions,
+  draft: Pick<CeilingDraft, "chains" | "capPlans">,
+  input: { readonly request: WalletRequest; readonly owner: PrivyId; readonly signal: AbortSignal },
+) {
+  const chains = await capsOf(options, draft, input);
+  const ceiling = ceilingOf(options, chains, input.request);
+  if (ceiling.ok || ceiling.error !== "uncapped_token") {
+    return { chains, ceiling };
+  }
+  const grown = await grownCaps(options, { chains, capPlans: draft.capPlans }, input);
+  const again = ceilingOf(options, grown, input.request);
+  if (!again.ok && again.error === "uncapped_token") {
+    throw unbuilt(again.error);
+  }
+  return { chains: grown, ceiling: again };
 }
 
 function madeOf(
@@ -159,13 +185,43 @@ async function capsOf(
     throw unbuilt(made.error);
   }
   const fresh = [...made.value];
-  return draft.chains.map((plan) => {
-    const caps: ChainCaps | undefined = heldOn(plan) ?? fresh.shift();
+  return draft.chains.map((plan, index) => {
+    const holds = heldOn(plan);
+    const capPlan = draft.capPlans[index];
+    // Privy reads a ceiling's caps back without their tokens: each takes its token from its place
+    // in the plan (decision 0305), as a ceiling holds them in the order planned.
+    const named =
+      holds === undefined || capPlan === undefined ? holds : capsWithTokens(holds, capPlan);
+    const caps: ChainCaps | undefined = named ?? holds ?? fresh.shift();
     if (caps === undefined) {
       throw unbuilt("no_caps");
     }
     return { ...plan, caps };
   });
+}
+
+// Each chain's caps with the token caps its plan names past those it holds, made on Privy, so the
+// new ceiling that first pays a bridge route's token holds its cap (decision 0305).
+async function grownCaps(
+  options: PrivyWalletMakerOptions,
+  draft: { readonly chains: readonly CeilingChain[]; readonly capPlans: readonly ChainCapPlan[] },
+  input: { readonly owner: PrivyId; readonly signal: AbortSignal },
+): Promise<readonly CeilingChain[]> {
+  const grown: CeilingChain[] = [];
+  for (const [index, chain] of draft.chains.entries()) {
+    const plan = draft.capPlans[index];
+    if (plan === undefined) {
+      throw unbuilt("no_caps");
+    }
+    const request = { held: chain.caps, plan, owner: input.owner };
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one write at a time: a fault stops the rest
+    const made = await addPlannedCaps(options.api, request, input);
+    if (!made.ok) {
+      throw unbuilt(made.error);
+    }
+    grown.push({ ...chain, caps: made.value });
+  }
+  return grown;
 }
 
 async function make(
@@ -181,16 +237,20 @@ async function make(
   if (!draft.ok) {
     return draft;
   }
-  const chains = await capsOf(options, draft.value, { owner: quorums.value.owner, signal });
+  const owner = quorums.value.owner;
+  const { chains, ceiling } = await cappedCeilingOf(options, draft.value, {
+    request,
+    owner,
+    signal,
+  });
   const [first] = chains;
-  const ceiling = ceilingOf(options, chains, request);
   if (!ceiling.ok) {
-    return ceiling;
+    return err(ceiling.error);
   }
   if (first === undefined) {
     throw unbuilt("no_chain");
   }
-  const { custody, owner, agent } = quorums.value;
+  const { custody, agent } = quorums.value;
   const { ownerKeyPublic: ownerKey, agentKeyPublic: agentKey } = custody;
   const expected = { ownerKey, agentKey, ceiling: ceiling.value };
   const asked = { ownerQuorum: owner, signerQuorum: agent, expected };
