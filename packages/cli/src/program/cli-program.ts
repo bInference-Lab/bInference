@@ -21,6 +21,7 @@ import {
 import { addSet, agentOption, idOf, withCommon } from "./command-options.js";
 import { addConfigCommands } from "./config-commands.js";
 import { addCredentialCommands } from "./credential-commands.js";
+import { addLaunchCommand } from "./launch-commands.js";
 import { addLimitCommands } from "./limit-commands.js";
 import { addMcpCommands } from "./mcp-commands.js";
 import { addOwnerKeyCommands } from "./owner-key-commands.js";
@@ -189,6 +190,32 @@ function addInstallCommands(program: Command, options: ProgramOptions): void {
     );
 }
 
+// The groups of commands after the engine's own, in the order help lists them.
+const commandGroups: readonly ((program: Command, options: ProgramOptions) => void)[] = [
+  addAgentCommands,
+  addAgentGroupCommands,
+  addCardCommands,
+  addWalletCommands,
+  addCeilingCommands,
+  addSafetyCommands,
+  addTelegramCommands,
+  addBackupCommands,
+  addSignerCommands,
+  addOwnerKeyCommands,
+  addServiceCommands,
+  addAddressCommands,
+  addLaunchCommand,
+  addWebhookCommands,
+  addCredentialCommands,
+  addShellCommands,
+  addPluginCommands,
+  addSkillCommands,
+  addLimitCommands,
+  addConfigCommands,
+  addMcpCommands,
+  addInstallCommands,
+];
+
 function addCommands(program: Command, options: ProgramOptions): void {
   const { message, choose } = options;
   addInit(program, options);
@@ -217,27 +244,9 @@ function addCommands(program: Command, options: ProgramOptions): void {
     .action((flags: OptionValues) =>
       choose({ name: "logs", options: logsFlagsSchema.parse(flags) }),
     );
-  addAgentCommands(program, options);
-  addAgentGroupCommands(program, options);
-  addCardCommands(program, options);
-  addWalletCommands(program, options);
-  addCeilingCommands(program, options);
-  addSafetyCommands(program, options);
-  addTelegramCommands(program, options);
-  addBackupCommands(program, options);
-  addSignerCommands(program, options);
-  addOwnerKeyCommands(program, options);
-  addServiceCommands(program, options);
-  addAddressCommands(program, options);
-  addWebhookCommands(program, options);
-  addCredentialCommands(program, options);
-  addShellCommands(program, options);
-  addPluginCommands(program, options);
-  addSkillCommands(program, options);
-  addLimitCommands(program, options);
-  addConfigCommands(program, options);
-  addMcpCommands(program, options);
-  addInstallCommands(program, options);
+  for (const add of commandGroups) {
+    add(program, options);
+  }
 }
 
 /**

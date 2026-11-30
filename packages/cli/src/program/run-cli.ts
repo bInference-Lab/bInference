@@ -22,6 +22,7 @@ import {
 import { runExpose } from "../commands/expose-command.js";
 import { runHealth } from "../commands/health-command.js";
 import { runInitCommand } from "../commands/init-command.js";
+import { runLaunch } from "../commands/launch-command.js";
 import { runLimit, runLimitCancel, runLimitSet } from "../commands/limit-command.js";
 import { runLogs } from "../commands/logs-command.js";
 import { runMcp } from "../commands/mcp-command.js";
@@ -188,6 +189,7 @@ const runners: { readonly [N in ChosenCommand["name"]]: Runner<N> } = {
   shellAllowedList: async (context) => runShellAllowedList(context),
   shellAllowedRemove: runShellAllowedRemove,
   webhookList: async (context) => runWebhookList(context),
+  launch: async (context, chosen) => runLaunch(context, chosen.options),
   webhookCreate: async (context, chosen) => runWebhookCreate(context, chosen.options),
   webhookEvents: runWebhookEvents,
   webhookRotate: runWebhookRotate,

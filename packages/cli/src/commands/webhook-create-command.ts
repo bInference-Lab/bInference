@@ -12,7 +12,7 @@ import { withAgent } from "./agent-choice.js";
 import { runCardAnswer } from "./card-answer-command.js";
 
 /** A token the owner named, as `asset/search` found it: its id, and its decimals when known. */
-interface FoundAsset {
+export interface FoundAsset {
   readonly asset: AssetRef;
   readonly decimals?: number;
 }
@@ -43,8 +43,11 @@ function badValue(output: CliOutput, flag: string, value: string): StepOutcome<n
   return { ok: false, code: 1 };
 }
 
-// The token a query names on the chain: the one the registry or an address names, else why not.
-async function foundAsset(
+/**
+ * The token a query names on the chain: the one the registry or an address names, else the
+ * refusal it printed, which names the matches or asks for an address.
+ */
+export async function foundAsset(
   context: {
     readonly run: CommandRun;
     readonly client: ProtocolClient;
@@ -138,8 +141,8 @@ function countsOf(
   };
 }
 
-// What a buy spends when it names nothing: the chain's coin, with its decimals.
-function coinOf(chain: ChainRef): FoundAsset | undefined {
+/** The chain's coin with its decimals, as a buy that names nothing spends it; none off the registry. */
+export function coinOf(chain: ChainRef): FoundAsset | undefined {
   const registered = selfHostedChains().get(chain);
   if (!registered.ok) {
     return undefined;
@@ -148,7 +151,8 @@ function coinOf(chain: ChainRef): FoundAsset | undefined {
   return { asset: assetRefSchema.parse(`${chain}/${assetNamespace}:${assetReference}`), decimals };
 }
 
-interface RequestContext {
+/** A command's engine call: its run, the signed-in client, its signal and its agent. */
+export interface RequestContext {
   readonly run: CommandRun;
   readonly client: ProtocolClient;
   readonly signal: AbortSignal;
@@ -162,10 +166,10 @@ interface RuleAssets {
   readonly counted: FoundAsset | undefined;
 }
 
-// The chain the rule trades on: the named wallet's, else the agent's first wallet's.
-async function chainOf(
+/** The chain a command acts on: the named wallet's, else the agent's first wallet's. */
+export async function chainOf(
   context: RequestContext,
-  options: WebhookCreateFlags,
+  options: { readonly wallet?: ProtocolId<"wallet"> },
 ): Promise<StepOutcome<ChainRef>> {
   const { client, agent, signal } = context;
   const wallets = await client.call("wallet/list", { agent }, { signal });

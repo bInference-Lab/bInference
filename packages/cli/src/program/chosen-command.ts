@@ -17,6 +17,7 @@ import type {
   WalletAddressFlags,
 } from "./cli-flags.schema.js";
 import type { CliHost } from "./cli-host.js";
+import type { LaunchFlags } from "./launch-flags.schema.js";
 import type { McpFlags, McpSessionFlags, McpSetupFlags } from "./mcp-flags.schema.js";
 import type { PluginAddFlags } from "./plugin-flags.schema.js";
 import type { SkillProposalsFlags, SkillRejectFlags } from "./skill-flags.schema.js";
@@ -117,6 +118,7 @@ export type ChosenCommand =
       readonly allowed: ProtocolId<"allowedCommand">;
     }
   | { readonly name: "webhookList"; readonly options: CommonOptions }
+  | { readonly name: "launch"; readonly options: LaunchFlags }
   | { readonly name: "webhookCreate"; readonly options: WebhookCreateFlags }
   | {
       readonly name: "webhookEvents";

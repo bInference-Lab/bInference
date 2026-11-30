@@ -42,6 +42,7 @@
   "draft.answer.expired": "此草稿已失效。请让 Agent 重新起草。",
   "draft.noPhoto": "⚠️ binference 无法在此显示图片，因此该草稿无法开始。请让 Agent 重新起草。",
   "draft.ended": "❌ 发射在确认卡片之前已结束：{reason}。没有签名任何交易。",
+  "draft.endedNoPrice": "❌ 发射在确认卡片之前已结束：binference 没有其配对代币的美元价格。没有签名任何交易。请在终端用你对首笔买入的美元估值开始发射：运行 `binference launch` 并加上 `--first-buy-usd`。",
   "draft.answer.gone": "binference 已不再保留此草稿。请让 Agent 重新起草。",
   "draft.gone": "❌ binference 已不再保留此发射草稿（重启后或已有较新的草稿）。请让 Agent 重新起草。",
   "draft.answer.starting": "正在开始发射，草稿消息会显示进展。",

@@ -133,7 +133,15 @@ function endLine(parts: Parts, closed: Closed): string {
   }
   return closed.reason === undefined
     ? words("telegram.draft.failed", { reason: words(`error.${closed.error ?? "internal.error"}`) })
-    : words("telegram.draft.ended", { reason: words(`reason.${closed.reason}`) });
+    : endedLine(words, closed.reason);
+}
+
+// A draft's launch that ended before its card; a pair binference cannot price names the terminal,
+// where the owner gives the first buy's dollar value (decision 0478).
+function endedLine(words: ReturnType<typeof wordsOf>, reason: string): string {
+  return reason === "no_price"
+    ? words("telegram.draft.endedNoPrice")
+    : words("telegram.draft.ended", { reason: words(`reason.${reason}`) });
 }
 
 // The draft's message loses its buttons and says how the draft ended.
@@ -177,9 +185,7 @@ function pressedLine(parts: Parts, standing: LaunchDraftStanding): string | unde
   const words = wordsOf(parts);
   if (standing.status === "launched") {
     const reason = standing.endedBeforeCard;
-    return reason === undefined
-      ? words("telegram.draft.launched")
-      : words("telegram.draft.ended", { reason: words(`reason.${reason}`) });
+    return reason === undefined ? words("telegram.draft.launched") : endedLine(words, reason);
   }
   if (standing.status === "starting") {
     return words("telegram.draft.starting");

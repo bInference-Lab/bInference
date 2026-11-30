@@ -79,6 +79,7 @@ describe("the binference command tree", () => {
       "list",
       "add",
       "remove",
+      "launch",
       "list",
       "create",
       "events",

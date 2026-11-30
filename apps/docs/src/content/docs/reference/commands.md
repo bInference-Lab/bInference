@@ -355,6 +355,27 @@ Arguments:
 
 - `<entry>`: The address book entry's id, starting with adr_. Required.
 
+## `binference launch`
+
+Launch a token from the terminal: upload its picture, propose the launch with its first buy, then show its card to confirm.
+
+Options:
+
+- `--venue <launchpad>`: The launchpad, such as fourmeme or flap. Required.
+- `--name <text>`: The token's name. Required.
+- `--symbol <text>`: The token's symbol. Required.
+- `--picture <file>`: The token's picture, a PNG, JPEG or WebP file of at most 5 MiB; leave it out on a launchpad that takes a picture link.
+- `--pair <token>`: The token it trades against, a symbol binference lists or an address; the chain's coin when left out.
+- `--first-buy <amount>`: The first buy, an amount of the pair such as 0.1; none when left out.
+- `--first-buy-usd <dollars>`: Your dollar value of the first buy, such as 250, which your caps count when binference has no USD price for the pair.
+- `--description <text>`: The token's description.
+- `--website <url>`: The token's website.
+- `--x <url>`: The token's X address.
+- `--telegram <url>`: The token's Telegram address.
+- `--set <name=value>`: A launchpad setting as name=value, such as taxBps=300; repeat it for each setting.
+- `--agent <id>`: The agent's id; the only agent when left out.
+- `--wallet <id>`: The wallet's id; the agent's default wallet when left out.
+
 ## `binference webhook`
 
 Make, list, rotate and delete alert rules: a rule fills on paper inside its bounds each time an alert reaches its URL.

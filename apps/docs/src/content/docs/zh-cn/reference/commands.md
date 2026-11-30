@@ -355,6 +355,27 @@ description: "binference 的每个命令及其参数和选项。"
 
 - `<entry>`: 地址簿条目的 ID，以 adr_ 开头。必填。
 
+## `binference launch`
+
+在终端发射代币：上传图片，以首笔买入提出发射，然后显示其卡片以便确认。
+
+选项：
+
+- `--venue <launchpad>`: 发射台，例如 fourmeme 或 flap。必填。
+- `--name <text>`: 代币名称。必填。
+- `--symbol <text>`: 代币符号。必填。
+- `--picture <file>`: 代币图片，最大 5 MiB 的 PNG、JPEG 或 WebP 文件；发射台使用图片地址时不填。
+- `--pair <token>`: 与之配对交易的代币，binference 列出的符号或地址；不填时为该链的原生币。
+- `--first-buy <amount>`: 首笔买入，配对代币的数量，例如 0.1；不填则没有首笔买入。
+- `--first-buy-usd <dollars>`: 你给出的首笔买入美元估值，例如 250；binference 没有配对代币的美元价格时，单笔上限和 24 小时上限按它计算。
+- `--description <text>`: 代币简介。
+- `--website <url>`: 代币网站。
+- `--x <url>`: 代币的 X 地址。
+- `--telegram <url>`: 代币的 Telegram 地址。
+- `--set <name=value>`: 发射台的设置，格式为 name=value（名称=值），例如 taxBps=300；每个设置写一次。
+- `--agent <id>`: Agent 的 ID；不填时使用唯一的 Agent。
+- `--wallet <id>`: 钱包的 ID；不填时使用 Agent 的默认钱包。
+
 ## `binference webhook`
 
 创建、列出、更换地址和删除提醒规则：每当有提醒到达规则的地址，规则就在其范围内以模拟方式成交。

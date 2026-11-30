@@ -248,6 +248,8 @@ export interface SkeletonOptions {
   readonly launchFeed?: boolean;
   /** Whether a community plugin is on (decision 0350); none when left out. */
   readonly communityPluginsOn?: () => boolean;
+  /** Whether a token a launch makes holds code yet; without it the engine launches nothing. */
+  readonly readTokenCode?: ComposeEngineOptions["readTokenCode"];
 }
 
 // The owner's bot and the handlers it alone runs, the HTTP listener with the console's files,
@@ -332,6 +334,7 @@ export async function composeSkeleton(
     canPrice: async () => await Promise.resolve(true),
     ...switchesOf(options, listedMcp),
     readTokenFacts: options.tokenFacts ?? createFakeTokenFacts().read,
+    ...(options.readTokenCode === undefined ? {} : { readTokenCode: options.readTokenCode }),
     workspace: options.workspace ?? createMemoryWorkspaceFiles(clock),
     paperBalances: options.paperBalances ?? [{ asset: testCoin, base: 10n ** 18n }],
     version: "2026.10.0",

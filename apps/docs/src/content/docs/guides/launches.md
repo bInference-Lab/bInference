@@ -47,6 +47,23 @@ The console shows a draft but cannot start it: start it in Telegram. Neither the
 client can propose a launch itself (`intent.owner_only`), and only one launch of an agent runs at a
 time.
 
+## Launch from the terminal
+
+`binference launch` starts a launch of your own from the machine that runs binference, then shows
+its card to confirm:
+
+```sh
+binference launch --venue flap --name "Moon Cat" --symbol MCAT --picture ./cat.png \
+  --first-buy 0.1 --set buyTaxBps=300 --set sellTaxBps=300 --set taxRecipient=0x… --set taxDays=30
+```
+
+`--pair` names what the token pairs with, the chain's coin when left out, and each `--set` one of
+the launchpad's settings. binference values a first buy in dollars for your per-trade and 24-hour
+caps. Against a pair it has no USD price for, give your own value with `--first-buy-usd`, such as
+`--first-buy-usd 250`: the caps count it, and the card says so. A draft the agent writes never
+carries it, so a draft against such a pair with a first buy stops with `no_price`; start that
+launch from the terminal instead.
+
 ## The launchpads
 
 ### Flap

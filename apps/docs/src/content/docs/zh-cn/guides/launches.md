@@ -30,6 +30,20 @@ binference wallet create --launch --label launch
 
 控制台会显示草稿，但不能开始发射：请在 Telegram 中开始。Agent 和 MCP 客户端都不能自己提议发射（`intent.owner_only`），每个 Agent 同一时间只能进行一次发射。
 
+## 在终端发射
+
+`binference launch` 在运行 binference 的机器上开始你自己的发射，然后显示其卡片供你确认：
+
+```sh
+binference launch --venue flap --name "Moon Cat" --symbol MCAT --picture ./cat.png \
+  --first-buy 0.1 --set buyTaxBps=300 --set sellTaxBps=300 --set taxRecipient=0x… --set taxDays=30
+```
+
+`--pair` 指定与代币配对交易的代币，不填时为该链的原生币；每个 `--set` 设置发射台的一项设置。binference
+按美元计算首笔买入，用于你的单笔上限和 24 小时上限。对于它没有美元价格的配对代币，请用 `--first-buy-usd`
+给出你自己的金额，例如 `--first-buy-usd 250`：上限按它计算，卡片也会写明。Agent 写的草稿从不带这个金额，因此以这类代币配对并带首笔买入的草稿会以
+`no_price` 停止；请改在终端开始这个发射。
+
 ## 发射台
 
 ### Flap

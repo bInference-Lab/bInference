@@ -82,6 +82,11 @@ describe("the agent's launch drafts in Telegram", () => {
     ],
     [
       "failed",
+      { intent: "int_0190f1c2-3a4b-7c5d-8e6f-000000000474", reason: "no_price" },
+      `${refused} The launch ended before its card: binference has no USD price for its pair. Nothing was signed. Start it from the terminal with your own dollar value of the first buy: \`binference launch\` with \`--first-buy-usd\`.`,
+    ],
+    [
+      "failed",
       { error: "intent.launch_waiting" },
       `${refused} The launch did not start: Another token launch of this agent is under way, waiting for its pin or the owner's confirmation. Let it finish, or deny its card, before starting the next.`,
     ],
