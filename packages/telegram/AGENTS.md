@@ -28,7 +28,10 @@ Rules for this package:
 - Only the owner's numeric Telegram id, in the owner's private chat, counts. Groups, channels,
   bots, posts on behalf of a chat and every other person are ignored. Before an owner is bound,
   only a typed `/start <code>` pairs anyone, and a typed `/start` alone is answered with how to
-  pair; once an owner is bound, nobody else hears from the bot.
+  pair; once an owner is bound, nobody else hears from the bot. The ingress's replies go through
+  `replyRich`, drawn from their message's pieces by `piece-runs.ts`, a line at each line break, so
+  a command between backticks shows in `code`; the welcome (`telegram.paired`) carries the go
+  buttons Status, Wallet and Help.
 - The bot token is a `Secret`. It reaches grammY and the poll worker only. A grammY error never
   becomes an error's cause: its request URL holds the token and its payload holds chat text.
 - Telegram names an update's chat message `message`, which the lint rule against reading error
@@ -76,7 +79,9 @@ Rules for this package:
   answers, never from chat text. They and the images the agent made (`chat/images`, read from the
   engine's `image/read`, `src/chat/made-photos.ts`, decision 0392) are the only files the bot
   uploads as photos, read whole into bytes by the fetch layer, at most 10 MB. The files the agent sent go as documents (`src/chat/sent-documents.ts`, decision 0400), and the videos and speech it made (`chat/media`, read from `media/read`, `src/chat/made-media-messages.ts`, decision 0405) as a video Telegram plays in place under 50 MB and a voice note with no caption. A refusal is answered with the error message of its code. The menu is registered with
-  `setMyCommands` for private chats, in English and in Chinese.
+  `setMyCommands` for private chats, in English and in Chinese, and with it the bot's description
+  and short description (`telegram.description`, `telegram.shortDescription`) with
+  `setMyDescription` and `setMyShortDescription`, which the synthetic Bot API keeps by language.
 - The engine's notices of spec 4, section 4 go to the owner's chat from the outbox through
   `createNoticeOutbox` (decisions 0133 and 0474), written from the engine's `noticePieces` in the owner's
   language and timezone when each goes. `src/notices/notice-lines.ts` draws each of its lines

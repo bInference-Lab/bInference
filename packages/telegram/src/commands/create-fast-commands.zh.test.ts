@@ -2,7 +2,7 @@ import { ok } from "@binference/core";
 import { type OrderView, protocolIdSchema, type ResultOf } from "@binference/protocol";
 import { describe, expect, it } from "vitest";
 import { unlistedHandlers } from "../testing/unlisted-fixtures.js";
-import { menuOf } from "./register-commands.js";
+import { descriptionsOf, menuOf } from "./register-commands.js";
 import { startCommandBot } from "./test-command-bot.js";
 
 const nowMs = Date.UTC(2026, 9, 10, 9, 30, 0);
@@ -89,6 +89,14 @@ describe("the fast commands in Chinese", () => {
     expect(bot.texts()).toStrictEqual([
       "跟单 · 跟单 0x0000…00d1，每笔买入最多 $20.00 · 成交 0 次 · 2026年10月10日 09:30:00 到期",
     ]);
+  });
+
+  it("describe the bot in Chinese before anyone writes to it", () => {
+    expect(descriptionsOf("zh")).toStrictEqual({
+      description:
+        "你在 Telegram 上的 binference Agent。它在 BNB Smart Chain 上为你交易，并在这里用卡片显示每笔交易：除非你开启自动模式，否则不点按就不会交易。它只回复所有者。要成为所有者，请在运行 binference 的机器上运行 binference telegram pair，然后打开它显示的链接。",
+      shortDescription: "你在 BNB Smart Chain 上的 binference Agent。它的卡片在这里等待你点按。",
+    });
   });
 
   it("register a Chinese menu line for every command, within Telegram's limits", () => {

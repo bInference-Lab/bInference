@@ -1,5 +1,10 @@
-import { err, type JsonValue, ok, type Result } from "@binference/core";
+import { err, ok } from "@binference/core";
 import { z } from "zod";
+import {
+  createFakeDescriptions,
+  type FakeDescription,
+  type FakeSettingCall,
+} from "./fake-descriptions.js";
 
 /** One command of a bot's menu, as `setMyCommands` sets it. */
 export interface FakeCommand {
@@ -16,12 +21,17 @@ export interface FakeMenu {
   readonly commands: readonly FakeCommand[];
 }
 
-/** The bot's command menus, as the Bot API keeps them. */
+/** The bot's command menus and descriptions, as the Bot API keeps them. */
 export interface FakeMenus {
-  /** Answers `setMyCommands` with Telegram's checks, or the description of its 400. */
-  setMyCommands(body: string): Result<JsonValue, string>;
+  /**
+   * `setMyCommands`, `setMyDescription` and `setMyShortDescription` by name, each with Telegram's
+   * checks.
+   */
+  readonly calls: Readonly<Record<string, FakeSettingCall>>;
   /** Every menu set, each scope and language once, the last set winning. */
   menus(): readonly FakeMenu[];
+  /** The descriptions set for each language, the last set winning. */
+  descriptions(): readonly FakeDescription[];
 }
 
 // The Bot API's limits on `setMyCommands` and `BotCommand`.
@@ -60,28 +70,31 @@ function problemOf(call: z.output<typeof setSchema>): string | undefined {
   return isValid ? undefined : "Bad Request: BOT_COMMAND_INVALID";
 }
 
-/** Creates a bot's empty command menus. */
+/** Creates a bot's empty command menus, with no description set. */
 export function createFakeMenus(): FakeMenus {
   const menus = new Map<string, FakeMenu>();
+  const descriptions = createFakeDescriptions();
+  const setMyCommands: FakeSettingCall = (body) => {
+    const call = setSchema.safeParse(JSON.parse(body));
+    if (!call.success) {
+      return err("Bad Request: wrong parameters");
+    }
+    const problem = problemOf(call.data);
+    if (problem !== undefined) {
+      return err(problem);
+    }
+    const scope = call.data.scope?.type ?? "default";
+    const language = call.data.language_code;
+    menus.set(`${scope} ${language ?? ""}`, {
+      scope,
+      ...(language === undefined ? {} : { languageCode: language }),
+      commands: call.data.commands.map(({ command, description }) => ({ command, description })),
+    });
+    return ok(true);
+  };
   return {
-    setMyCommands(body) {
-      const call = setSchema.safeParse(JSON.parse(body));
-      if (!call.success) {
-        return err("Bad Request: wrong parameters");
-      }
-      const problem = problemOf(call.data);
-      if (problem !== undefined) {
-        return err(problem);
-      }
-      const scope = call.data.scope?.type ?? "default";
-      const language = call.data.language_code;
-      menus.set(`${scope} ${language ?? ""}`, {
-        scope,
-        ...(language === undefined ? {} : { languageCode: language }),
-        commands: call.data.commands.map(({ command, description }) => ({ command, description })),
-      });
-      return ok(true);
-    },
+    calls: { setMyCommands, ...descriptions.calls },
     menus: () => [...menus.values()],
+    descriptions: () => descriptions.descriptions(),
   };
 }

@@ -67,8 +67,9 @@ async function runChannel(options: BotChannelOptions, signal: AbortSignal): Prom
  * Adds the bot's channel at the channels step of the startup order (ARCHITECTURE.md section 24):
  * its closer now, so the shutdown stops polling first, and `begin` once the engine is ready, since
  * the owner's calls from Telegram skip the server's check for an engine still starting. `begin`
- * registers the fast commands' menu, starts sending the outbox's notices, handles the updates an
- * earlier run stored but did not handle, then long-polls from the poll worker into the ingress.
+ * registers the fast commands' menu and the bot's descriptions, starts sending the outbox's
+ * notices, handles the updates an earlier run stored but did not handle, then long-polls from the
+ * poll worker into the ingress.
  * Polling that a fault no retry fixes ends, such as a refused token or another program polling
  * the bot for 2 minutes, is logged as `telegram.polling_stopped`; the engine runs on. A webhook
  * set on the bot is deleted once, and polling backs off and tries again meanwhile.

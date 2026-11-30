@@ -15,7 +15,7 @@ import { ownerCards, pnlHandlers } from "../testing/pnl-card-fixtures.js";
 import { unlistedHandlers } from "../testing/unlisted-fixtures.js";
 import { ownerId } from "../testing/update-fixtures.js";
 import { fastCommandNames } from "./command-of.js";
-import { menuOf } from "./register-commands.js";
+import { descriptionsOf, menuOf } from "./register-commands.js";
 import { startCommandBot, waitingSwap } from "./test-command-bot.js";
 
 const live = { signal: new AbortController().signal };
@@ -178,13 +178,23 @@ describe("the fast commands", () => {
     expect(bot.chat).toStrictEqual([]);
   });
 
-  it("registers the menu for private chats in English and in Chinese", async () => {
+  it("registers the menu for private chats and the bot's descriptions, in English and in Chinese", async () => {
     const bot = await startCommandBot(served);
     await bot.commands.register(live);
     expect(bot.botApi.menus()).toStrictEqual([
       { scope: "all_private_chats", commands: menuOf("en") },
       { scope: "all_private_chats", languageCode: "zh", commands: menuOf("zh") },
     ]);
+    expect(bot.botApi.descriptions()).toStrictEqual([
+      descriptionsOf("en"),
+      { languageCode: "zh", ...descriptionsOf("zh") },
+    ]);
+    expect(descriptionsOf("en")).toStrictEqual({
+      description:
+        "Your binference agent on Telegram. It trades on BNB Smart Chain for you and shows each trade on a card here: nothing trades without your tap unless you turn on auto mode. It answers its owner alone. To become the owner, run binference telegram pair on the machine binference runs on, then open the link it prints.",
+      shortDescription:
+        "Your binference agent on BNB Smart Chain. Its cards wait here for your tap.",
+    });
   });
 
   it("freezes everything and says since when, also when nothing new froze", async () => {

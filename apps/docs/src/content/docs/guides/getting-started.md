@@ -57,7 +57,8 @@ later with `binference start`.
 
 At its end, init prints a link to your bot and the time it runs out. Once binference runs, open the
 link in Telegram. Whoever opens it first becomes the owner, and the bot then answers that Telegram
-account only, in its private chat.
+account only, in its private chat. It welcomes you with your first steps and buttons to your
+status, your wallet and the list of commands.
 
 If the link ran out, or to pair another account, run `binference telegram pair`. It prints a new
 link, valid 10 minutes.

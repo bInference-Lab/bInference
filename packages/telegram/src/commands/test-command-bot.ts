@@ -170,9 +170,6 @@ export async function startCommandBot(
       await receive(textUpdate({ updateId, from: ownerId, text, ...fixture }));
     },
     texts: () => botApi.sent().map((sent) => sent.text),
-    marks: (at) => {
-      const message = botApi.messages()[at];
-      return message === undefined ? [] : marksOf(message);
-    },
+    marks: (at) => marksOf(botApi.messages()[at]),
   };
 }

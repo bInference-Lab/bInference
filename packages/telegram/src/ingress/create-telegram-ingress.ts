@@ -8,12 +8,15 @@ import {
 } from "@binference/core";
 import type { AccessStore, InboxDraft, InboxEntry, InboxStore } from "@binference/engine";
 import type { OwnerBinding, OwnerStore } from "@binference/engine/surfaces";
-import type { MessageLocale } from "@binference/i18n";
+import type { Formatter, MessageLocale } from "@binference/i18n";
 import type { Api } from "grammy";
+import type { PressableCommand } from "../commands/notice-callback.js";
+import { goRows } from "../commands/press-buttons.js";
 import { createOwnerFormatters } from "../format/owner-formatters.js";
+import { linesOfRuns, pieceRuns } from "../format/piece-runs.js";
 import { screenUpdate } from "../screening/screen-update.js";
 import { type ChatUpdate, chatUpdateSchema } from "../updates/chat-update.schema.js";
-import type { IngressWords, OwnerUpdateSink } from "./act-on-update.js";
+import type { OwnerUpdateSink } from "./act-on-update.js";
 import { createBotCalls } from "./bot-calls.js";
 import type { ReplyTarget } from "./decide-update.js";
 import { type EntryContext, type EntryOutcome, handleEntry } from "./handle-entry.js";
@@ -90,14 +93,35 @@ function botIdOf(token: string): string {
   return botId;
 }
 
-function wordsFor(display: TelegramIngressOptions["display"]) {
+// The views a new owner starts from, under the welcome (decision 0475).
+const welcomeViews: readonly (readonly PressableCommand[])[] = [["status", "wallet", "help"]];
+
+// The owner's language, else the sender's Telegram language: `zh` and its variants mean Chinese.
+function formatterFor(display: TelegramIngressOptions["display"]) {
   const formatters = createOwnerFormatters();
-  return (key: IngressWords, target: ReplyTarget): string => {
+  return (target: ReplyTarget): Formatter => {
     const { locale, timeZone } = display();
     const isChinese = target.languageCode?.toLowerCase().startsWith("zh") === true;
-    const formatter = formatters({ locale: locale ?? (isChinese ? "zh" : "en"), timeZone });
-    // oxlint-disable-next-line eslint/no-restricted-properties -- the formatter's message method picks i18n text by key; no error message is read
-    return formatter.message(key);
+    return formatters({ locale: locale ?? (isChinese ? "zh" : "en"), timeZone });
+  };
+}
+
+// The words of a reply as its lines: its pieces drawn as a notice's, one line at each line break.
+function repliesFor(
+  display: TelegramIngressOptions["display"],
+): Pick<EntryContext, "lines" | "welcomeButtons"> {
+  const formatterOf = formatterFor(display);
+  return {
+    lines: (key, target) => {
+      const formatter = formatterOf(target);
+      const runs = pieceRuns(formatter.pieces(key), formatter);
+      return linesOfRuns(runs).map((line) => ({ block: { kind: "text" }, runs: line }));
+    },
+    welcomeButtons: (target) => {
+      const formatter = formatterOf(target);
+      // oxlint-disable-next-line eslint/no-restricted-properties -- the formatter's message method picks i18n text by key; no error message is read
+      return goRows((key) => formatter.message(key), welcomeViews);
+    },
   };
 }
 
@@ -180,7 +204,7 @@ export function createTelegramIngress(options: TelegramIngressOptions): Telegram
     calls: createBotCalls(options.api),
     clock,
     logger,
-    words: wordsFor(options.display),
+    ...repliesFor(options.display),
     onOwnerUpdate: options.onOwnerUpdate,
     onOwnerPaired: options.onOwnerPaired ?? (() => undefined),
     onOwnerReplaced: options.onOwnerReplaced ?? (() => undefined),

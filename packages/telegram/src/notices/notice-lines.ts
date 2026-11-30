@@ -1,7 +1,7 @@
 import { type Notice, type NoticeDisplay, noticePieces } from "@binference/engine/surfaces";
 import type { MessagePiece } from "@binference/i18n";
 import type { RichBlock, RichLine, RichMark, RichRun } from "@binference/rich-text";
-import { pieceRuns } from "../format/piece-runs.js";
+import { linesOfRuns, pieceRuns } from "../format/piece-runs.js";
 import type { NoticePlace } from "./notice-places.js";
 
 const textBlock: RichBlock = { kind: "text" };
@@ -28,20 +28,6 @@ function namedRuns(
       ? pieceRuns(first, formatter)
       : [{ text: piece.text, marks: piece.name === "agent" ? [bold] : [] }];
   });
-}
-
-// Runs split at their line breaks, each part on a line of its own with its run's marks.
-function linesOfRuns(runs: readonly RichRun[]): readonly (readonly RichRun[])[] {
-  const lines: RichRun[][] = [[]];
-  for (const run of runs) {
-    run.text.split("\n").forEach((text, at) => {
-      if (at > 0) {
-        lines.push([]);
-      }
-      lines.at(-1)?.push({ text, marks: run.marks });
-    });
-  }
-  return lines.map((line) => line.filter((run) => run.text !== ""));
 }
 
 /**

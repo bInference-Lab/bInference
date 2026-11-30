@@ -1,8 +1,9 @@
 import type { Clock, Logger } from "@binference/core";
 import type { AccessStore } from "@binference/engine";
 import type { OwnerBinding, OwnerStore } from "@binference/engine/surfaces";
+import type { RichLine } from "@binference/rich-text";
 import { startCodeHash } from "../pairing/start-code.js";
-import type { BotCalls } from "./bot-calls.js";
+import type { BotCalls, ButtonRows } from "./bot-calls.js";
 import type { OwnerUpdate, ReplyTarget, UpdateAction } from "./decide-update.js";
 
 /** The words the ingress sends, each under its message key. */
@@ -26,8 +27,13 @@ export interface ActionContext {
   readonly owners: OwnerStore;
   readonly clock: Clock;
   readonly logger: Logger;
-  /** The text of a message key in the target's language. */
-  readonly words: (key: IngressWords, target: ReplyTarget) => string;
+  /**
+   * A message key's lines in the target's language, drawn from its pieces, so a command between
+   * backticks shows in `code` (decision 0475).
+   */
+  readonly lines: (key: IngressWords, target: ReplyTarget) => readonly RichLine[];
+  /** The buttons under the welcome: the views a new owner starts from, in the target's language. */
+  readonly welcomeButtons: (target: ReplyTarget) => ButtonRows;
   readonly onOwnerUpdate: OwnerUpdateSink;
   /**
    * Hears that a start code bound the owner, the first or one in an earlier owner's place, with the
@@ -54,7 +60,14 @@ type PairAction = Extract<UpdateAction, { kind: "pair" }>;
 type SecretAction = Extract<UpdateAction, { kind: "deleteSecret" }>;
 
 async function say(context: ActionContext, line: Line, call: Call): Promise<void> {
-  await context.calls.reply(line.target, context.words(line.key, line.target), call);
+  await context.calls.replyRich(line.target, context.lines(line.key, line.target), call);
+}
+
+// The welcome names the bot as the owner's and the first steps, with a button for each view.
+async function welcome(context: ActionContext, target: ReplyTarget, call: Call): Promise<void> {
+  const buttons = context.welcomeButtons(target);
+  const lines = context.lines("telegram.paired", target);
+  await context.calls.replyRich(target, lines, { ...call, buttons });
 }
 
 // The owner a new pairing replaced hears it in their own chat, whose id is their user id, so
@@ -88,7 +101,7 @@ async function pair(action: PairAction, context: ActionContext, call: Call): Pro
   }
   context.logger.info("telegram.owner_paired");
   try {
-    await say(context, { key: "telegram.paired", target: action.target }, call);
+    await welcome(context, action.target, call);
   } finally {
     // The welcome goes first, then the word to the replaced owner and what waited for the owner,
     // sent or not.
@@ -123,7 +136,7 @@ export async function actOnUpdate(
       await pair(action, context, call);
       return;
     case "welcome":
-      await say(context, { key: "telegram.paired", target: action.target }, call);
+      await welcome(context, action.target, call);
       return;
     case "howToPair":
       await say(context, { key: "telegram.howToPair", target: action.target }, call);

@@ -109,6 +109,23 @@ export function pieceRuns(pieces: readonly RunPiece[], formatter: Formatter): re
 }
 
 /**
+ * Runs split at their line breaks: each part on a line of its own with its run's marks, so a
+ * message written over several lines shows as those lines.
+ */
+export function linesOfRuns(runs: readonly RichRun[]): readonly (readonly RichRun[])[] {
+  const lines: RichRun[][] = [[]];
+  for (const run of runs) {
+    run.text.split("\n").forEach((text, at) => {
+      if (at > 0) {
+        lines.push([]);
+      }
+      lines.at(-1)?.push({ text, marks: run.marks });
+    });
+  }
+  return lines.map((line) => line.filter((run) => run.text !== ""));
+}
+
+/**
  * Runs with a mark put before their own, such as a heading's bold. A run in `code` keeps that
  * mark alone, since Telegram shows no `code` inside bold or italics.
  */

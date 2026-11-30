@@ -1,5 +1,7 @@
 {
-  "paired": "你现在是此机器人的所有者。你的 Agent 的卡片和提醒会发送到这里。",
+  "paired": "此机器人现在归你所有。你的 Agent 的卡片会发送到这里，等待你点按：除非你开启自动模式，否则不点按就不会交易。提醒也会发送到这里。\n\n开始使用：\n1. /status 显示 binference 和你的 Agent。\n2. /wallet 显示每个钱包的地址，用于充值。\n3. 在这里给你的 Agent 发消息，例如：你能交易什么？\n\n/help 会列出所有命令。",
+  "description": "你在 Telegram 上的 binference Agent。它在 BNB Smart Chain 上为你交易，并在这里用卡片显示每笔交易：除非你开启自动模式，否则不点按就不会交易。它只回复所有者。要成为所有者，请在运行 binference 的机器上运行 binference telegram pair，然后打开它显示的链接。",
+  "shortDescription": "你在 BNB Smart Chain 上的 binference Agent。它的卡片在这里等待你点按。",
   "howToPair": "此机器人还没有所有者。请在运行 binference 的机器上运行 `binference telegram pair`，然后在 Telegram 中打开它显示的链接。",
   "pairRefused": "此链接已过期或已被使用。请运行 `binference telegram pair` 获取新链接。",
   "pairingEnded": "⚠️ 另一个 Telegram 账户现在是此机器人的所有者：有人打开了 `binference telegram pair` 生成的新链接。从现在起，卡片和提醒会发送到该账户。不是你？请立即冻结：在控制台的「安全」页面冻结，或在运行 binference 的机器上运行 `binference freeze`。",

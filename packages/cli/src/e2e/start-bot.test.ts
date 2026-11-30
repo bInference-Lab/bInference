@@ -177,7 +177,7 @@ describe("the owner's bot in binference start", () => {
     expect(machine.bot.menus()).toHaveLength(2);
     expect(machine.bot.menus()).toContainEqual(expect.objectContaining({ languageCode: "zh" }));
     machine.bot.push(ownerText(1, `/start ${code}`));
-    await world.until(sent("You are now the owner of this bot."));
+    await world.until(sent("This bot is yours now."));
     await nextSecond();
     machine.bot.push(ownerText(2, "/status"));
     await world.until(sent("binference 2026.10.0-test is running."));
@@ -192,7 +192,7 @@ describe("the owner's bot in binference start", () => {
     const before = watchedWorld(machine);
     await engines.start(machine, { parts: { http: before.http } });
     machine.bot.push(ownerText(1, `/start ${code}`));
-    await before.until(sent("You are now the owner of this bot."));
+    await before.until(sent("This bot is yours now."));
     // The next poll starts once the pairing message is handled, so the restart has nothing left.
     await clock.advance(1_000);
     await before.until(poll(2));
@@ -217,7 +217,7 @@ describe("the owner's bot in binference start", () => {
       const before = watchedWorld(machine);
       await engines.start(machine, { env, port, parts: { http: before.http } });
       machine.bot.push(ownerText(1, `/start ${code}`));
-      await before.until(sent("You are now the owner of this bot."));
+      await before.until(sent("This bot is yours now."));
       await clock.advance(1_000);
       const initData = signedLaunch(ownerId, clock.now());
       const signal = AbortSignal.timeout(10_000);
@@ -253,7 +253,7 @@ describe("the owner's bot in binference start", () => {
       const port = await freePort();
       await engines.start(machine, { env, port, parts: { http: world.http } });
       machine.bot.push(ownerText(1, `/start ${code}`));
-      await world.until(sent("You are now the owner of this bot."));
+      await world.until(sent("This bot is yours now."));
       // The bot's throttler spaces the messages to one chat a second apart on the engine's clock.
       await clock.advance(1_000);
       const ticket = await consoleTicket(machine, world, 2);
@@ -277,7 +277,7 @@ describe("the owner's bot in binference start", () => {
     const world = watchedWorld(machine);
     await engines.start(machine, { parts: { http: world.http } });
     machine.bot.push(ownerText(1, `/start ${code}`));
-    await world.until(sent("You are now the owner of this bot."));
+    await world.until(sent("This bot is yours now."));
     const paired = await runOn(machine, ["telegram", "pair", "--json"]);
     expect([paired.code, paired.stderr]).toStrictEqual([0, ""]);
     const { link, expiresAt } = repairingSchema.parse(JSON.parse(paired.stdout));
@@ -287,7 +287,7 @@ describe("the owner's bot in binference start", () => {
     await clock.advance(1_000);
     machine.bot.push(textFrom(nextOwnerId, 2, `/start ${next}`));
     await world.until(sentTo(ownerId, "Not you? Freeze now"));
-    await world.until(sentTo(nextOwnerId, "You are now the owner of this bot."));
+    await world.until(sentTo(nextOwnerId, "This bot is yours now."));
     await clock.advance(1_000);
     machine.bot.push(textFrom(nextOwnerId, 3, "/status"));
     await world.until(sent("binference 2026.10.0-test is running."));

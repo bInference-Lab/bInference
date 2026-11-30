@@ -41,7 +41,7 @@ curl -fsSL https://agent.binference.io/install.sh | sh -s -- --beta
 
 ## 配对你的 Telegram 机器人
 
-init 最后会打印一个指向你的机器人的链接，以及它失效的时间。binference 运行后，在 Telegram 中打开这个链接。最先打开它的人成为所有者，此后机器人只在私聊中回复这个 Telegram 账号。
+init 最后会打印一个指向你的机器人的链接，以及它失效的时间。binference 运行后，在 Telegram 中打开这个链接。最先打开它的人成为所有者，此后机器人只在私聊中回复这个 Telegram 账号。它会发来开始使用的步骤，并附有查看状态、钱包和命令列表的按钮。
 
 如果链接已失效，或者要配对另一个账号，请运行 `binference telegram pair`。它会打印一个新链接，10 分钟内有效。
 

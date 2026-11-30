@@ -50,7 +50,10 @@ export interface FastCommands {
    * such as a card button's, which it leaves alone.
    */
   press(press: ButtonPress, options: { readonly signal: AbortSignal }): Promise<boolean>;
-  /** Registers the commands' menu in English and Chinese with `setMyCommands`. */
+  /**
+   * Registers the commands' menu with `setMyCommands`, and the bot's description and short
+   * description, in English and Chinese.
+   */
   register(options: { readonly signal: AbortSignal }): Promise<void>;
 }
 

@@ -717,7 +717,8 @@ a hijacked Telegram account cannot redirect it.
 - **Fast commands** (no LLM): `/balance`, `/positions`, `/orders`, `/cancel`, `/freeze`, `/rescue`,
   `/paper`, `/agents`, `/use`, `/limits`, `/status`, `/spend`, `/ai`, `/clear`, `/schedules`,
   `/console` (opens the Mini App, [section 25](#section-25)), `/replies`, `/lang`, `/help`. They are registered
-  with `setMyCommands` in English and Chinese (`language_code`).
+  with `setMyCommands` in English and Chinese (`language_code`), and so are the bot's description
+  and short description, which an empty chat shows before `/start`.
 - **Cards and buttons.**
   - Typed actions are rendered as inline keyboards.
   - Callback data is `bnf1:<kind>:<decision>:<ref>`, within 64 bytes, with an opaque reference.

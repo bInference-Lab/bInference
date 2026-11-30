@@ -10,6 +10,7 @@ import {
   type SentText,
 } from "./fake-chat.js";
 import { createFakeMenus, type FakeMenu, type FakeMenus } from "./fake-commands.js";
+import type { FakeDescription } from "./fake-descriptions.js";
 import { createFakeFiles, type FakeFile, type FakeFiles } from "./fake-files.js";
 import { callbackUpdate, type FakePress } from "./fake-press.js";
 import { showsLinkPreview } from "./fake-previews.js";
@@ -94,6 +95,8 @@ export interface FakeBotApi {
   answers(): readonly CallbackAnswer[];
   /** The command menus the bot set with `setMyCommands`. */
   menus(): readonly FakeMenu[];
+  /** What the bot set with `setMyDescription` and `setMyShortDescription`, by language. */
+  descriptions(): readonly FakeDescription[];
   /** The topics the bot made in private chats, deleted ones left out. */
   topics(): readonly FakeTopic[];
   /** Deletes a topic, as the owner may: a message to it is refused from then on. */
@@ -214,10 +217,12 @@ function deleteWebhook(state: State, body: string): Result<JsonValue, string> {
   return ok(true);
 }
 
-// The calls the fake answers outside its chats: the command menus, the webhook and the files.
+// The calls the fake answers outside its chats: the command menus and descriptions, the webhook
+// and the files.
 function ownCallOf(state: State, method: string) {
-  if (method === "setMyCommands") {
-    return (body: string) => state.menus.setMyCommands(body);
+  const menuCall = state.menus.calls[method];
+  if (menuCall !== undefined) {
+    return menuCall;
   }
   if (method === "deleteWebhook") {
     return (body: string) => deleteWebhook(state, body);
@@ -365,6 +370,7 @@ export function createFakeBotApi(options: FakeBotOptions = {}): FakeBotApi {
     edits: () => chats.edits(),
     answers: () => chats.answers(),
     menus: () => state.menus.menus(),
+    descriptions: () => state.menus.descriptions(),
     topics: () => chats.topics(),
     deleteTopic: (chatId, threadId) => {
       chats.deleteTopic(chatId, threadId);

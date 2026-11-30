@@ -15,6 +15,7 @@ import { Api } from "grammy";
 import { describe, expect, it } from "vitest";
 import { issueStartCode, startCodeLifetimeMs } from "../pairing/start-code.js";
 import { createFakeBotApi, fakeBotToken } from "../testing/fake-bot-api.js";
+import { marksOf } from "../testing/fake-html.js";
 import { ownerId, pressUpdate, strangerId, textUpdate } from "../testing/update-fixtures.js";
 import { createTelegramIngress } from "./create-telegram-ingress.js";
 import type { OwnerUpdate } from "./decide-update.js";
@@ -26,6 +27,11 @@ const twentyFourWords = [
   "legal winner thank year wave sausage worth useful",
   "legal winner thank year wave sausage worth title",
 ].join(" ");
+
+// A message as a reader sees it: the words between its backticks show in `code`, without them.
+function shown(locale: MessageLocale, key: string): string {
+  return (messages[locale][key] ?? "").replaceAll("`", "");
+}
 
 // A JSON value nested `depth` deep, built without recursion.
 function nestedValue(depth: number): JsonValue {
@@ -125,7 +131,7 @@ describe("the Telegram ingress", () => {
     );
     expect(context.delivered).toStrictEqual([]);
     expect(context.botApi.sent()).toStrictEqual([
-      { chatId: strangerId, text: messages.en["telegram.pairRefused"] },
+      { chatId: strangerId, text: shown("en", "telegram.pairRefused") },
     ]);
     expect(await context.stores.owners.get(live)).toStrictEqual({ userId: ownerId, pairedAtMs: 1 });
     expect(context.pairings).toStrictEqual([]);
@@ -142,7 +148,10 @@ describe("the Telegram ingress", () => {
       textUpdate({ updateId: 7, from: strangerId, text: "hello" }),
     );
     expect(context.botApi.sent()).toStrictEqual([
-      { chatId: strangerId, text: messages.en["telegram.howToPair"] },
+      { chatId: strangerId, text: shown("en", "telegram.howToPair") },
+    ]);
+    expect(marksOf(context.botApi.messages()[0])).toStrictEqual([
+      ["code", "binference telegram pair"],
     ]);
     expect(await context.stores.owners.get(live)).toBeUndefined();
     expect(context.delivered).toStrictEqual([]);
@@ -291,8 +300,26 @@ describe("the Telegram ingress", () => {
     });
     expect(context.botApi.sent()).toStrictEqual([
       { chatId: ownerId, text: messages.en["telegram.paired"] },
-      { chatId: strangerId, text: messages.en["telegram.pairRefused"] },
+      { chatId: strangerId, text: shown("en", "telegram.pairRefused") },
     ]);
+    expect(context.botApi.messages()[0]?.text.split("\n")).toStrictEqual([
+      "This bot is yours now. Your agents' cards come here and wait for your tap: nothing trades without one unless you turn on auto mode. Alerts come here too.",
+      "",
+      "First steps:",
+      "1. /status shows binference and your agents.",
+      "2. /wallet shows each wallet's address, to fund it.",
+      "3. Write to your agent here, for example: What can you trade?",
+      "",
+      "/help lists every command.",
+    ]);
+    expect(context.botApi.messages()[0]?.buttons).toStrictEqual([
+      [
+        { text: "Status", data: "bnf1:g:status" },
+        { text: "Wallet", data: "bnf1:g:wallet" },
+        { text: "Help", data: "bnf1:g:help" },
+      ],
+    ]);
+    expect(context.botApi.messages()[1]?.buttons).toStrictEqual([]);
     expect(context.delivered.map((update) => update.updateId)).toStrictEqual([20]);
     expect(context.pairings).toStrictEqual([[context.clock.now(), undefined]]);
     expect(context.replacements).toStrictEqual([]);
@@ -312,9 +339,15 @@ describe("the Telegram ingress", () => {
     });
     expect(context.botApi.sent()).toStrictEqual([
       { chatId: strangerId, text: messages.zh["telegram.paired"] },
-      { chatId: ownerId, text: messages.zh["telegram.pairingEnded"] },
+      { chatId: ownerId, text: shown("zh", "telegram.pairingEnded") },
     ]);
-    expect(messages.zh["telegram.pairingEnded"]).toContain("binference freeze");
+    expect(marksOf(context.botApi.messages()[1])).toStrictEqual([
+      ["code", "binference telegram pair"],
+      ["code", "binference freeze"],
+    ]);
+    expect(context.botApi.messages()[0]?.buttons.map((row) => row.map(({ text }) => text))).toEqual(
+      [[messages.zh["cmd.go.status"], messages.zh["cmd.go.wallet"], messages.zh["cmd.go.help"]]],
+    );
     expect(context.delivered.map((update) => update.updateId)).toStrictEqual([42]);
     expect(context.pairings).toStrictEqual([[context.clock.now(), ownerId]]);
     expect(context.replacements).toStrictEqual([[ownerId, 0]]);
@@ -354,7 +387,7 @@ describe("the Telegram ingress", () => {
       live,
     );
     await fresh.receive(textUpdate({ updateId: 27, from: ownerId, text: `/start ${used}` }));
-    const refused = messages.en["telegram.pairRefused"];
+    const refused = shown("en", "telegram.pairRefused");
     expect(context.botApi.sent().map((sent) => sent.text)).toStrictEqual([refused, refused]);
     expect(fresh.botApi.sent().map((sent) => sent.text)).toStrictEqual([refused]);
     expect(await context.stores.owners.get(live)).toBeUndefined();

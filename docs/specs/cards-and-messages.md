@@ -1183,7 +1183,24 @@ is never verified, so its short address always follows its symbol.
 | `/skills`    | `cmd.skills`    | Skill proposals and waiting skills, with buttons to act on each                                                                      |
 | `/help`      | `cmd.help`      | The commands under four headings, one line each                                                                                      |
 
-Command descriptions are registered with `setMyCommands` in both languages (`language_code`).
+Command descriptions are registered with `setMyCommands` in both languages (`language_code`), and
+so are the bot's description, which an empty chat shows before `/start`, with
+`setMyDescription`, and its short description, which its page and a shared link show, with
+`setMyShortDescription`:
+
+| Line              | Key                         | English                                                                                                                                                                                                                                                                                                                   | 中文                                                                                                                                                                                                                                                        |
+| ----------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Description       | `telegram.description`      | Your binference agent on Telegram. It trades on BNB Smart Chain for you and shows each trade on a card here: nothing trades without your tap unless you turn on auto mode. It answers its owner alone. To become the owner, run binference telegram pair on the machine binference runs on, then open the link it prints. | 你在 Telegram 上的 binference Agent。它在 BNB Smart Chain 上为你交易，并在这里用卡片显示每笔交易：除非你开启自动模式，否则不点按就不会交易。它只回复所有者。要成为所有者，请在运行 binference 的机器上运行 binference telegram pair，然后打开它显示的链接。 |
+| Short description | `telegram.shortDescription` | Your binference agent on BNB Smart Chain. Its cards wait here for your tap.                                                                                                                                                                                                                                               | 你在 BNB Smart Chain 上的 binference Agent。它的卡片在这里等待你点按。                                                                                                                                                                                      |
+
+When a start code pairs the owner, and when a paired owner sends `/start` again, the bot answers
+`telegram.paired`: the bot is theirs, cards wait here for a tap and nothing trades without one
+unless they turn on auto mode, then three first steps (`/status`, `/wallet`, writing to the
+agent) and `/help`. It carries one row of buttons, Status, Wallet and Help (`cmd.go.*`), which run
+those commands as section 2 says ([decision 0474](../DECISIONS.md#d0474)). It and the other
+replies of pairing and screening (`telegram.howToPair`, `telegram.pairRefused`,
+`telegram.pairingEnded`, `telegram.secretDeleted`) go from their pieces, a command between
+backticks in `code`, and as plain text when Telegram cannot parse them.
 
 A reply that holds a heading, a command in backticks or an address goes as Telegram HTML drawn
 from its messages' pieces, as a notice is ([decision 0475](../DECISIONS.md#d0475)): words between

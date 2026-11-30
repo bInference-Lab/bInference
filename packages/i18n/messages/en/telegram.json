@@ -1,5 +1,7 @@
 {
-  "paired": "You are now the owner of this bot. Cards and alerts from your agents come here.",
+  "paired": "This bot is yours now. Your agents' cards come here and wait for your tap: nothing trades without one unless you turn on auto mode. Alerts come here too.\n\nFirst steps:\n1. /status shows binference and your agents.\n2. /wallet shows each wallet's address, to fund it.\n3. Write to your agent here, for example: What can you trade?\n\n/help lists every command.",
+  "description": "Your binference agent on Telegram. It trades on BNB Smart Chain for you and shows each trade on a card here: nothing trades without your tap unless you turn on auto mode. It answers its owner alone. To become the owner, run binference telegram pair on the machine binference runs on, then open the link it prints.",
+  "shortDescription": "Your binference agent on BNB Smart Chain. Its cards wait here for your tap.",
   "howToPair": "This bot has no owner yet. On the machine binference runs on, run `binference telegram pair`, then open the link it prints here in Telegram.",
   "pairRefused": "This link has expired or was already used. Run `binference telegram pair` for a new link.",
   "pairingEnded": "⚠️ Another Telegram account is now the owner of this bot: someone opened a new link from `binference telegram pair`. Cards and alerts go to that account from now on. Not you? Freeze now on the Safety screen of the console, or run `binference freeze` on the machine binference runs on.",

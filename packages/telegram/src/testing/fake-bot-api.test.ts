@@ -50,6 +50,19 @@ describe("the fake Bot API", () => {
     expect(botApi.menus()).toStrictEqual([]);
   });
 
+  it("keeps a description and a short description for each language, refusing longer ones", async () => {
+    const { botApi, api } = setUp();
+    await api.setMyDescription("What the bot does");
+    await api.setMyShortDescription("Short", { language_code: "zh" });
+    await api.setMyDescription("Long", { language_code: "zh" });
+    expect((await refusalOf(api.setMyDescription("x".repeat(513)))).error_code).toBe(400);
+    expect((await refusalOf(api.setMyShortDescription("x".repeat(121)))).error_code).toBe(400);
+    expect(botApi.descriptions()).toStrictEqual([
+      { description: "What the bot does" },
+      { languageCode: "zh", shortDescription: "Short", description: "Long" },
+    ]);
+  });
+
   it("refuses a menu language that is not a two-letter code", async () => {
     const { api } = setUp();
     const help = [{ command: "help", description: "Commands" }];
