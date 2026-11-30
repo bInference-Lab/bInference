@@ -3,6 +3,7 @@ import {
   type DepositWallet,
   depositWarnings,
   displayOutsideText,
+  explorerNameOf,
   walletRoleOf,
 } from "@binference/i18n";
 import type { WalletView } from "@binference/protocol";
@@ -48,7 +49,7 @@ function CopyAddress(props: { readonly address: string }): React.JSX.Element {
   );
 }
 
-// The address's page on the chain's block explorer, named by the explorer's host.
+// The address's page on the chain's block explorer, named by the explorer.
 function ExplorerLink(props: { readonly link: string }): React.JSX.Element {
   const text = useText();
   const { link } = props;
@@ -59,7 +60,7 @@ function ExplorerLink(props: { readonly link: string }): React.JSX.Element {
       rel="noopener noreferrer"
       className="w-fit underline underline-offset-2"
     >
-      {text("cmd.wallet.explorer", { explorer: new URL(link).host })}
+      {text("cmd.wallet.explorer", { explorer: explorerNameOf(link) })}
     </a>
   );
 }

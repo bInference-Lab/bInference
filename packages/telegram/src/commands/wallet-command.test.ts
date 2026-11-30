@@ -150,6 +150,19 @@ describe("the /wallet command", () => {
     ]);
   });
 
+  it("names the explorer as a card's receipt does, without its www", async () => {
+    const page = "https://www.bscscan.com/address/0x00000015";
+    const bot = await startCommandBot(
+      walletsBot([view(15, "Main", { explorerLink: page })]).handlers,
+    );
+    await bot.send("/wallet");
+    const [message] = bot.botApi.messages();
+    expect(message?.text.split("\n").at(-1)).toBe("View on bscscan.com");
+    expect(message?.entities).toContainEqual(
+      expect.objectContaining({ type: "text_link", url: page }),
+    );
+  });
+
   it("sends the lines as a message when Telegram refuses the photo", async () => {
     const bot = await startCommandBot(walletsBot([view(10, "Main")]).handlers);
     bot.botApi.failNext("sendPhoto", {

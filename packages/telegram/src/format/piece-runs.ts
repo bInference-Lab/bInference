@@ -1,4 +1,9 @@
-import type { CardLinePiece, Formatter, MessagePiece } from "@binference/i18n";
+import {
+  type CardLinePiece,
+  explorerNameOf,
+  type Formatter,
+  type MessagePiece,
+} from "@binference/i18n";
 import type { RichMark, RichRun } from "@binference/rich-text";
 
 /**
@@ -40,10 +45,9 @@ function linkRun(piece: ValuePiece, formatter: Formatter): RichRun | undefined {
   if (url === null || !webProtocols.has(url.protocol)) {
     return undefined;
   }
-  const explorer = url.host.replace(/^www\./u, "");
   return {
     // oxlint-disable-next-line eslint/no-restricted-properties -- the formatter's message method picks i18n text by key; no error message is read
-    text: formatter.message("telegram.link.explorer", { explorer }),
+    text: formatter.message("telegram.link.explorer", { explorer: explorerNameOf(url.href) }),
     marks: [{ kind: "link", href: url.href }],
   };
 }

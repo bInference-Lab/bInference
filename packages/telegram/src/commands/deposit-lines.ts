@@ -3,6 +3,7 @@ import {
   type DepositWallet,
   depositWarnings,
   displayOutsideText,
+  explorerNameOf,
   walletRoleOf,
 } from "@binference/i18n";
 import type { WalletView } from "@binference/protocol";
@@ -28,12 +29,12 @@ function lineOf(runs: readonly RichRun[]): RichLine {
   return { block: textBlock, runs };
 }
 
-// The address's page the engine named, labelled by the explorer's host.
+// The address's page the engine named, labelled by the explorer's name.
 function explorerLines(parts: LineParts, page: string | undefined): readonly RichLine[] {
   if (page === undefined) {
     return [];
   }
-  const label = parts.words("cmd.wallet.explorer", { explorer: new URL(page).host });
+  const label = parts.words("cmd.wallet.explorer", { explorer: explorerNameOf(page) });
   return [lineOf([{ text: label, marks: [{ kind: "link", href: page }] }])];
 }
 

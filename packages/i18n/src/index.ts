@@ -22,6 +22,7 @@ export { disclaimerVersion, isDisclaimerPhrase } from "./disclaimer.js";
 export { baseUnitsOf } from "./format/base-units.js";
 export { decimalText } from "./format/decimal-text.js";
 export { displayOutsideText } from "./format/outside-text.js";
+export { explorerNameOf } from "./format/explorer-name.js";
 export { dayStartOf, monthStartOf, nextDayStartOf } from "./format/owner-day.js";
 export { wallClockOf } from "./format/wall-clock.js";
 export type { WallClock } from "./format/wall-clock.js";
