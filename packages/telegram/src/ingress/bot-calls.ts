@@ -226,28 +226,30 @@ function sayRichWith(api: Api, reply: BotCalls["reply"]): BotCalls["sayRich"] {
 }
 
 // An edit Telegram cannot parse as HTML goes again as its plain text, so the owner still reads it.
+// Its refusal is a 400 too, so it is read before a 400 counts as a message gone.
 function editRichWith(api: Api): BotCalls["editRich"] {
   return async (at, lines, options) => {
     const edit = async (text: string, parse: { readonly parse_mode?: "HTML" }) =>
-      unlessGone(
-        callBotApi("editMessageText", options.signal, async (signal) =>
-          api.editMessageText(
-            at.chatId,
-            at.messageId,
-            text,
-            { ...markupOf(options.buttons), ...parse },
-            signal,
-          ),
+      callBotApi("editMessageText", options.signal, async (signal) =>
+        api.editMessageText(
+          at.chatId,
+          at.messageId,
+          text,
+          { ...markupOf(options.buttons), ...parse },
+          signal,
         ),
       );
-    try {
-      await edit(richHtmlOf(lines), { parse_mode: "HTML" });
-    } catch (error) {
-      if (!isEntitiesUnparsed(error)) {
-        throw error;
+    const htmlOrPlain = async (): Promise<void> => {
+      try {
+        await edit(richHtmlOf(lines), { parse_mode: "HTML" });
+      } catch (error) {
+        if (!isEntitiesUnparsed(error)) {
+          throw error;
+        }
+        await edit(richPlainOf(lines), {});
       }
-      await edit(richPlainOf(lines), {});
-    }
+    };
+    await unlessGone(htmlOrPlain());
   };
 }
 

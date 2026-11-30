@@ -162,6 +162,21 @@ describe("the /limits buttons", () => {
     ]);
   });
 
+  it("edit the limits as plain text with their buttons when Telegram cannot parse them", async () => {
+    const { bot, press } = await shownLimits();
+    const unparsed = { status: 400, description: "Bad Request: can't parse entities: at 3" };
+    bot.botApi.failNext("editMessageText", unparsed);
+    await press(halve("p"));
+    const [message] = bot.botApi.messages();
+    expect(message?.text.split("\n")[1]).toBe("Per-trade cap: $50.00");
+    expect(message?.entities).toStrictEqual([]);
+    expect(message?.buttons.map(([button]) => button?.data)).toStrictEqual([
+      halve("p"),
+      halve("v"),
+      halve("o"),
+    ]);
+  });
+
   it("halve a rate down to zero, rounding down, and then take its button away", async () => {
     const { bot, keeper, press } = await shownLimits();
     await press(halve("o"));
