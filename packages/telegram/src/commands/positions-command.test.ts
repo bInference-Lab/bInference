@@ -48,6 +48,19 @@ describe("the positions command", () => {
       `${paper} Paper positions`,
       ["Staking", "0.4725 BNB staked with 0x2222…0001 · worth $283.50"].join("\n"),
     ]);
+    expect(bot.marks(0)).toStrictEqual([
+      ["bold", `${red} Live positions`],
+      ["bold", "Staking"],
+      ["bold", `${yellow} In transit`],
+      ["bold", `${paper} Paper positions`],
+      ["bold", "Staking"],
+    ]);
+    expect(bot.botApi.messages()[0]?.buttons).toStrictEqual([
+      [
+        { text: "Balance", data: "bnf1:g:balance" },
+        { text: "Auto orders", data: "bnf1:g:orders" },
+      ],
+    ]);
   });
 
   it("shows each position as its P&L card, live under its heading before paper", async () => {
@@ -81,6 +94,13 @@ describe("the positions command", () => {
       { agent: agents.main.agent, ...window },
       { agent: agents.scout.agent, ...window },
     ]);
+    expect(bot.marks(0)).toStrictEqual([
+      ["bold", `${red} Live positions`],
+      ["bold", pepeCard.split("\n")[0]],
+      ["bold", `USDT · main · ${red} Live · closed`],
+      ["bold", `${paper} Paper positions`],
+      ["bold", `BNB · scout · ${paper} Paper`],
+    ]);
   });
 
   it("says paper on a paper position's card, and shows no live heading without live cards", async () => {
@@ -106,6 +126,8 @@ describe("the positions command", () => {
       .flatMap((text) => text.split("\n\n"))
       .filter((block) => block !== `${red} Live positions`);
     expect(cards).toStrictEqual(Array.from({ length: 40 }, () => pepeCard));
+    const buttons = bot.botApi.messages().map((message) => message.buttons.length);
+    expect(buttons).toStrictEqual([...sent.slice(1).map(() => 0), 1]);
   });
 
   it("says when there is no position yet", async () => {

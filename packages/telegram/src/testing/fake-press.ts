@@ -14,6 +14,8 @@ export interface FakePress {
   readonly chatType?: string;
   readonly isBot?: boolean;
   readonly languageCode?: string;
+  /** Whether Telegram sends the message's buttons back with the press; it does by default. */
+  readonly sendsKeyboard?: boolean;
 }
 
 // Press updates take ids far above the pushed ones, so the two never meet.
@@ -21,8 +23,12 @@ const pressBase = 9000;
 
 // A message's buttons as Telegram sends them back with a press: its `reply_markup`, none without
 // buttons; and its topic thread, when it sits in one.
-function markupOf(message: FakeMessage | undefined): Readonly<Record<string, JsonValue>> {
-  const rows = (message?.buttons ?? []).map((row) =>
+function markupOf(
+  message: FakeMessage | undefined,
+  press: FakePress,
+): Readonly<Record<string, JsonValue>> {
+  const sent = press.sendsKeyboard === false ? [] : (message?.buttons ?? []);
+  const rows = sent.map((row) =>
     row.map(({ text, data, webApp, style }) => ({
       text,
       ...(data === undefined ? {} : { callback_data: data }),
@@ -55,7 +61,12 @@ export function callbackUpdate(
       from: { id: press.from, is_bot: press.isBot ?? false, first_name: "Fixture", ...language },
       chat_instance: "1",
       data: press.data,
-      message: { message_id: press.messageId, date: 1, chat, ...markupOf(pressed) },
+      message: {
+        message_id: press.messageId,
+        date: 1,
+        chat,
+        ...markupOf(pressed, press),
+      },
     },
   };
 }

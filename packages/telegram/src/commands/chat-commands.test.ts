@@ -92,6 +92,7 @@ describe("the agent and chat commands", () => {
       `Your agents:\nmain · ${icons.live} Live\nscout · ${icons.paper} Paper\n/use and an agent's name picks the agent this chat talks to.`,
       `binference has 2 agents: ${main}, ${scout}. Pick the one this chat talks to with /use and its name; /agents lists them.`,
     ]);
+    expect(bot.marks(0)).toStrictEqual([["bold", "Your agents:"]]);
   });
 
   it("picks the agent with /use, and the next commands act on it", async () => {
@@ -149,6 +150,27 @@ describe("the agent and chat commands", () => {
     await bot.send("/use main");
     await bot.send("/schedules");
     expect(bot.texts().at(-1)).toBe("No scheduled turn is set yet.");
+  });
+
+  it("lists the active scheduled turns under a bold heading, a prompt's words as text", async () => {
+    const fake = engine();
+    const prompt = "Check `PEPE` <b>at once</b>";
+    const items = [
+      { state: "active", prompt, nextAt: Date.UTC(2026, 10, 30, 9, 0) },
+      { state: "paused", prompt: "Not shown" },
+    ];
+    const bot = await startCommandBot({
+      ...fake.handlers,
+      "schedule/list": async () =>
+        Promise.resolve(ok({ items } as unknown as ResultOf<"schedule/list">)),
+    });
+    await bot.send("/use main");
+    await bot.send("/schedules");
+    expect(bot.texts().at(-1)?.split("\n")).toStrictEqual([
+      "Scheduled turns:",
+      `${prompt} · next at Nov 30, 2026, 09:00:00`,
+    ]);
+    expect(bot.marks(1)).toStrictEqual([["bold", "Scheduled turns:"]]);
   });
 
   it("answers every command in the chat itself, never through the agent's model", async () => {

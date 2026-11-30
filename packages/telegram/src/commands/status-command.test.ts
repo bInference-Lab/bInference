@@ -1,5 +1,5 @@
 import { type AccountRef, accountRefSchema } from "@binference/chain";
-import { ok } from "@binference/core";
+import { err, ok } from "@binference/core";
 import type { OwnerChatHandlers } from "@binference/engine/surfaces";
 import { type PortfolioView, protocolIdSchema, type ResultOf } from "@binference/protocol";
 import { describe, expect, it } from "vitest";
@@ -74,6 +74,24 @@ async function healthShown(health: EngineStatus["health"]): Promise<string | und
 async function pressOn(bot: CommandBot, data: string): Promise<void> {
   const [message] = bot.botApi.messages();
   await bot.receive(bot.botApi.press({ from: ownerId, data, messageId: message?.messageId ?? 0 }));
+}
+
+// The buttons of a /status whose cancel was pressed while the engine's status no longer reads.
+async function buttonsAfterUnreadStatus(press: { readonly sendsKeyboard: boolean }) {
+  const reads = { status: 0 };
+  const bot = await startCommandBot({
+    ...rescueChanging().handlers,
+    "engine/status": async () => {
+      reads.status += 1;
+      return Promise.resolve(reads.status === 1 ? ok(status) : err("engine.starting"));
+    },
+  });
+  await bot.send("/status");
+  const [message] = bot.botApi.messages();
+  const data = "bnf1:p:R:0x00000000000000000000000000000000000000b2";
+  const at = { from: ownerId, data, messageId: message?.messageId ?? 0 };
+  await bot.receive(bot.botApi.press({ ...at, ...press }));
+  return bot.botApi.messages()[0]?.buttons;
 }
 
 describe("the /status hub", () => {
@@ -181,6 +199,33 @@ describe("the /status hub", () => {
     expect(bot.texts().slice(1)).toStrictEqual(["No agent wallet holds anything yet."]);
     expect(bot.botApi.messages()[0]?.buttons).toHaveLength(3);
     expect(bot.botApi.answers().map((answer) => answer.text)).toStrictEqual([undefined]);
+  });
+
+  it("sends itself again as plain text with its buttons when Telegram cannot parse it", async () => {
+    const bot = await startCommandBot(rescueChanging().handlers);
+    const unparsed = { status: 400, description: "Bad Request: can't parse entities: at 3" };
+    bot.botApi.failNext("sendMessage", unparsed);
+    await bot.send("/status");
+    const [message] = bot.botApi.messages();
+    expect(message?.text.split("\n")[0]).toBe("binference 2026.10.0 is running.");
+    expect(message?.entities).toStrictEqual([]);
+    expect(message?.buttons).toStrictEqual([
+      [
+        {
+          text: "Cancel the change",
+          data: "bnf1:p:R:0x00000000000000000000000000000000000000b2",
+          style: "danger",
+        },
+      ],
+      ...views,
+    ]);
+  });
+
+  it.each([
+    ["its cancel's row", true, views],
+    ["every row, since Telegram sent none with the press,", false, []],
+  ] as const)("drops %s when it cannot draw the status again", async (_name, keyboard, left) => {
+    expect(await buttonsAfterUnreadStatus({ sendsKeyboard: keyboard })).toStrictEqual(left);
   });
 
   it("sends a view in the topic thread the pressed status sits in", async () => {
