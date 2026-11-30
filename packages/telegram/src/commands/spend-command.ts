@@ -1,6 +1,8 @@
 import { dayStartOf, monthStartOf, nextDayStartOf } from "@binference/i18n";
 import type { ResultOf } from "@binference/protocol";
+import { agentNames } from "./agent-names.js";
 import { callOrSay, type CommandContext } from "./command-context.js";
+import { blankLine, looked, type ReplyLine } from "./reply-lines.js";
 
 type UsageView = ResultOf<"usage/get">;
 type UsageRow = UsageView["rows"][number];
@@ -28,28 +30,40 @@ interface SpendTimes {
   readonly resumesAt: number;
 }
 
+/** What one agent's lines are drawn from: its name, the month's rows and the owner's day. */
+interface AgentSpend {
+  readonly name: string;
+  readonly rows: readonly UsageRow[];
+  readonly times: SpendTimes;
+}
+
+// One agent's spend under its name in bold: today against its budget, a quote while chat waits
+// for the next day, this month, then the models that cost the most.
 function agentLines(
   context: CommandContext,
   budget: UsageBudget,
-  parts: { readonly rows: readonly UsageRow[]; readonly times: SpendTimes },
-): readonly string[] {
-  const { words, formatter } = context;
-  const rows = parts.rows.filter((row) => row.agent === budget.agent);
-  const today = rows.filter((row) => row.dayAt >= parts.times.todayMs);
+  spend: AgentSpend,
+): readonly ReplyLine[] {
+  const { line, formatter } = context;
+  const rows = spend.rows.filter((row) => row.agent === budget.agent);
+  const today = rows.filter((row) => row.dayAt >= spend.times.todayMs);
   const models = byModel(rows).slice(0, topModels);
+  const paused = line("cmd.spend.paused", { when: formatter.dateTime(spend.times.resumesAt) });
   return [
-    words("cmd.spend.today", {
-      agent: budget.agent,
-      spent: formatter.usd(sumOf(today)),
-      budget: formatter.usd(budget.dailyUsdMicros),
-      left: formatter.usd(budget.leftUsdMicros),
-    }),
-    ...(budget.leftUsdMicros > 0n
-      ? []
-      : [words("cmd.spend.paused", { when: formatter.dateTime(parts.times.resumesAt) })]),
-    words("cmd.spend.month", { spent: formatter.usd(sumOf(rows)) }),
+    blankLine,
+    context.heading("cmd.spend.heading", { agent: spend.name }),
+    looked(
+      line("cmd.spend.today", {
+        spent: formatter.usd(sumOf(today)),
+        budget: formatter.usd(budget.dailyUsdMicros),
+        left: formatter.usd(budget.leftUsdMicros),
+      }),
+      "strong",
+    ),
+    ...(budget.leftUsdMicros > 0n ? [] : [looked(paused, "quote")]),
+    looked(line("cmd.spend.month", { spent: formatter.usd(sumOf(rows)) }), "strong"),
     ...models.map(([model, spent]) =>
-      words("cmd.spend.model", { model, spent: formatter.usd(spent) }),
+      line("cmd.spend.model", { model, spent: formatter.usd(spent) }),
     ),
   ];
 }
@@ -74,8 +88,13 @@ export async function runSpend(context: CommandContext): Promise<void> {
     todayMs: dayStartOf(nowMs, timeZone),
     resumesAt: nextDayStartOf(nowMs, timeZone),
   };
+  const names = await agentNames(context);
   const lines = usage.budgets.flatMap((budget) =>
-    agentLines(context, budget, { rows: usage.rows, times }),
+    agentLines(context, budget, {
+      name: names.get(budget.agent) ?? budget.agent,
+      rows: usage.rows,
+      times,
+    }),
   );
-  await context.say(lines.join("\n"));
+  await context.sayLines(lines.slice(1));
 }

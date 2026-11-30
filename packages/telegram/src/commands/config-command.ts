@@ -1,5 +1,7 @@
 import type { JsonValue } from "@binference/core";
+import type { ResultOf } from "@binference/protocol";
 import { callOrSay, type CommandContext } from "./command-context.js";
+import { blankLine, looked, type ReplyLine, textLine } from "./reply-lines.js";
 import { typedValueOf } from "./typed-value.schema.js";
 
 /** The most key rules one `/config <key>` lists, so the reply stays readable on a phone. */
@@ -23,14 +25,30 @@ async function show(context: CommandContext, path: string | undefined): Promise<
   if (viewed === undefined) {
     return;
   }
-  const value = JSON.stringify(viewed.value ?? null, null, 2);
+  // The value as JSON in a code block, which keeps its indents and a copy button.
+  const value = JSON.stringify(viewed.value ?? null, null, 2)
+    .split("\n")
+    .map((line) => textLine(line, "code"));
+  const heading = context.heading("cmd.config.value", { path: path ?? "config.json5" });
+  await context.sayLines([heading, ...value, blankLine, ...rulesOf(context, viewed, path)]);
+}
+
+// What the keys under a setting take, each key in `code`; the whole file names none, since it
+// would list every key, and says how to ask for one.
+function rulesOf(
+  context: CommandContext,
+  viewed: ResultOf<"config/view">,
+  path: string | undefined,
+): readonly ReplyLine[] {
+  if (path === undefined || viewed.rules.length === 0) {
+    return [looked(context.line("cmd.config.ask"), "note")];
+  }
   const rules = viewed.rules
     .slice(0, maxRulesShown)
-    .map((rule) => context.words("cmd.config.rule", { ...rule }));
+    .map((rule) => context.line("cmd.config.rule", { ...rule }));
   const more = viewed.rules.length - rules.length;
-  const tail = more > 0 ? [context.words("cmd.config.more", { count: more })] : [];
-  const heading = context.words("cmd.config.value", { path: path ?? "config.json5" });
-  await context.say([heading, value, "", ...rules, ...tail].join("\n"));
+  const tail = more > 0 ? [context.line("cmd.config.more", { count: more })] : [];
+  return [context.heading("cmd.config.rules"), ...rules, ...tail];
 }
 
 async function propose(context: CommandContext, path: string, value: JsonValue): Promise<void> {

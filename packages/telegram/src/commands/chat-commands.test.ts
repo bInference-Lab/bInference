@@ -90,7 +90,7 @@ describe("the agent and chat commands", () => {
     await bot.send("/clear");
     expect(bot.texts()).toStrictEqual([
       `Your agents:\nmain · ${icons.live} Live\nscout · ${icons.paper} Paper\n/use and an agent's name picks the agent this chat talks to.`,
-      `binference has 2 agents: ${main}, ${scout}. Pick the one this chat talks to with /use and its name; /agents lists them.`,
+      "binference has 2 agents: main, scout. Pick the one this chat talks to with /use and its name; /agents lists them.",
     ]);
     expect(bot.marks(0)).toStrictEqual([["bold", "Your agents:"]]);
   });
@@ -197,10 +197,22 @@ async function shownModels() {
 describe("the /ai command", () => {
   it("shows the models in use and a button for each configured model", async () => {
     const { bot } = await shownModels();
+    const tapToPick =
+      "Tap a model to use it as the main model from the next message on. A model you pick stays, with no fallback; tap the configured main model to bring its fallbacks back.";
     expect(bot.botApi.messages().at(-1)).toMatchObject({
-      text: "Main model: router/large\nFast model: router/small\nTap a model to use it as the main model from the next message on. A model you pick stays, with no fallback; tap the configured main model to bring its fallbacks back.",
-      buttons: models.map((model) => [{ text: model, data: `bnf1:m:s:${modelDigest(model)}` }]),
+      text: `Main model: router/large\nFast model: router/small\n\n${tapToPick}`,
+      buttons: [
+        [{ text: "router/large (now)", data: `bnf1:m:s:${modelDigest("router/large")}` }],
+        ...models
+          .slice(1)
+          .map((model) => [{ text: model, data: `bnf1:m:s:${modelDigest(model)}` }]),
+      ],
     });
+    expect(bot.marks(bot.botApi.messages().length - 1)).toStrictEqual([
+      ["bold", "router/large"],
+      ["bold", "router/small"],
+      ["italic", tapToPick],
+    ]);
   });
 
   it("sets the tapped model for the main role through model/set, and shows it in use", async () => {
@@ -210,6 +222,7 @@ describe("the /ai command", () => {
       ["model/set", [main, "main", "router/backup"]],
     ]);
     expect(bot.botApi.messages().at(-1)?.text).toMatch(/^Main model: router\/backup\n/u);
+    expect(bot.botApi.messages().at(-1)?.buttons[1]?.[0]?.text).toBe("router/backup (now)");
     expect(bot.botApi.answers().map((answer) => answer.text)).toStrictEqual([
       "The main model is router/backup from the next message on.",
     ]);

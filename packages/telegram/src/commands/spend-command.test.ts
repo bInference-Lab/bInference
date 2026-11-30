@@ -23,8 +23,18 @@ const usage: ResultOf<"usage/get"> = {
   budgets: [{ agent, dailyUsdMicros: 3_000_000n, leftUsdMicros: 0n }],
 };
 
+const named = {
+  agent,
+  name: "main",
+  mode: "live",
+  locale: "en",
+  createdAt: 1,
+  changedAt: 1,
+} as const;
+
 function servedWith(answer: ResultOf<"usage/get">, asked: unknown[]): OwnerChatHandlers {
   return {
+    "agent/list": async () => Promise.resolve(ok({ items: [named] })),
     "usage/get": async ({ args }) => {
       asked.push(args);
       return Promise.resolve(ok(answer));
@@ -41,12 +51,21 @@ describe("the spend command", () => {
     expect(asked).toStrictEqual([{ from: monthStart, to: nowMs + 1 }]);
     expect(bot.texts()).toStrictEqual([
       [
-        `${agent}: $3.00 of today's $3.00 model budget spent, $0.00 left`,
+        "Model spend of main",
+        "Today: $3.00 of $3.00, $0.00 left",
         "Chat is paused until Oct 10, 2025, 00:00:00; orders keep running.",
         "This month: $4.50",
         `${sonnet}: $3.60 this month`,
         `${gpt}: $0.90 this month`,
       ].join("\n"),
+    ]);
+    expect(bot.marks(0)).toStrictEqual([
+      ["bold", "Model spend of main"],
+      ["bold", "$3.00"],
+      ["bold", "$3.00"],
+      ["bold", "$0.00"],
+      ["blockquote", "Chat is paused until Oct 10, 2025, 00:00:00; orders keep running."],
+      ["bold", "$4.50"],
     ]);
     expect(bot.chat).toStrictEqual([]);
   });
@@ -56,8 +75,9 @@ describe("the spend command", () => {
     const bot = await startCommandBot(servedWith({ ...usage, budgets }, []));
     await bot.send("/spend");
 
-    expect(bot.texts()[0]?.split("\n").slice(0, 2)).toStrictEqual([
-      `${agent}: $3.00 of today's $5.00 model budget spent, $2.00 left`,
+    expect(bot.texts()[0]?.split("\n").slice(0, 3)).toStrictEqual([
+      "Model spend of main",
+      "Today: $3.00 of $5.00, $2.00 left",
       "This month: $4.50",
     ]);
   });

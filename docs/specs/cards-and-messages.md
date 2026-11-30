@@ -1159,10 +1159,11 @@ is never verified, so its short address always follows its symbol.
 - `notice.skillHeld` goes once per skill and folder hash, the first time binference reads the
   agent's skills after the change.
 - `/skills` in the owner's private chat lists the agent's pending proposals, each as a message:
-  its name, kind and description, its scan findings by file, line and code, then its diff against
-  the skill it changes, cut to fit one message, with an Apply button (left out while a finding
-  blocks it) and a Reject button. A waiting skill follows as a message with its name and an Accept
-  button bound to the folder hash it shows. With none of either, the reply is `cmd.skills.none`.
+  its kind and name in bold, its description, why in italics, its scan findings by file, line and
+  code in a quote, then its diff against the skill it changes in a code block, cut to fit one
+  message, with an Apply button (left out while a finding blocks it) and a Reject button. A
+  waiting skill follows as a message with its name, its folder in `code` and an Accept button
+  bound to the folder hash it shows. With none of either, the reply is `cmd.skills.none`.
 
 <a id="section-4-6"></a>
 
@@ -1291,10 +1292,20 @@ line names the machine's command alone. A cancel press removes only its own row,
 keyboard Telegram sends with the press, so the views and halving buttons stay; a press that comes
 without the keyboard removes every button of its message.
 
-`/orders` writes a copy order, which trades every token its leader trades, as its leader and its
-dollars per buy, `cmd.orders.copyItem` with `cmd.orders.copy`: "Copy trade · copying {leader} at up
-to {perBuy} a buy · {fills} · ends {expiry}", instead of a side and a token
-([decision 0261](../DECISIONS.md#d0261)).
+`/orders` says how many orders are active in bold, then each in two lines apart from the next:
+`cmd.orders.title` in bold, its kind, side, token and mode ("Limit order · buy PEPE · 🔴 Live"),
+and `cmd.orders.detail` under it, its trigger, fills and end ("at or below $0.0001 · 0 fills ·
+ends {expiry}"). A copy order, which trades every token its leader trades, has
+`cmd.orders.copyTitle` ("Copy trade · 🔴 Live") and its leader and dollars per buy in its detail
+(`cmd.orders.copy`), instead of a side and a token ([decision 0261](../DECISIONS.md#d0261)).
+
+`/spend` names each agent by its name in a bold heading, "Model spend of {agent}", then today's
+spend against the budget and what is left, this month's spend with each amount in bold, and the
+models that cost the most. While the day's budget is spent, when chat resumes sits in a quote.
+`/config <key>` shows the key in bold, its value as JSON in a code block, then "What each setting
+takes" in bold over each key under it in `code` with what it takes; `/config` alone shows the
+whole file as JSON and says how to ask for one key. When the chat talks to no agent and several
+are there, the reply names each by its name.
 
 `/wallet` shows the wallets of the agent the chat talks to, archived ones left out, one message
 each, in order. A wallet the agent runs from goes as a photo of its address's QR code, made from
@@ -1374,8 +1385,9 @@ Topics stay off ([decision 0186](../DECISIONS.md#d0186)), so one chat serves eve
 agent not archived the chat talks to it; `/use <name or id>` picks another, and the pick outlasts a
 restart. While more than one agent is not archived, each answer and status line of an agent starts
 with its name: "{agent} · {text}" ([decision 0204](../DECISIONS.md#d0204)). `/ai` shows the main
-and fast models the agent uses now, with one button per configured model; a tap sets it for the
-`main` role through `model/set`, and the configured `models.main` brings its fallbacks back.
+and fast models the agent uses now in bold, with one button per configured model, the main one in
+use marked "(now)"; a tap sets it for the `main` role through `model/set`, and the configured
+`models.main` brings its fallbacks back.
 `/schedules` says when no schedule is set.
 
 `/console` sends one button, "Open the console" / 「打开控制台」, that opens the Mini App at
@@ -1648,7 +1660,8 @@ than the agent's words (italics in Telegram).
   `turn.goal.spent` or `turn.goal.spentOf`, and `turn.goal.actions`; the progress note shows as
   `turn.goal.noteTitle`, its markdown, and one `turn.goal.step` per step with its
   `turn.goal.stepState.<state>`. Telegram sends the note once and edits it in place, at most once
-  every 5 seconds.
+  every 5 seconds. In Telegram, `/goal` shows the summary and the note's title in bold and
+  `turn.goal.actions` in italics, set apart.
 
 <a id="section-8-2"></a>
 

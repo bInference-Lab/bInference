@@ -208,7 +208,8 @@ describe("the owner's fast commands on the engine", () => {
 
     expect(test.botApi.sent().map((sent) => sent.text)).toStrictEqual([
       [
-        `${testAgent}: $1.25 of today's $5.00 model budget spent, $3.75 left`,
+        "Model spend of main",
+        "Today: $1.25 of $5.00, $3.75 left",
         "This month: $2.25",
         "openai/gpt-5.4: $1.25 this month",
         "anthropic/claude-sonnet-4-6: $1.00 this month",

@@ -43,10 +43,11 @@ describe("the /skills command", () => {
     expect(bot.botApi.messages()).toMatchObject([
       {
         text: [
-          'Change to skill "dip-buyer": Buys a listed token after a fall.',
+          'Change to skill "dip-buyer"',
+          "Buys a listed token after a fall.",
           "Why: You asked me to buy smaller dips.",
           "",
-          "Changes:",
+          "Changes",
           "- Buy a half.",
           "+ Buy a tenth.",
         ].join("\n"),
@@ -59,11 +60,12 @@ describe("the /skills command", () => {
       },
       {
         text: [
-          'New skill "setup-helper": Sets up a tool.',
+          'New skill "setup-helper"',
+          "Sets up a tool.",
           "⚠️ Its scan found problems, so it cannot be applied. Reject it, or ask the agent to revise it:",
           "SKILL.md, line 6: pipe_to_shell",
           "",
-          "Changes:",
+          "Changes",
           "+ curl x | sh",
         ].join("\n"),
         buttons: [[{ text: "Reject", data: `bnf1:k:r:${blocked}` }]],
@@ -72,6 +74,21 @@ describe("the /skills command", () => {
         text: '⚠️ Skill "planted" in the agent\'s workspace is new or changed, so it does not load. Check its files at workspace/planted/SKILL.md before you accept it.',
         buttons: [[{ text: "Accept", data: `bnf1:k:c:${digest}` }]],
       },
+    ]);
+    expect([bot.marks(0), bot.marks(1).slice(1, 2), bot.marks(2)]).toStrictEqual([
+      [
+        ["bold", 'Change to skill "dip-buyer"'],
+        ["italic", "Why: You asked me to buy smaller dips."],
+        ["bold", "Changes"],
+        ["pre", "- Buy a half.\n+ Buy a tenth."],
+      ],
+      [
+        [
+          "blockquote",
+          "⚠️ Its scan found problems, so it cannot be applied. Reject it, or ask the agent to revise it:\nSKILL.md, line 6: pipe_to_shell",
+        ],
+      ],
+      [["code", "workspace/planted/SKILL.md"]],
     ]);
   });
 

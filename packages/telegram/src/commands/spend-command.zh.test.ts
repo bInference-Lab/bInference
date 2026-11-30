@@ -21,7 +21,8 @@ describe("the spend command in Chinese", () => {
 
     expect(bot.texts()).toStrictEqual([
       [
-        `${agent}：今日模型预算 $3.00，已花费 $3.00，剩余 $0.00`,
+        `${agent} 的模型花费`,
+        "今日：已花费 $3.00，预算 $3.00，剩余 $0.00",
         "对话暂停至 2025年10月10日 00:00:00；自动订单继续运行。",
         "本月：$3.00",
         "openai/gpt-5.4：本月 $3.00",

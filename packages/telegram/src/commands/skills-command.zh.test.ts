@@ -10,11 +10,14 @@ describe("the /skills command in Chinese", () => {
     await bot.send("/skills");
     const messages = bot.botApi.messages();
     expect(messages.map(({ text }) => text.split("\n")[0])).toStrictEqual([
-      "修改技能“dip-buyer”：Buys a listed token after a fall.",
-      "新技能“setup-helper”：Sets up a tool.",
+      "修改技能“dip-buyer”",
+      "新技能“setup-helper”",
       "⚠️ Agent 工作区中的技能“planted”为新增或已更改，因此不会加载。接受之前请检查 workspace/planted/SKILL.md 中的文件。",
     ]);
-    expect(messages[0]?.text.split("\n")[1]).toBe("原因：You asked me to buy smaller dips.");
+    expect(messages[0]?.text.split("\n").slice(1, 3)).toStrictEqual([
+      "Buys a listed token after a fall.",
+      "原因：You asked me to buy smaller dips.",
+    ]);
     expect(messages[1]?.text).toContain(
       "⚠️ 扫描发现了问题，无法应用。请拒绝它，或让 Agent 修改：\nSKILL.md，第 6 行：pipe_to_shell",
     );

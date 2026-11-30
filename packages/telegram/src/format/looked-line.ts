@@ -4,13 +4,15 @@ import { pieceRuns, type RunPiece, withMark } from "./piece-runs.js";
 
 /**
  * How a line of a card or a reply shows: a heading wholly in bold, a line whose values stand out
- * in bold, a quote such as a warning, or a note in italics; plain when it has none.
+ * in bold, a quote such as a warning, a note in italics, or a line of a code block, such as a
+ * setting's JSON or a skill's changes; plain when it has none.
  */
-export type LineLook = "heading" | "strong" | "quote" | "note";
+export type LineLook = "heading" | "strong" | "quote" | "note" | "code";
 
 const textBlock: RichBlock = { kind: "text" };
 // Every quoted line shares one block number, so quoted lines in a row show in one quote.
 const quoteBlock: RichBlock = { kind: "quote", block: 1 };
+const codeBlock: RichBlock = { kind: "code", block: 2 };
 const bold: RichMark = { kind: "bold" };
 const italic: RichMark = { kind: "italic" };
 
@@ -25,6 +27,9 @@ export function lookedLine(
 ): RichLine {
   if (look === "strong") {
     return { block: textBlock, runs: pieceRuns(pieces, formatter, { valueMark: bold }) };
+  }
+  if (look === "code") {
+    return { block: codeBlock, runs: pieces.map((piece) => ({ text: piece.text, marks: [] })) };
   }
   const runs = pieceRuns(pieces, formatter);
   if (look === undefined || look === "quote") {

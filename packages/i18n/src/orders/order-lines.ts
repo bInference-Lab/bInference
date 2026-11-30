@@ -67,3 +67,39 @@ export function orderLineText(order: OrderView, display: CardDisplay): string {
   } as const;
   return cardLineText({ key: "cmd.orders.item", values }, display);
 }
+
+/** An auto order as a title and a detail line, which a surface with room for two lines shows. */
+export interface OrderLineParts {
+  /** Its kind, side and token, and whether it trades live or on paper. */
+  readonly title: CardLineView;
+  /** Its trigger, its fills and when it ends. */
+  readonly detail: CardLineView;
+}
+
+/**
+ * An auto order in two lines (spec 4, section 5): a title with its kind, side and token and its
+ * mode, and its trigger, fills and end under it. A copy order's title names no side or token,
+ * since it trades whatever its leader trades.
+ */
+export function orderLineParts(order: OrderView, display: CardDisplay): OrderLineParts {
+  const { request } = order;
+  const mode = choice(order.paper === true ? "paper" : "live");
+  const detail: CardLineView = {
+    key: "cmd.orders.detail",
+    values: {
+      trigger: { type: "line", line: triggerLine(request) },
+      fills: { type: "count", count: order.fills },
+      expiry: choice(display.formatter.dateTime(order.expiresAt)),
+    },
+  };
+  if (request.kind === "copy") {
+    return { title: { key: "cmd.orders.copyTitle", values: { mode } }, detail };
+  }
+  const values = {
+    kind: choice(request.kind),
+    side: choice(request.side),
+    token: assetValue(request.token, display.assets),
+    mode,
+  };
+  return { title: { key: "cmd.orders.title", values }, detail };
+}

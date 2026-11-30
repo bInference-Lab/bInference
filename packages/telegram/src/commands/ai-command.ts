@@ -4,6 +4,7 @@ import type { ButtonRows } from "../ingress/bot-calls.js";
 import { chooseAgent } from "./agent-commands.js";
 import { commandCallbackData } from "./command-callback.schema.js";
 import { callOrSay, type CommandContext, type PressContext } from "./command-context.js";
+import { blankLine, looked, type ReplyLine } from "./reply-lines.js";
 
 type ModelList = ResultOf<"model/list">;
 
@@ -24,19 +25,25 @@ function currentOf(list: ModelList, role: "main" | "fast"): string | undefined {
   return list.items.find((item) => item.role === role && item.current === true)?.model;
 }
 
-function aiReply(context: CommandContext, list: ModelList): string {
-  const { words } = context;
-  const none = words("cmd.ai.none");
+// The models in use, each in bold, and how the buttons pick one, in italics.
+function aiReply(context: CommandContext, list: ModelList): readonly ReplyLine[] {
+  const none = context.words("cmd.ai.none");
   return [
-    words("cmd.ai.main", { model: currentOf(list, "main") ?? none }),
-    words("cmd.ai.fast", { model: currentOf(list, "fast") ?? none }),
-    words("cmd.ai.tapToPick"),
-  ].join("\n");
+    looked(context.line("cmd.ai.main", { model: currentOf(list, "main") ?? none }), "strong"),
+    looked(context.line("cmd.ai.fast", { model: currentOf(list, "fast") ?? none }), "strong"),
+    blankLine,
+    looked(context.line("cmd.ai.tapToPick"), "note"),
+  ];
 }
 
-function aiButtons(list: ModelList): ButtonRows {
+// A button for each configured model, the main model in use marked as now.
+function aiButtons(context: CommandContext, list: ModelList): ButtonRows {
+  const main = currentOf(list, "main");
   return distinctModels(list).map((model) => [
-    { text: model, data: commandCallbackData({ kind: "model", digest: modelDigest(model) }) },
+    {
+      text: model === main ? context.words("cmd.ai.chosen", { model }) : model,
+      data: commandCallbackData({ kind: "model", digest: modelDigest(model) }),
+    },
   ]);
 }
 
@@ -57,7 +64,7 @@ export async function runAi(context: CommandContext): Promise<void> {
     await context.say(context.words("cmd.ai.noModels"));
     return;
   }
-  await context.say(aiReply(context, list), { buttons: aiButtons(list) });
+  await context.sayLines(aiReply(context, list), { buttons: aiButtons(context, list) });
 }
 
 /**
@@ -83,6 +90,6 @@ export async function runPickModel(context: PressContext, digest: string): Promi
     await context.answer();
     return;
   }
-  await context.edit(aiReply(context, set), aiButtons(set));
+  await context.editLines(aiReply(context, set), aiButtons(context, set));
   await context.answer(context.words("cmd.ai.set", { model }));
 }

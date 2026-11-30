@@ -56,7 +56,12 @@ describe("the fast commands in Chinese", () => {
     await bot.send("/orders");
     await bot.send("/balance");
     expect(bot.texts()).toStrictEqual([
-      "止损 · 卖出 PEPE（0x6982…1933） · 价格为 $550.00 · 成交 0 次 · 2026年10月10日 09:30:00 到期",
+      [
+        "1 个进行中的自动订单",
+        "",
+        `止损 · 卖出 PEPE（0x6982…1933） · ${alarm} 实盘`,
+        "价格为 $550.00 · 成交 0 次 · 2026年10月10日 09:30:00 到期",
+      ].join("\n"),
       [
         `main · ${alarm} 实盘 · $0.00`,
         "  2 PEPE（0x6982…1933） · 暂无价格",
@@ -87,7 +92,12 @@ describe("the fast commands in Chinese", () => {
     );
     await bot.send("/orders");
     expect(bot.texts()).toStrictEqual([
-      "跟单 · 跟单 0x0000…00d1，每笔买入最多 $20.00 · 成交 0 次 · 2026年10月10日 09:30:00 到期",
+      [
+        "1 个进行中的自动订单",
+        "",
+        `跟单 · ${alarm} 实盘`,
+        "跟单 0x0000…00d1，每笔买入最多 $20.00 · 成交 0 次 · 2026年10月10日 09:30:00 到期",
+      ].join("\n"),
     ]);
   });
 

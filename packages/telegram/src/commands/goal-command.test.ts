@@ -72,12 +72,18 @@ describe("the goal command", () => {
         "Goal turns: 2 of at most 50.",
         "Spent: $0.25.",
         "Goal paused. /goal resume continues it.",
+        "",
         "/goal pause, /goal resume, /goal clear",
         "",
         "Progress note",
         "1 of 3 found.",
         "1. Scan (in progress)",
       ].join("\n"),
+    ]);
+    expect(bot.marks(0)).toStrictEqual([
+      ["bold", "Goal (paused): Find three tokens"],
+      ["italic", "/goal pause, /goal resume, /goal clear"],
+      ["bold", "Progress note"],
     ]);
   });
 

@@ -324,7 +324,12 @@ describe("the fast commands' replies", () => {
     await bot.send("/orders");
     await bot.send("/balance");
     expect(bot.texts()).toStrictEqual([
-      "Stop-loss · sell PEPE (0x6982…1933) · at $550.00 · 0 fills · ends Oct 10, 2026, 09:30:00",
+      [
+        "1 active auto order",
+        "",
+        `Stop-loss · sell PEPE (0x6982…1933) · ${icons.live} Live`,
+        "at $550.00 · 0 fills · ends Oct 10, 2026, 09:30:00",
+      ].join("\n"),
       [
         `main · ${icons.live} Live · $0.00`,
         "  2 PEPE (0x6982…1933) · no price now",
@@ -344,7 +349,16 @@ describe("the fast commands' replies", () => {
     await empty.send("/orders");
     expect(empty.texts()).toStrictEqual(["No active auto orders."]);
     expect(bot.texts()).toStrictEqual([
-      "Stop-loss · sell FAKE · at $550.00 · 0 fills · ends Oct 10, 2026, 09:30:00",
+      [
+        "1 active auto order",
+        "",
+        `Stop-loss · sell FAKE · ${icons.live} Live`,
+        "at $550.00 · 0 fills · ends Oct 10, 2026, 09:30:00",
+      ].join("\n"),
+    ]);
+    expect(bot.marks(0)).toStrictEqual([
+      ["bold", "1 active auto order"],
+      ["bold", `Stop-loss · sell FAKE · ${icons.live} Live`],
     ]);
     const views = [
       [
@@ -374,11 +388,12 @@ describe("the fast commands' replies", () => {
     });
     await bot.send("/orders");
     const ends = "0 fills · ends Oct 10, 2026, 09:30:00";
-    expect(bot.texts()[0]?.split("\n")).toStrictEqual([
-      `Limit order · buy FAKE · at or below $500.00 · ${ends}`,
-      `Trailing stop · sell FAKE · 5.00% from the best price · ${ends}`,
-      `DCA · buy FAKE · on the schedule 0 9 * * 1 · ${ends}`,
-      `Copy trade · copying 0x0000…00d1 at up to $20.00 a buy · ${ends}`,
+    expect(bot.texts()[0]?.split("\n\n")).toStrictEqual([
+      "4 active auto orders",
+      `Limit order · buy FAKE · ${icons.live} Live\nat or below $500.00 · ${ends}`,
+      `Trailing stop · sell FAKE · ${icons.live} Live\n5.00% from the best price · ${ends}`,
+      `DCA · buy FAKE · ${icons.live} Live\non the schedule 0 9 * * 1 · ${ends}`,
+      `Copy trade · ${icons.live} Live\ncopying 0x0000…00d1 at up to $20.00 a buy · ${ends}`,
     ]);
   });
 
@@ -512,7 +527,7 @@ describe("the fast commands' replies", () => {
     ]);
   });
 
-  it("names no agent with none or several, and points to /use", async () => {
+  it("names no agent with none, names each of several, and points to /use", async () => {
     const none = await startCommandBot({
       ...served,
       "engine/status": async () => Promise.resolve(ok({ ...status, agents: [] })),
@@ -534,7 +549,7 @@ describe("the fast commands' replies", () => {
     await several.send("/paper");
     expect([...none.texts(), ...several.texts()]).toStrictEqual([
       "binference has no agent yet. Run binference init on the machine to make one.",
-      `binference has 2 agents: ${agent}, ${second}. Pick the one this chat talks to with /use and its name; /agents lists them.`,
+      "binference has 2 agents: main, scout. Pick the one this chat talks to with /use and its name; /agents lists them.",
     ]);
   });
 

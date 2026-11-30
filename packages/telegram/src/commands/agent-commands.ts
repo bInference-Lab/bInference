@@ -23,7 +23,7 @@ type AgentStatus = ResultOf<"engine/status">["agents"][number];
 /**
  * The agent a command or a chat message is for: the one `/use` picked while it is not archived,
  * else the only agent that is not archived (decision 0204). With none, or several and no pick, it
- * says why, and how to pick one, and answers `undefined`.
+ * says why, naming each agent by its name, and how to pick one, and answers `undefined`.
  */
 export async function chooseAgent(context: CallContext): Promise<AgentStatus | undefined> {
   const status = await callOrSay(context, "engine/status", {});
@@ -37,11 +37,12 @@ export async function chooseAgent(context: CallContext): Promise<AgentStatus | u
   if (chosen !== undefined || (only !== undefined && agents.length === 1)) {
     return chosen ?? only;
   }
-  const ids = agents.map((agent) => agent.id).join(", ");
+  const names = await agentNames(context);
+  const named = agents.map((agent) => names.get(agent.id) ?? agent.id).join(", ");
   await context.sayLines([
     only === undefined
       ? context.line("cmd.agent.none")
-      : context.line("cmd.agent.several", { count: agents.length, agents: ids }),
+      : context.line("cmd.agent.several", { count: agents.length, agents: named }),
   ]);
   return undefined;
 }

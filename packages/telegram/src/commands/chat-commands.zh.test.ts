@@ -58,7 +58,7 @@ describe("the agent and chat commands in Chinese", () => {
     const bot = await startCommandBot(handlers, { locale: "zh" });
     await bot.send("/ai");
     expect(bot.texts()).toStrictEqual([
-      "主模型：router/large\n快速模型：未设置\n点按一个模型，从下一条消息起将它用作主模型。你选择的模型会一直使用，不切换备用模型；点按 config 中的主模型即可恢复备用模型。",
+      "主模型：router/large\n快速模型：未设置\n\n点按一个模型，从下一条消息起将它用作主模型。你选择的模型会一直使用，不切换备用模型；点按 config 中的主模型即可恢复备用模型。",
     ]);
   });
 });

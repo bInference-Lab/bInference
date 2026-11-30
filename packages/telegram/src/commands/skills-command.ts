@@ -9,6 +9,7 @@ import type { ButtonRows } from "../ingress/bot-calls.js";
 import { chooseAgent } from "./agent-commands.js";
 import { commandCallbackData } from "./command-callback.schema.js";
 import { callOrSay, type CommandContext, type PressContext } from "./command-context.js";
+import { blankLine, looked, type ReplyLine, textLine } from "./reply-lines.js";
 import { type SkillChoice, waitingDigest } from "./skill-callback.js";
 
 type SkillListed = ResultOf<"skill/list">["items"][number];
@@ -41,36 +42,42 @@ function changedLines(detail: SkillProposalDetail): {
   return { lines, cut: detail.diffCut || lines.length < changed.length };
 }
 
-// The agent's line on why it proposes the skill, when it gave one.
-function whyLines(context: CommandContext, detail: SkillProposalDetail): readonly string[] {
+// The agent's line on why it proposes the skill, in italics, when it gave one.
+function whyLines(context: CommandContext, detail: SkillProposalDetail): readonly ReplyLine[] {
   if (detail.purpose === undefined) {
     return [];
   }
   const purpose = displayOutsideText(detail.purpose, lineChars);
-  return [context.words("cmd.skills.purpose", { purpose })];
+  return [looked(context.line("cmd.skills.purpose", { purpose }), "note")];
 }
 
-function proposalText(context: CommandContext, detail: SkillProposalDetail): string {
-  const { kind, name, findings, proposal } = detail;
+// What the scan found, in a quote, since it keeps the skill from being applied.
+function foundLines(context: CommandContext, detail: SkillProposalDetail): readonly ReplyLine[] {
+  if (detail.findings.length === 0) {
+    return [];
+  }
+  const found = detail.findings.map(({ file, line, code }) =>
+    context.line("cmd.skills.finding", { file: displayOutsideText(file, 120), line, code }),
+  );
+  return [context.line("cmd.skills.blocked"), ...found].map((each) => looked(each, "quote"));
+}
+
+// The proposal under its name in bold, why, what the scan found, then its changes in a code block.
+function proposalLines(context: CommandContext, detail: SkillProposalDetail): readonly ReplyLine[] {
+  const { kind, name, proposal } = detail;
   const description = displayOutsideText(detail.description, lineChars);
-  const proposed = context.words("cmd.skills.proposal", { kind, name, description });
-  const head = [proposed, ...whyLines(context, detail)].join("\n");
-  const found =
-    findings.length === 0
-      ? []
-      : [
-          context.words("cmd.skills.blocked"),
-          ...findings.map(({ file, line, code }) =>
-            context.words("cmd.skills.finding", {
-              file: displayOutsideText(file, 120),
-              line,
-              code,
-            }),
-          ),
-        ];
   const diff = changedLines(detail);
-  const cut = diff.cut ? [context.words("cmd.skills.cut", { proposal })] : [];
-  return [head, ...found, "", context.words("cmd.skills.diff"), ...diff.lines, ...cut].join("\n");
+  const cut = diff.cut ? [looked(context.line("cmd.skills.cut", { proposal }), "note")] : [];
+  return [
+    context.heading("cmd.skills.proposal", { kind, name }),
+    textLine(description),
+    ...whyLines(context, detail),
+    ...foundLines(context, detail),
+    blankLine,
+    context.heading("cmd.skills.diff"),
+    ...diff.lines.map((line) => textLine(line, "code")),
+    ...cut,
+  ];
 }
 
 function proposalButtons(context: CommandContext, detail: SkillProposalDetail): ButtonRows {
@@ -93,10 +100,11 @@ async function sayWaiting(
   skill: SkillListed,
 ): Promise<void> {
   const location = skill.location ?? skill.name;
-  const text = context.words("cmd.skills.waiting", { name: skill.name, location });
+  const text = context.line("cmd.skills.waiting", { name: skill.name, location });
   const digest = waitingDigest({ agent, name: skill.name, hash: skill.hash });
   const data = commandCallbackData({ kind: "skill", choice: { act: "accept", digest } });
-  await context.say(text, { buttons: [[{ text: context.words("cmd.skills.accept"), data }]] });
+  const buttons = [[{ text: context.words("cmd.skills.accept"), data }]];
+  await context.sayLines([text], { buttons });
 }
 
 // The agent's pending proposals and waiting skills, or `undefined` once a refusal was said.
@@ -137,7 +145,7 @@ export async function runSkills(context: CommandContext): Promise<void> {
     const detail = await callOrSay(context, "skillProposal/get", { proposal: view.proposal });
     if (detail !== undefined) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- as above
-      await context.say(proposalText(context, detail), {
+      await context.sayLines(proposalLines(context, detail), {
         buttons: proposalButtons(context, detail),
       });
     }

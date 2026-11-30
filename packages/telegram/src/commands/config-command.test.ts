@@ -57,7 +57,13 @@ describe("the /config command in Telegram", () => {
     await bot.send("/config logging");
     expect(asked).toStrictEqual([{ path: "logging" }]);
     expect(bot.texts()).toStrictEqual([
-      'logging:\n{\n  "level": "info"\n}\n\nlogging.level takes a level. How much it logs.',
+      'logging\n{\n  "level": "info"\n}\n\nWhat each setting takes\nlogging.level takes a level. How much it logs.',
+    ]);
+    expect(bot.marks(0)).toStrictEqual([
+      ["bold", "logging"],
+      ["pre", '{\n  "level": "info"\n}'],
+      ["bold", "What each setting takes"],
+      ["code", "logging.level"],
     ]);
   });
 

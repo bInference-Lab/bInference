@@ -15,6 +15,20 @@ export interface ReplyLine {
 /** An empty line, which sets one part of a reply apart from the next. */
 export const blankLine: ReplyLine = { pieces: [] };
 
+/** A line shown with another look, such as its values in bold or as a quote. */
+export function looked(line: ReplyLine, look: LineLook): ReplyLine {
+  return { pieces: line.pieces, look };
+}
+
+/**
+ * A line of text written elsewhere, such as a goal's line or a line of JSON, as one value: it
+ * shows as its text, never as markup, and backticks in it stay backticks.
+ */
+export function textLine(text: string, look?: LineLook): ReplyLine {
+  const piece: RunPiece = { kind: "value", name: "text", text };
+  return look === undefined ? { pieces: [piece] } : { pieces: [piece], look };
+}
+
 /**
  * A reply's lines as Telegram shows them (decision 0475): each drawn by `piece-runs.ts`, so words
  * between backticks show in `code`, an address in `code`, and a value never becomes markup from
