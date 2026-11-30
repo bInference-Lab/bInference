@@ -93,9 +93,13 @@ function decidePost(post: ChatPost, facts: UpdateFacts): UpdateAction {
   if (facts.isRedacted) {
     return { kind: "deleteSecret", messageId: post.messageId, target: targetOf(post, person) };
   }
-  return startCodeOf(post) === undefined
-    ? { kind: "deliver", update: post }
-    : { kind: "welcome", target: targetOf(post, person) };
+  // The owner's `/start`, with a code or without, as Telegram sends it when the chat is opened
+  // again, is answered with the welcome and never reaches the agent.
+  const text = typedTextOf(post);
+  const isStart = text !== undefined && (isBareStart(text) || startCodeIn(text) !== undefined);
+  return isStart
+    ? { kind: "welcome", target: targetOf(post, person) }
+    : { kind: "deliver", update: post };
 }
 
 function decidePress(press: ButtonPress, facts: UpdateFacts): UpdateAction {
@@ -113,8 +117,9 @@ function decidePress(press: ButtonPress, facts: UpdateFacts): UpdateAction {
  * Decides what to do with a stored update. Only the owner's numeric id counts, only in the owner's
  * private chat: groups, channels, bots and every other person are ignored, except that a typed
  * `/start <code>` from them is a pairing, which a valid code wins in the owner's place, and a typed
- * `/start` alone, while the bot has no owner, is answered with how to pair. The owner's message
- * that held a secret is deleted with a warning and never handed on.
+ * `/start` alone, while the bot has no owner, is answered with how to pair. The owner's own
+ * `/start` is answered with the welcome. The owner's message that held a secret is deleted with a
+ * warning and never handed on.
  */
 export function decideUpdate(facts: UpdateFacts): UpdateAction {
   const { update } = facts;

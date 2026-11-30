@@ -374,6 +374,27 @@ describe("the Telegram ingress", () => {
     ]);
   });
 
+  it("welcomes the owner's own Start again and hands it to no agent", async () => {
+    const context = await setUp({ owner: ownerId });
+    await context.receive(
+      textUpdate({ updateId: 28, from: ownerId, text: "/start" }),
+      textUpdate({ updateId: 29, from: ownerId, text: "/start@binference_test_bot" }),
+      textUpdate({ updateId: 30, from: ownerId, text: "/start", isForwarded: true }),
+    );
+    expect(context.botApi.sent().map((sent) => sent.text)).toStrictEqual([
+      messages.en["telegram.paired"],
+      messages.en["telegram.paired"],
+    ]);
+    expect(context.botApi.messages()[0]?.buttons).toStrictEqual([
+      [
+        { text: "Status", data: "bnf1:g:status" },
+        { text: "Wallet", data: "bnf1:g:wallet" },
+        { text: "Help", data: "bnf1:g:help" },
+      ],
+    ]);
+    expect(context.delivered.map((update) => update.updateId)).toStrictEqual([30]);
+  });
+
   it("refuses an unknown, expired or used start code and binds nobody", async () => {
     const context = await setUp();
     const code = await startCode(context);
