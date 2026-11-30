@@ -3,8 +3,8 @@ import type { Api } from "grammy";
 import { callBotApi } from "../api/call-bot-api.js";
 import type { PollWatch } from "./poll-watch.js";
 
-/** How long a conflict may last before polling stops, as with another engine on the token. */
-export const conflictGiveUpMs = 120_000;
+// How long a conflict may last before polling stops, as with another engine on the token.
+const conflictGiveUpMs = 120_000;
 
 /** What polling does about one conflict after another. */
 export interface PollConflicts {

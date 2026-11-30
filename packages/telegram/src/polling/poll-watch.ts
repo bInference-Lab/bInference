@@ -1,7 +1,7 @@
 import type { Clock, LogFields, Logger } from "@binference/core";
 
-/** How long polling may go without a sign of life before the poller starts it again. */
-export const pollStallMs = 120_000;
+// How long polling may go without a sign of life before the poller starts it again.
+const pollStallMs = 120_000;
 const checkEveryMs = 30_000;
 
 /** Watches one bot's polling for a stall, and logs each kind of trouble once until it ends. */
