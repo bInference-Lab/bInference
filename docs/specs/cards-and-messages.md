@@ -77,14 +77,15 @@ names the keys and fixes the wording.
 | ------------ | ------------ | ---------- |
 | Confirm      | ✅ Confirm   | ✅ 确认    |
 | Cancel       | ❌ Cancel    | ❌ 取消    |
-| Details      | Details      | 详情       |
 | Open console | Open console | 打开控制台 |
 
 - In Telegram a card's Confirm shows green (`style: "success"`) and its Cancel red
   (`style: "danger"`), also when Cancel stands alone ([decision 0473](../DECISIONS.md#d0473)).
+- A card has two buttons, Confirm and Cancel; it shows every term on its face, so it has no
+  Details button ([decision 0481](../DECISIONS.md#d0481)).
 - Callback data: `bnf1:<kind>:<decision>:<ref>`, at most 64 bytes. `kind` is `c` (card); `decision`
-  is `y` (confirm), `n` (cancel) or `d` (details); `ref` is a random 12-byte base64url reference
-  stored with the card version, never an id the presser could guess.
+  is `y` (confirm) or `n` (cancel); `ref` is a random 12-byte base64url reference stored with the
+  card version, never an id the presser could guess.
 - A `/limits` button carries `bnf1:t:h:<limit>`: it halves the limit its field names
   (`perTradeUsdMicros`, `rollingDayUsdMicros`, `slippageRegistryBps` or `slippageOtherBps`) for the
   only agent. It names no id: a press can only make the owner's own limit stricter. A `/lang`
@@ -191,7 +192,7 @@ Fees: network ≈ <$0.01 · private send
 Check: ✅ you receive 313.95 USDT in the simulation · ✅ USDT verified
 Agent says: "Taking profit as you asked at $625"
 Expires at 14:32:05
-[ ✅ Confirm ]  [ ❌ Cancel ]  [ Details ]
+[ ✅ Confirm ]  [ ❌ Cancel ]
 ```
 
 中文:
@@ -204,7 +205,7 @@ Expires at 14:32:05
 检查：✅ 模拟中你将收到 313.95 USDT · ✅ USDT 已验证
 Agent 说明：“按你的要求在 $625 止盈”
 过期时间 14:32:05
-[ ✅ 确认 ]  [ ❌ 取消 ]  [ 详情 ]
+[ ✅ 确认 ]  [ ❌ 取消 ]
 ```
 
 <a id="section-3-3"></a>
@@ -714,7 +715,7 @@ destination chain's explorer, or `receipt.bridgeRefunded`. A webhook rule's card
 `receipt.webhookRuleActive` once its rule is active, and `receipt.orderUnstarted` if the rule
 ended before the tap.
 
-These kinds add no button: their cards use Confirm, Cancel and Details, and their press answers are
+These kinds add no button: their cards use Confirm and Cancel, and their press answers are
 section 2's. Every press answer goes through the cutter at Telegram's 200 characters, and the
 table tests render the longest card of each kind, a bridge to a Solana address among them, in
 both languages.

@@ -280,7 +280,7 @@ describe("the Telegram cards", () => {
   it.each([
     ["data no card button carries", "hello", ownerId],
     ["a decision no button has", `bnf1:c:x:${ref}`, ownerId],
-    ["a Details press, which no card draws yet", `bnf1:c:d:${ref}`, ownerId],
+    ["a details decision no card carries", `bnf1:c:d:${ref}`, ownerId],
     ["a reference no card has", "bnf1:c:y:ZZZZZZZZZZZZZZZZ", ownerId],
     ["the real button pressed by someone else", confirmData, strangerId],
   ])("do nothing for a forged press: %s", async (_name, data, from) => {

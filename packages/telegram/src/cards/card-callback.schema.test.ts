@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cardCallbackData, cardCallbackSchema, type CardDecision } from "./card-callback.schema.js";
 
 const ref = "q3Zr_x9-AbCdEfGh";
-const decisions: readonly CardDecision[] = ["confirm", "deny", "details"];
+const decisions: readonly CardDecision[] = ["confirm", "deny"];
 const refs = fc
   .uint8Array({ minLength: 12, maxLength: 12 })
   .map((bytes) => Buffer.from(bytes).toString("base64url"));
@@ -27,7 +27,6 @@ describe("card callback data", () => {
     expect(decisions.map((decision) => cardCallbackData({ decision, ref }))).toStrictEqual([
       `bnf1:c:y:${ref}`,
       `bnf1:c:n:${ref}`,
-      `bnf1:c:d:${ref}`,
     ]);
   });
 
@@ -45,6 +44,7 @@ describe("card callback data", () => {
     ["another prefix", `bnf2:c:y:${ref}`],
     ["another kind", `bnf1:o:y:${ref}`],
     ["another decision", `bnf1:c:x:${ref}`],
+    ["the details decision no card carries", `bnf1:c:d:${ref}`],
     ["a short reference", "bnf1:c:y:q3Zr_x9-AbCdEfG"],
     ["a long reference", `bnf1:c:y:${ref}A`],
     ["a reference outside base64url", "bnf1:c:y:q3Zr/x9+AbCdEfGh"],

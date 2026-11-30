@@ -261,7 +261,7 @@ async function answerPress(context: CardsContext, pressed: Pressed, call: Call):
 
 async function press(context: CardsContext, pressed: ButtonPress, call: Call): Promise<void> {
   const callback = cardCallbackSchema.safeParse(pressed.data ?? "");
-  if (!callback.success || callback.data.decision === "details") {
+  if (!callback.success) {
     return;
   }
   const { ref, decision } = callback.data;

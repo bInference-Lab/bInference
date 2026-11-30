@@ -1,8 +1,8 @@
 import { BinferenceError } from "@binference/core";
 import { z } from "zod";
 
-/** What a card button asks for: Confirm, Cancel or Details. */
-export type CardDecision = "confirm" | "deny" | "details";
+/** What a card button asks for: Confirm or Cancel (decision 0481). */
+export type CardDecision = "confirm" | "deny";
 
 /** A card button's callback, as its data carries it (spec 4, section 2). */
 export interface CardCallback {
@@ -11,10 +11,9 @@ export interface CardCallback {
   readonly ref: string;
 }
 
-const codes: Readonly<Record<CardDecision, string>> = { confirm: "y", deny: "n", details: "d" };
-const decisions: Readonly<Record<string, CardDecision>> = { y: "confirm", n: "deny", d: "details" };
+const codes: Readonly<Record<CardDecision, string>> = { confirm: "y", deny: "n" };
 const refPattern = /^[\w-]{16}$/;
-const dataPattern = /^bnf1:c:([ynd]):([\w-]{16})$/;
+const dataPattern = /^bnf1:c:([yn]):([\w-]{16})$/;
 
 /**
  * The callback data of a card button: `bnf1:c:<decision>:<ref>`, 25 bytes, within Telegram's 64.
@@ -36,8 +35,8 @@ export function cardCallbackData(callback: CardCallback): string {
  */
 export const cardCallbackSchema: z.ZodType<CardCallback, string> = z
   .string()
-  .regex(dataPattern, { message: "Expected bnf1:c:<y|n|d>:<12 bytes in base64url>." })
+  .regex(dataPattern, { message: "Expected bnf1:c:<y|n>:<12 bytes in base64url>." })
   .transform((data): CardCallback => {
     const [, code = "", ref = ""] = dataPattern.exec(data) ?? [];
-    return { decision: decisions[code] ?? "details", ref };
+    return { decision: code === "y" ? "confirm" : "deny", ref };
   });

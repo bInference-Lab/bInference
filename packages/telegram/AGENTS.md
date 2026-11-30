@@ -176,7 +176,7 @@ Rules for this package:
   numeric Telegram id; the owner's Start is the one proposal the chat makes (decision 0285). The
   draft's words are outside text: every line is drawn with the engine's `cardLineText`, then
   escaped whole.
-- Card buttons carry `bnf1:c:<y|n|d>:<ref>`, and only `cardCallbackSchema` reads it. Any other data
+- Card buttons carry `bnf1:c:<y|n>:<ref>`, and only `cardCallbackSchema` reads it. Any other data
   does nothing. The engine checks the presser and stores the answer through `CardAnswers`; the
   press is answered only after `answer` resolves.
 - Every Bot API request goes out through binference's outbound HTTP, the `Http` port, so it names
