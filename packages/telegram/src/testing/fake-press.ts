@@ -20,7 +20,7 @@ export interface FakePress {
 const pressBase = 9000;
 
 // A message's buttons as Telegram sends them back with a press: its `reply_markup`, none without
-// buttons.
+// buttons; and its topic thread, when it sits in one.
 function markupOf(message: FakeMessage | undefined): Readonly<Record<string, JsonValue>> {
   const rows = (message?.buttons ?? []).map((row) =>
     row.map(({ text, data, webApp, style }) => ({
@@ -30,7 +30,8 @@ function markupOf(message: FakeMessage | undefined): Readonly<Record<string, Jso
       ...(style === undefined ? {} : { style }),
     })),
   );
-  return rows.length === 0 ? {} : { reply_markup: { inline_keyboard: rows } };
+  const thread = message?.threadId === undefined ? {} : { message_thread_id: message.threadId };
+  return rows.length === 0 ? thread : { ...thread, reply_markup: { inline_keyboard: rows } };
 }
 
 /**

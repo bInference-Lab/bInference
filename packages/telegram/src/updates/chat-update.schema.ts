@@ -56,6 +56,8 @@ export interface ButtonPress {
   readonly chatId?: number;
   readonly chatType?: string;
   readonly messageId?: number;
+  /** The topic thread the button's message sits in, where a reply to the press goes. */
+  readonly threadId?: number;
   /**
    * The buttons of the button's message as Telegram sends them back with the press, row by row;
    * absent when it sent none, or when a button holds neither callback data nor a Mini App, which
@@ -130,7 +132,12 @@ const rawPressSchema = z.looseObject({
   from: rawSenderSchema,
   data: z.string().optional(),
   message: z
-    .looseObject({ message_id: z.int(), chat: rawChatSchema, reply_markup: rawMarkupSchema })
+    .looseObject({
+      message_id: z.int(),
+      chat: rawChatSchema,
+      message_thread_id: z.int().optional(),
+      reply_markup: rawMarkupSchema,
+    })
     .optional(),
 });
 
@@ -239,6 +246,9 @@ function pressOf(updateId: number, raw: RawPress): ButtonPress {
           chatId: buttonMessage.chat.id,
           chatType: buttonMessage.chat.type,
           messageId: buttonMessage.message_id,
+          ...(buttonMessage.message_thread_id === undefined
+            ? {}
+            : { threadId: buttonMessage.message_thread_id }),
         }),
     ...(keyboard === undefined ? {} : { keyboard }),
   };

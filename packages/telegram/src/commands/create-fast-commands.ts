@@ -207,7 +207,9 @@ function pressContextOf(
 ): PressContext {
   const { bot } = parts;
   const { press, chatId, messageId } = pressed;
-  const asker = { target: { chatId }, senderId: press.sender.id, signal };
+  // A reply goes to the topic thread the pressed message sits in, as a command's reply does.
+  const thread = press.threadId === undefined ? {} : { threadId: press.threadId };
+  const asker = { target: { chatId, ...thread }, senderId: press.sender.id, signal };
   const context = contextOf(parts, asker);
   return {
     ...context,

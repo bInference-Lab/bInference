@@ -182,4 +182,11 @@ describe("the /status hub", () => {
     expect(bot.botApi.messages()[0]?.buttons).toHaveLength(3);
     expect(bot.botApi.answers().map((answer) => answer.text)).toStrictEqual([undefined]);
   });
+
+  it("sends a view in the topic thread the pressed status sits in", async () => {
+    const bot = await startCommandBot(rescueChanging().handlers);
+    await bot.send("/status", { threadId: 7 });
+    await pressOn(bot, "bnf1:g:balance");
+    expect(bot.botApi.sent().map((sent) => sent.threadId)).toStrictEqual([7, 7]);
+  });
 });

@@ -76,7 +76,11 @@ export interface CommandBot {
   /** Sends a text from the owner, as Telegram delivers it, and waits until it is handled. */
   send(
     text: string,
-    fixture?: { readonly isEdit?: boolean; readonly isForwarded?: boolean },
+    fixture?: {
+      readonly isEdit?: boolean;
+      readonly isForwarded?: boolean;
+      readonly threadId?: number;
+    },
   ): Promise<void>;
   /** Hands an update to the bot as Telegram delivers it. */
   receive(update: JsonValue): Promise<void>;

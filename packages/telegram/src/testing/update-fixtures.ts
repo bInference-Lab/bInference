@@ -13,6 +13,8 @@ export interface TextFixture {
   readonly messageId?: number;
   readonly chatId?: number;
   readonly chatType?: string;
+  /** The topic thread the message is posted in. */
+  readonly threadId?: number;
   readonly languageCode?: string;
   readonly isEdit?: boolean;
   readonly isForwarded?: boolean;
@@ -33,6 +35,7 @@ export function textUpdate(fixture: TextFixture): JsonValue {
     chat: { id: fixture.chatId ?? fixture.from, type: fixture.chatType ?? "private" },
     from,
     text: fixture.text,
+    ...(fixture.threadId === undefined ? {} : { message_thread_id: fixture.threadId }),
     ...(fixture.isForwarded === true ? { forward_origin: { type: "hidden_user", date: 1 } } : {}),
   };
   return fixture.isEdit === true
