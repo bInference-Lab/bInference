@@ -70,8 +70,9 @@ export interface LaunchPin {
   /** The address of the token's metadata, as the create call writes it: at most 200 characters. */
   readonly metadataUri: string;
   /**
-   * The launchpad's own handle of the pin, which the host keeps and gives back to `pinStatus`: at
-   * most 1 KiB as JSON.
+   * The launchpad's own handle of the pin, which the host keeps and gives back to `pinStatus` and
+   * the build: at most 4 KiB as JSON, room for a create call a launchpad's API signed, such as
+   * four.meme's (decision 0479).
    */
   readonly pin: JsonValue;
 }
@@ -89,6 +90,12 @@ export type PinStatus = "pending" | "pinned" | "failed";
 export interface LaunchBuildRequest extends LaunchTerms, LaunchWords {
   /** The metadata address the upload gave; absent for a launchpad that uploads nothing. */
   readonly metadataUri?: string;
+  /**
+   * The handle the upload's pin gave, kept with the launch, for a launchpad whose API answers its
+   * create call at the upload, such as four.meme's signed arguments (decision 0479); absent for a
+   * launchpad that uploads nothing.
+   */
+  readonly pin?: JsonValue;
   /**
    * The owner's picture, for a launchpad that writes it into its create call (decision 0279);
    * absent for any other.
@@ -151,6 +158,12 @@ export interface DecodedLaunch {
    * words differ from those the card shows.
    */
   readonly words?: WrittenWords;
+  /**
+   * When the call lapses, in epoch milliseconds, for a launchpad whose API signs a create call that
+   * its contracts refuse from then on, read from the call's bytes (decision 0479); absent for one
+   * whose call never lapses. The launch's card closes 20 seconds before it.
+   */
+  readonly lapsesAtMs?: number;
 }
 
 /** A picture a create call writes, by its type and the SHA-256 of its bytes. */
@@ -182,19 +195,20 @@ export const launchQuoteSchema: z.ZodType<LaunchQuote, LaunchQuoteWire> = z.stri
   settings: launchOptionValuesSchema.exactOptional(),
 });
 
-// A pin's handle is stored in the launch's quote and hashed with its terms, so it stays small.
-const pinHandleMostBytes = 1_024;
+// A pin's handle is stored in the launch's quote and hashed with its terms, so it stays small:
+// room for a create call a launchpad's API signed and its signature (decision 0479).
+const pinHandleMostBytes = 4_096;
 
 const isSmallHandle = (pin: JsonValue): boolean =>
   new TextEncoder().encode(JSON.stringify(pin)).byteLength <= pinHandleMostBytes;
 
 /**
  * Checks a launch pin: a metadata address of at most 200 characters, which a launch card shows
- * whole, and a handle of at most 1 KiB as JSON.
+ * whole, and a handle of at most 4 KiB as JSON.
  */
 export const launchPinSchema: z.ZodType<LaunchPin> = z.strictObject({
   metadataUri: z.string().min(1).max(200),
-  pin: z.json().refine(isSmallHandle, { message: "A pin's handle is over 1 KiB as JSON." }),
+  pin: z.json().refine(isSmallHandle, { message: "A pin's handle is over 4 KiB as JSON." }),
 });
 
 /** Checks a pin status. */
@@ -216,6 +230,7 @@ export interface DecodedLaunchWire {
   };
   readonly options: Readonly<Record<string, LaunchOptionValue>>;
   readonly words?: WrittenWords;
+  readonly lapsesAtMs?: number;
 }
 
 /** Decodes a decoded launch from JSON, and encodes it back with `z.encode`. */
@@ -236,4 +251,5 @@ export const decodedLaunchSchema: z.ZodType<DecodedLaunch, DecodedLaunchWire> = 
     .exactOptional(),
   options: launchOptionValuesSchema,
   words: writtenWordsSchema.exactOptional(),
+  lapsesAtMs: z.int().positive().exactOptional(),
 });

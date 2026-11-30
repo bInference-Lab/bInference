@@ -22,6 +22,11 @@ import {
 // - `sellToken(origin, token, amount, minFunds, feeRate, feeRecipient)`: sells a whole-gwei amount
 //   (`GW` otherwise), pays the caller, and reverts `Slippage` while the curve's gross price, before
 //   the fee and any tax, is below `minFunds`. The venue builds it with no router fee.
+// - `createToken(args, signature)`: makes a token from the arguments four.meme's API signed for the
+//   calling wallet, within 90 seconds of signing them, and buys its first buy for the caller from
+//   the call's value. `_launchFee()` is its fee and `_tradingFeeRate()` the curve's trading fee in
+//   basis points; `_templates(index)` names the asset a raise trades against first. The last three
+//   are TokenManager2's own reads, which its implementation declares but the lite ABI leaves out.
 const managerAbi = parseAbi([
   "struct TokenInfo { address base; address quote; uint256 template; uint256 totalSupply; uint256 maxOffers; uint256 maxRaising; uint256 launchTime; uint256 offers; uint256 funds; uint256 lastPrice; uint256 K; uint256 T; uint256 status; }",
   "struct TokenInfoEx1 { uint256 launchFee; uint256 pcFee; uint256 feeSetting; uint256 blockNumber; uint256 extraFee; }",
@@ -29,6 +34,10 @@ const managerAbi = parseAbi([
   "function _tokenInfoEx1s(address token) view returns (TokenInfoEx1 info)",
   "function buyTokenAMAP(address token, uint256 funds, uint256 minAmount) payable",
   "function sellToken(uint256 origin, address token, uint256 amount, uint256 minFunds, uint256 feeRate, address feeRecipient)",
+  "function createToken(bytes args, bytes signature) payable",
+  "function _launchFee() view returns (uint256)",
+  "function _tradingFeeRate() view returns (uint256)",
+  "function _templates(uint256 index) view returns (address quote, uint256, uint256, uint256, uint256, uint256)",
 ]);
 
 /** What TokenManager2 keeps of a token that tells how it trades. */
@@ -62,6 +71,61 @@ export const tradeFunctionsJson: { readonly buy: JsonValue; readonly sell: JsonV
   buy: callAbiJson(getAbiItem({ abi: managerAbi, name: "buyTokenAMAP" })),
   sell: callAbiJson(getAbiItem({ abi: managerAbi, name: "sellToken" })),
 };
+
+/** TokenManager2's `createToken`, the venue's create call, as JSON ABI. */
+export const createFunctionJson: JsonValue = callAbiJson(
+  getAbiItem({ abi: managerAbi, name: "createToken" }),
+);
+
+/** A create call: the arguments four.meme's API signed, and its signature. */
+export interface CreateCall {
+  readonly args: Hex;
+  readonly signature: Hex;
+}
+
+/** The calldata of `createToken(args, signature)`. */
+export function createCallData(call: CreateCall): Hex {
+  const args = [call.args, call.signature] as const;
+  return encodeFunctionData({ abi: managerAbi, functionName: "createToken", args });
+}
+
+/** Reads a create call from calldata; any other function is undefined. */
+export function createCallOf(data: Hex): CreateCall | undefined {
+  const decoded = decodeCall(managerAbi, data);
+  if (!decoded.ok || decoded.value.functionName !== "createToken") {
+    return undefined;
+  }
+  const [args, signature] = decoded.value.args;
+  return { args, signature };
+}
+
+/** The calldata of TokenManager2's `_launchFee()` and `_tradingFeeRate()`. */
+export const launchRateCallData: { readonly fee: Hex; readonly tradingFee: Hex } = {
+  fee: encodeFunctionData({ abi: managerAbi, functionName: "_launchFee" }),
+  tradingFee: encodeFunctionData({ abi: managerAbi, functionName: "_tradingFeeRate" }),
+};
+
+/** Reads `_launchFee()`'s answer; one outside its shape throws. */
+export function launchFeeOf(data: Hex): bigint {
+  return decodeFunctionResult({ abi: managerAbi, functionName: "_launchFee", data });
+}
+
+/** Reads `_tradingFeeRate()`'s answer, in basis points; one outside its shape throws. */
+export function tradingFeeRateOf(data: Hex): bigint {
+  return decodeFunctionResult({ abi: managerAbi, functionName: "_tradingFeeRate", data });
+}
+
+/** The calldata of `_templates(index)`. */
+export function templateCallData(index: number): Hex {
+  const args = [BigInt(index)] as const;
+  return encodeFunctionData({ abi: managerAbi, functionName: "_templates", args });
+}
+
+/** Reads the asset a template raises, its first word; one outside its shape throws. */
+export function templateQuoteOf(data: Hex): Address {
+  const [quote] = decodeFunctionResult({ abi: managerAbi, functionName: "_templates", data });
+  return quote;
+}
 
 /** The calldata of `_tokenInfos(token)`. */
 export function tokenTermsCallData(token: Address): Hex {

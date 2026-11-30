@@ -125,10 +125,11 @@ const expected: Readonly<Record<string, string>> = {
   "notice.bridgeKeyNeeded": `${warning} 平台 fake-cross 现在只在收到有效的 API 密钥时才告知跨链进度。设置之前，binference 无法得知你的跨链何时到账，2 小时后仍未到账的每笔跨链都会通知你。请在 config.json5 中把 venues.keys.fake-cross 设为 fake-cross 控制面板中的密钥，然后重启 binference。`,
   "notice.rescueNotBridged":
     "main 的钱包不会跨链到你在 Base 上的紧急转出地址 0x9F3c…41aB：它在那里或在本链上有合约代码，因此那里的同一地址可能不属于你。要跨链到那里，请用你的所有者密钥在地址簿中保存一个你在 Base 上控制的地址。",
-  "notice.launchStopped": `${warning} MCAT 在 pad 的发射已停止：发射台未在 5 分钟内固定其图片和文字。未签名任何内容，但其图片和文字可能已在发射台公开。如仍需要，请重新发起发射。`,
+  "notice.launchStopped": `${warning} MCAT 在 pad 的发射已停止：发射台的签名会在你确认前失效，因此未签名任何交易，但它可能已收下图片。请重新开始发射，新卡片会留出约一分钟。`,
   "notice.stepUnsent": `${warning} 一笔交易中途停止：前面的步骤已上链，但后面的步骤从未签名。请检查钱包。`,
   "notice.launchNotSigned": `${warning} MCAT 在 pad 的发射在你确认后停止：binference 在签名发射之前停止了，停止后也不会再签名。没有创建代币，也没有发送任何交易。其图片和文字可能已在发射台公开。如仍需要，请重新发起发射。`,
-  "notice.launchStepUnsent": `${warning} MCAT 在 pad 的发射中途停止：其授权已上链，但 binference 在签名创建调用之前停止了，停止后也不会再签名。没有创建代币。在新的发射重新设置该授权之前，发射台仍可从发射钱包动用 6 FAKE。其图片和文字可能已在发射台公开。如仍需要，请重新发起发射。`,
+  "notice.launchStepUnsent": `${warning} MCAT 在 pad 的发射中途停止：其授权已上链，但发射台的签名在 binference 签名创建调用之前已失效。没有创建代币。发射台仍可通过 0x5c95…762b 从发射钱包动用 6 FAKE：请让你的 Agent 撤销该授权，或由新的发射重新设置它。其图片和文字可能已在发射台公开。如仍需要，请重新发起发射。`,
+  "notice.launchApprovalLeft": `${warning} MCAT 在 pad 的发射在授权上链后于链上失败：其创建调用已回滚，因此没有创建代币。发射台仍可通过 0x5c95…762b 从发射钱包动用 6 FAKE：请让你的 Agent 撤销该授权，或由新的发射重新设置它。`,
   "notice.stepDropped": `${warning} 一笔交易长时间未上链，没有完成。没有任何资产变动，钱包已可再次使用。`,
   "notice.stepDroppedPartWay": `${warning} 一笔交易中途停止：前面的步骤已上链，但后面的步骤长时间未上链，没有完成。钱包已可再次使用。请检查钱包。`,
   "notice.droppedLanded": `${red} 一笔 binference 报告为长时间未上链的交易最终还是上链了。binference 已把它计入你的限额和持仓。请检查钱包。`,

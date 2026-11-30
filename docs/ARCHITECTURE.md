@@ -367,7 +367,7 @@ or waits for the turn to end (`after`). Cancelling a turn never cancels a confir
 [decision 0242](DECISIONS.md#d0242)),
 `alert_create` (price and wallet alerts, no transaction), `schedule_create`, `schedule_list` and `schedule_cancel` (model turns on a
 schedule, counted against the model budget; [section 26](#section-26)), `launch_draft` (a token
-launch on Flap, Genius.fun or Brew that only the owner starts, with Start launch in
+launch on Flap, four.meme, Genius.fun or Brew that only the owner starts, with Start launch in
 Telegram, and whose card then shows every setting; [decisions 0082](DECISIONS.md#d0082) and
 [0285](DECISIONS.md#d0285)) and `ask_owner` (a question with buttons). The read tool `launchpads`
 says where each launchpad takes a launch's picture.

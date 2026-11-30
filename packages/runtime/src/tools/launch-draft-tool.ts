@@ -29,6 +29,9 @@ const refusals: Readonly<Record<string, string>> = {
   "agent.paper_only": `${unsent} this agent is in paper mode, and a token launch is live only. Tell the owner; going live is their step.`,
   "intent.launch_wallet_missing": `${unsent} this agent has no launch wallet. Tell the owner to make one with \`binference wallet create --launch\` and fund it from outside.`,
   "intent.launch_waiting": `${unsent} another launch of this agent is under way. Wait until it is signed or ends.`,
+  "intent.launch_tax_rate": `${unsent} this launchpad takes a tax only with both a buy and a sell rate, each 1, 3, 5 or 10%, given as basis points. Give both, or neither for a token with no tax.`,
+  "intent.launch_tax_shares": `${unsent} the tax's shares must add up to 100% (10000 basis points), each a whole percent, and come only with a tax. Fix the shares, or leave them all out for a token with no tax.`,
+  "intent.launch_dividend_minimum": `${unsent} the dividend minimum comes only with a dividend share, as one digit from 1 to 9 and then 4 to 8 zeros, such as 100000. Fix it or leave it out.`,
   "protocol.bad_args": `${unsent} the terms do not fit the launchpad: a setting it does not take or that is out of bounds, words too long for its card, a first buy in another asset than the pair, a photo on a launchpad that takes a picture link, or no photo on one that takes a picture. Read launchpads and draft again.`,
 };
 

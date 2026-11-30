@@ -47,6 +47,14 @@ describe("a launch's sign-in gate", () => {
     expect(gate.failure()).toBe("sign_in_failed");
   });
 
+  it("signs one message per upload, and keeps a second as unfit, unasked", async () => {
+    const custody = signInRecording(["signed", "signed"]);
+    const gate = gateSignIn(template, custody.signIn);
+    await expect(gate.signIn("Sign in 1", live)).resolves.toStrictEqual(ok("0xsigned"));
+    await expect(gate.signIn("Sign in 2", live)).resolves.toStrictEqual(err("refused"));
+    expect([custody.asked, gate.failure()]).toStrictEqual([["Sign in 1"], "sign_in_unfit"]);
+  });
+
   it("keeps a message its template does not fit as unfit, unasked", async () => {
     const custody = signInRecording(["signed"]);
     const gate = gateSignIn(template, custody.signIn);

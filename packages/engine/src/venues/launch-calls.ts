@@ -4,6 +4,9 @@ import {
   type AssetRef,
   assetRefSchema,
   type DecodedLaunch,
+  launchBuildRefusals,
+  type LaunchBuildRefusal,
+  type LaunchBuildRefused,
   type Launcher,
   type LaunchPin,
   type LaunchPinRequest,
@@ -15,6 +18,9 @@ import {
   type LaunchQuote,
   launchQuoteSchema,
   type LaunchTerms,
+  launchUploadRefusals,
+  type LaunchUploadRefusal,
+  type LaunchUploadRefused,
   type LaunchWords,
   type RegisteredChain,
   type UsdPrice,
@@ -22,7 +28,7 @@ import {
   writtenWordsOf,
 } from "@binference/chain";
 import type { SignInTemplate } from "@binference/chain/sign-in";
-import { err, ok, type Result } from "@binference/core";
+import { err, type JsonValue, ok, type Result } from "@binference/core";
 import { z } from "zod";
 import { sha256HexOfBytes } from "../records/sha256-hex.js";
 import type { BuildMismatch } from "./build-checks.js";
@@ -62,6 +68,12 @@ export interface LaunchUpload {
   readonly quote: LaunchQuote;
   /** The metadata address the upload gave; absent for a launchpad that uploads nothing. */
   readonly metadataUri?: string;
+  /**
+   * The handle the upload's pin gave, kept with the launch, which a launchpad whose API answers its
+   * create call at the upload builds from (decision 0479); absent for a launchpad that uploads
+   * nothing.
+   */
+  readonly pin?: JsonValue;
   /**
    * The owner's picture, for a launchpad that writes it into its create call (decision 0279);
    * absent for any other.
@@ -180,17 +192,33 @@ export async function quoteLaunch(
   return ok(settings.length === 0 ? rest : { ...rest, settings: valuesOf(settings) });
 }
 
+const refusedSchema = z.strictObject({ refused: z.enum(launchUploadRefusals) });
+
+// A pin's answer: the pin, or why the launchpad's API refused the upload (decision 0477); anything
+// else is undefined.
+function pinAnswerOf(
+  answer: LaunchPin | LaunchUploadRefused,
+): Result<LaunchPin, LaunchUploadRefusal> | undefined {
+  if ("refused" in answer) {
+    const refused = refusedSchema.safeParse(answer);
+    return refused.success ? err(refused.data.refused) : undefined;
+  }
+  const pin = ownCopy(launchPinSchema, answer);
+  return pin === undefined ? undefined : ok(pin);
+}
+
 /**
  * Asks a launch's launchpad to upload and pin its words and picture. The launchpad gets its own
  * copy of the picture's bytes, so nothing it writes there changes the caller's. A launchpad with a
  * sign-in template gets the ask's sign-in, held to that template and to this call (decision
- * 0477); a refused or failed sign-in ends the upload with it, whatever the launchpad answers.
+ * 0477); a refused or failed sign-in ends the upload with it, whatever the launchpad answers. An
+ * upload the launchpad's API refused ends with the refusal it names.
  */
 export async function pinLaunch(
   context: LaunchContext,
   ask: PinAsk,
   call: VenueCallOptions,
-): Promise<Result<LaunchPin, "venue_down" | SignInFailure>> {
+): Promise<Result<LaunchPin, "venue_down" | SignInFailure | LaunchUploadRefusal>> {
   const { launcher, signIn: template } = context;
   if (launcher.pin === undefined) {
     return err("venue_down");
@@ -210,11 +238,11 @@ export async function pinLaunch(
     call,
   ).finally(() => gate?.close());
   const failure = gate?.failure();
-  const pin = answer.ok ? ownCopy(launchPinSchema, answer.value) : undefined;
+  const pin = answer.ok && answer.value !== undefined ? pinAnswerOf(answer.value) : undefined;
   if (failure !== undefined) {
     return err(failure);
   }
-  return pin === undefined ? err("venue_down") : ok(pin);
+  return pin ?? err("venue_down");
 }
 
 const buildAnswerSchema = z.object({
@@ -236,7 +264,12 @@ function writtenPictureOf(picture: UploadedPicture | undefined): Pick<LaunchBoun
 }
 
 // The terms the launch's steps must keep (decision 0235), from its context and its upload.
-function boundsOf(context: LaunchContext, upload: LaunchUpload, token: AssetRef): LaunchBounds {
+function boundsOf(
+  context: LaunchContext,
+  upload: LaunchUpload,
+  built: { readonly token: AssetRef; readonly nowMs: number },
+): LaunchBounds {
+  const { token, nowMs } = built;
   const { chain, terms } = context;
   const { minOutBase } = upload;
   return {
@@ -250,6 +283,7 @@ function boundsOf(context: LaunchContext, upload: LaunchUpload, token: AssetRef)
     fee: upload.quote.fee,
     token,
     family: chain.family,
+    nowMs,
     ...(minOutBase === undefined ? {} : { minOutBase }),
     ...(context.isFirstBuyUnbound ? { noFirstBuyMin: true } : {}),
   };
@@ -272,12 +306,15 @@ function planOf(
   };
 }
 
-// What the launchpad's build is asked: the terms, the words, the pinned or written picture, the
-// quoted fee and the first buy's minimum.
+// What the launchpad's build is asked: the terms, the words, the pinned or written picture and the
+// pin's handle, the quoted fee and the first buy's minimum.
 function buildRequestOf(context: LaunchContext, upload: LaunchUpload) {
-  const { quote, metadataUri, minOutBase, picture } = upload;
+  const { quote, metadataUri, minOutBase, picture, pin } = upload;
   const minOut = minOutBase === undefined ? {} : { firstBuyMinOut: minOutBase };
-  const metadata = metadataUri === undefined ? {} : { metadataUri };
+  const metadata = {
+    ...(metadataUri === undefined ? {} : { metadataUri }),
+    ...(pin === undefined ? {} : { pin }),
+  };
   // The launchpad gets its own copy of the picture's bytes, as an upload does.
   const written =
     picture === undefined
@@ -293,31 +330,51 @@ function buildRequestOf(context: LaunchContext, upload: LaunchUpload) {
   });
 }
 
-/** Asks a launch's launchpad to build its steps, and checks each one (decision 0235). */
+const buildRefusedSchema = z.strictObject({ refused: z.enum(launchBuildRefusals) });
+
+// Why the launchpad refused the build, a reason the owner can act on (decision 0479); a refusal
+// no list holds is `venue_down`.
+function buildRefusalOf(answer: LaunchBuildRefused): LaunchBuildRefusal | "venue_down" {
+  const refused = buildRefusedSchema.safeParse(answer);
+  return refused.success ? refused.data.refused : "venue_down";
+}
+
+/**
+ * Asks a launch's launchpad to build its steps, and checks each one (decision 0235). A build the
+ * launchpad refused for a reason the owner can act on answers it (decision 0479).
+ */
 export async function buildLaunch(
   context: LaunchContext,
   upload: LaunchUpload,
   call: VenueCallOptions,
-): Promise<Result<LaunchPlan, VenueFailure> | LaunchRefused> {
+): Promise<Result<LaunchPlan, VenueFailure | LaunchBuildRefusal> | LaunchRefused> {
   const { launcher, chain, terms } = context;
   const request = buildRequestOf(context, upload);
   const built = await callVenue(async (signal) => launcher.buildLaunch(request, { signal }), call);
-  const answer = built.ok ? buildAnswerSchema.safeParse(built.value) : undefined;
-  if (!built.ok || answer?.success !== true) {
+  if (!built.ok) {
+    return err("venue_down");
+  }
+  const answered = built.value;
+  if ("refused" in answered) {
+    return err(buildRefusalOf(answered));
+  }
+  const answer = buildAnswerSchema.safeParse(answered);
+  if (!answer.success) {
     return err("venue_down");
   }
   const settings = workedOutOf(answer.data.settings, context);
   if (settings === undefined) {
     return { ok: false, error: "decode_mismatch", mismatch: "other_settings" };
   }
-  const steps = readLaunchSteps(built.value.steps, { family: chain.family, launcher });
+  const steps = readLaunchSteps(answered.steps, { family: chain.family, launcher });
   if (!steps.ok) {
     return { ok: false, error: "decode_mismatch", mismatch: steps.error };
   }
   // The create call must write what the build worked out, as every other setting.
   const options = { ...terms.options, ...valuesOf(settings) };
   const bounded = { ...context, terms: { ...terms, options } };
-  const checkedSteps = checkLaunchSteps(steps.value, boundsOf(bounded, upload, answer.data.token));
+  const made = { token: answer.data.token, nowMs: call.clock.now() };
+  const checkedSteps = checkLaunchSteps(steps.value, boundsOf(bounded, upload, made));
   return checkedSteps.ok
     ? ok(planOf(context, { steps: steps.value, settings }, checkedSteps.value))
     : { ok: false, error: "decode_mismatch", mismatch: checkedSteps.error };

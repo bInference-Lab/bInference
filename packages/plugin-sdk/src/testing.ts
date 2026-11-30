@@ -1,5 +1,6 @@
 export {
   bridgeContract,
+  builtLaunchOf,
   curveReaderContract,
   identityRegistryContract,
   insiderReaderContract,

@@ -319,9 +319,10 @@ export const bscPoolHooks: readonly PoolHookDefinition[] = [
 /**
  * The launchpads on BSC whose create call runs a launch's first buy inside it, before any other
  * trade can reach the new curve, with no minimum (decision 0270): Flap's Portal `newTokenV6`, read
- * on 2026-10-20. Only these may launch with a first buy that carries no minimum.
+ * on 2026-10-20, and four.meme's TokenManager2 `createToken`, run on a fork on 2026-11-28. Only
+ * these may launch with a first buy that carries no minimum.
  */
-export const bscUnboundFirstBuys: readonly string[] = ["flap"];
+export const bscUnboundFirstBuys: readonly string[] = ["flap", "fourmeme"];
 
 /**
  * The sign-ins of the launchpads on BSC whose API needs the launch wallet to log in before it

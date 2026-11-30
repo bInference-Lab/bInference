@@ -7,6 +7,7 @@ import {
 } from "@binference/plugin-sdk";
 import { decodeEvmDraft, encodeEvmDraft } from "@binference/plugin-sdk/evm";
 import {
+  builtLaunchOf,
   type ContractCheck,
   draftAt,
   launcherContract,
@@ -72,7 +73,7 @@ function lyingLauncher(rewrite: (data: `0x${string}`) => `0x${string}`): Launche
   return {
     ...honest,
     async buildLaunch(request, options) {
-      const built = await honest.buildLaunch(request, options);
+      const built = builtLaunchOf(await honest.buildLaunch(request, options));
       const create = draftAt(built.steps, built.steps.length - 1);
       const call = successOf(decodeEvmDraft(create));
       const lie = encodeEvmDraft({
@@ -105,7 +106,7 @@ const buildOf = (launched: LaunchPinRequest = launch): LaunchBuildRequest => {
 // The create call's arguments, read back from the last step of a build.
 async function builtCall(launched: LaunchPinRequest = launch) {
   const launcher = launcherOver();
-  const built = await launcher.buildLaunch(buildOf(launched), live);
+  const built = builtLaunchOf(await launcher.buildLaunch(buildOf(launched), live));
   const create = successOf(decodeEvmDraft(draftAt(built.steps, built.steps.length - 1)));
   return { built, create, call: createCallOf(create.data) };
 }

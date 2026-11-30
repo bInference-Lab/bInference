@@ -37,6 +37,7 @@ export const buildMismatches = [
   "low_min_out",
   "late_deadline",
   "other_launch",
+  "lapse_unread",
   "other_settings",
   "other_stake",
   "other_plan",

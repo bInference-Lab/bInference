@@ -812,7 +812,7 @@ Level: warning. Can be muted: no.
 Level: warning. Can be muted: no.
 
 ```text
-⚠️ The launch of MCAT on pad stopped: the launchpad did not pin its picture and words within 5 minutes. Nothing was signed, but its picture and words may be public on the launchpad. Propose the launch again if you still want it.
+⚠️ The launch of MCAT on pad stopped: the launchpad's signature would run out before you could confirm, so no transaction was signed, though it may already hold the picture. Start the launch again for a card with about a minute.
 ```
 
 ## `launchNotSigned`
@@ -828,7 +828,15 @@ Level: warning. Can be muted: no.
 Level: warning. Can be muted: no.
 
 ```text
-⚠️ The launch of MCAT on pad stopped part way: its approval landed, but binference stopped before it signed the create call, and it never signs after a stop. No token was made. The launchpad may still spend 6 BNB from the launch wallet, until a new launch sets that approval again. Its picture and words may already be public on the launchpad. Propose the launch again if you still want it.
+⚠️ The launch of MCAT on pad stopped part way: its approval landed, but the launchpad's signature ran out before binference could sign the create call. No token was made. The launchpad may still spend 6 BNB from the launch wallet through 0x5c95…762b: ask your agent to revoke that approval, or a new launch sets it again. Its picture and words may already be public on the launchpad. Propose the launch again if you still want it.
+```
+
+## `launchApprovalLeft`
+
+Level: warning. Can be muted: no.
+
+```text
+⚠️ The launch of MCAT on pad failed on chain after its approval landed: its create call reverted, so no token was made. The launchpad may still spend 6 BNB from the launch wallet through 0x5c95…762b: ask your agent to revoke that approval, or a new launch sets it again.
 ```
 
 ## `stepUnsent`

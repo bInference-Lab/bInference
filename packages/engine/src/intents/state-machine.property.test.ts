@@ -3,7 +3,6 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Authorization } from "./authorization.js";
 import type { AutoModeFacts } from "./auto-mode.js";
-import type { CardRules } from "./card-rules.js";
 import { type IntentEvent, needsLedgerEntry } from "./intent-event.js";
 import { type IntentKind, intentKinds, isCardOnlyKind } from "./intent-kind.js";
 import type { IntentReason } from "./intent-reason.js";
@@ -24,11 +23,10 @@ import {
   triggerTypes,
 } from "./intent-trigger.js";
 import { createIntentStateMachine, type IntentProposal, type IntentStep } from "./state-machine.js";
-import { testCardRules } from "./test-intents.js";
+import { testCardRules as cards } from "./test-intents.js";
 import type { GuardInput, TransitionProblem } from "./transition-guard.js";
 import { listTransitions, transitionTable } from "./transition-table.js";
 
-const cards: CardRules = testCardRules;
 const order = "ord_0190f1c2-3b4c-7d5e-8f60-718293a4b5c6" as Id<"ord">;
 const rule = "whr_0190f1c2-3b4c-7d5e-8f60-718293a4b5c6" as Id<"whr">;
 const rules = listTransitions();
@@ -136,6 +134,7 @@ const builders: Builders = {
   paper_fill_recorded: () => ({ type: "paper_fill_recorded" }),
   paper_holding_short: () => ({ type: "paper_holding_short" }),
   launch_read_failed: () => ({ type: "launch_read_failed", reason: "launch_unread" }),
+  launch_lapsing: () => ({ type: "launch_lapsing", cards }),
   name_refused: () => ({ type: "name_refused", reason: "name_unresolved" }),
   name_moved: () => ({ type: "name_moved" }),
   stake_refused: () => ({ type: "stake_refused", reason: "validator_jailed" }),

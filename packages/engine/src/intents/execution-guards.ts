@@ -1,4 +1,5 @@
 import { err, ok, type Result } from "@binference/core";
+import { closesTooSoon } from "./card-rules.js";
 import { isCardOnlyKind } from "./intent-kind.js";
 import type { IntentStatus } from "./intent-status.js";
 import type { QueueFacts } from "./intent-trigger.js";
@@ -58,6 +59,24 @@ export function failLaunchRead({
   trigger,
 }: GuardInput<"launch_read_failed">): Result<IntentChange, TransitionProblem> {
   return status.isPaper ? err("paper_intent") : ok({ reason: trigger.reason });
+}
+
+/**
+ * `assessed`, `simulated` or `confirmed` to `failed_check` with `create_lapsing`: a token launch
+ * whose card, by its card rules, would close less than 30 seconds from now, before its first card
+ * or in the place of a new one after a fee wait (decision 0479); nothing is signed.
+ */
+export function lapseLaunch({
+  status,
+  trigger,
+  nowMs,
+}: GuardInput<"launch_lapsing">): Result<IntentChange, TransitionProblem> {
+  if (status.kind !== "launchToken") {
+    return err("not_launch");
+  }
+  return closesTooSoon(trigger.cards.closesByMs, nowMs)
+    ? ok({ reason: "create_lapsing" })
+    : err("not_lapsing");
 }
 
 /**

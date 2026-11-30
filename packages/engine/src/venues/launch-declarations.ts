@@ -53,6 +53,7 @@ export type DeclarationReads = Pick<
   | "pictureBytesFor"
   | "launchWalletCalls"
   | "launchpadsOn"
+  | "refundsRounding"
 >;
 
 /** The host's reads of each launchpad's declaration, over the launchpads it holds. */
@@ -76,6 +77,8 @@ export function declarationsOf(launchers: ReadonlyMap<string, HostedLauncher>): 
     },
     pictureBytesFor: (venue, words) => pictureBytesOn(launchers, venue, words),
     launchWalletCalls: (venue) => launchers.get(venue)?.hosted.roleWalletCalls.launch ?? [],
+    refundsRounding: (venue, chain) =>
+      launchers.get(venue)?.hosted.refundsRounding.has(chain) === true,
     launchpadsOn: (chain: ChainRef) =>
       [...launchers.values()]
         .filter((item) => item.hosted.contracts.has(chain))

@@ -52,6 +52,7 @@ import { createChainWalletFacts } from "../compose/chain-wallet-facts.js";
 import { selfHostedChains } from "../compose/open-engine-parts.js";
 import { createPrivyWalletMaker } from "../compose/privy-wallet-maker.js";
 import { selfHostedCeilingAddresses } from "../compose/self-hosted-destinations.js";
+import { signInsOn } from "../compose/self-hosted-sign-ins.js";
 import { type StartedSigner, startSignerProcess } from "../compose/start-signer.js";
 import { ceilingChainsOf, heldCapsOf } from "../compose/wallet-ceilings.js";
 import { currentConfigVersion } from "../config/migrations/config-migrations.js";
@@ -98,6 +99,7 @@ export async function custodyOn(
       chains: [chain],
       privyApi: privyApiOrigin,
       networkFeeCaps: [{ chain, feePerGasBase: feeCapWei }],
+      signIns: signInsOn([chain]),
     },
     agentKey: formatAgentKey(agentPair),
     env: process.env,

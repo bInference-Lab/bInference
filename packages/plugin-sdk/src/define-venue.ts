@@ -133,8 +133,9 @@ function launchReaderOf(definition: Venue): Partial<LaunchReader> {
  * output to the request's wallet, revert below `minOut` and after `deadlineMs`; `decode` reads
  * those terms back from the bytes alone. A chain whose trade calls have no deadline says so with
  * `noDeadline`, and its decoder then leaves the deadline out. A chain whose trade calls pay back
- * what their contract rounds off the input says so with `refundsRounding`: a call there may spend
- * up to 1 basis point of its input less, never more. A venue that holds the state a
+ * what their contract rounds off the input says so with `refundsRounding`: a call there, and a
+ * launch's first buy, may spend up to 1 basis point of its input less, never more. A venue that
+ * holds the state a
  * token's price comes from, such as a launchpad's curve, may declare `priceRead`: the calls that
  * read that state and the pure step that prices their answers, which the price watcher asks every
  * block. A launchpad whose contracts favor some wallets on a token it launched may declare

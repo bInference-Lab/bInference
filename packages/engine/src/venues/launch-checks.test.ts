@@ -38,6 +38,7 @@ const bounds: LaunchBounds = {
   minOutBase: 49_500n,
   token,
   family,
+  nowMs: 1_800_000_000_000,
 };
 
 const buy = { spend: { asset: coin, base: 50n }, minOut: 49_500n, recipient: wallet };
@@ -287,5 +288,24 @@ describe("the build checks of a launch whose words go on chain", () => {
 
   it("refuses a create call that names no words from a launchpad that writes them", () => {
     expect(check(create)).toStrictEqual({ ok: false, error: "other_launch" });
+  });
+});
+
+// The create call lapsing this long from now, checked with its fee and coin first buy as value.
+const lapsing = (offsetMs: number): DecodedLaunch => ({
+  ...create,
+  lapsesAtMs: bounds.nowMs + offsetMs,
+});
+const checkLapse = (launch: DecodedLaunch) => checked({ launch, value: 2_050n });
+
+describe("the lapse of a create call its launchpad's API signed (decision 0479)", () => {
+  it("passes a call that lapses after now and within 100 seconds, the launchpad's clock ahead", () => {
+    expect(checkLapse(lapsing(70_000))).toMatchObject({ ok: true });
+    expect(checkLapse(lapsing(90_000))).toMatchObject({ ok: true });
+    expect(checkLapse(lapsing(100_000))).toMatchObject({ ok: true });
+  });
+
+  it.each([0, -1, 100_001, 600_000])("refuses one that lapses %i ms from now", (offsetMs) => {
+    expect(checkLapse(lapsing(offsetMs))).toStrictEqual({ ok: false, error: "lapse_unread" });
   });
 });

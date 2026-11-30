@@ -17,7 +17,7 @@ import {
 } from "@binference/plugin-sdk/testing";
 import { describe, expect, it } from "vitest";
 import { createFourmemeVenue, fourmemeDeclaration } from "./fourmeme-venue.js";
-import { tradeFunctionsJson } from "./manager/manager-calls.js";
+import { createFunctionJson, tradeFunctionsJson } from "./manager/manager-calls.js";
 import { answerOf } from "./testing/constructed-answers.js";
 import {
   bnb,
@@ -140,7 +140,7 @@ describe("the fourmeme venue", () => {
     await expect(run()).resolves.toBeUndefined();
   });
 
-  it("declares TokenManager2's buy and sale, TokenManager2 as spender, no deadline and a rounding refund", () => {
+  it("declares TokenManager2's buy, sale and a launch wallet's create call, TokenManager2 as spender, no deadline and a rounding refund", () => {
     expect(venueOver(scriptedManager()).contracts).toStrictEqual([
       {
         chain: bscChain,
@@ -151,6 +151,12 @@ describe("the fourmeme venue", () => {
             contract: "token-manager-2",
             abi: tradeFunctionsJson.sell,
             walletInputs: ["feeRecipient"],
+          },
+          {
+            contract: "token-manager-2",
+            abi: createFunctionJson,
+            walletInputs: [],
+            onlyWallet: "launch",
           },
         ],
         spenders: ["token-manager-2"],

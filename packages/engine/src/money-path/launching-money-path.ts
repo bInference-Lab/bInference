@@ -1,5 +1,6 @@
 import { err, type Result } from "@binference/core";
 import type { LaunchTokenRequest, ProtocolErrorCode } from "@binference/protocol";
+import type { LaunchRuns } from "../launches/launch-runs.js";
 import { checkLaunchDraft } from "./check-launch-draft.js";
 import type { MoneyPath, Proposer } from "./create-money-path.js";
 import type { PinFollow } from "./follow-launch-pin.js";
@@ -22,7 +23,18 @@ export interface LaunchingMoneyPath extends MoneyPath {
     request: LaunchTokenRequest,
     signal: AbortSignal,
   ): Promise<Result<ResolvedLaunch, ProtocolErrorCode>>;
+  /**
+   * The launches whose upload goes on past their proposal's answer (decision 0479): an engine
+   * stop closes them; without launch options there are none.
+   */
+  readonly uploads: Pick<LaunchRuns, "idle" | "close">;
 }
+
+// No launch runs without launch options, so none goes on past its answer.
+const noUploads: Pick<LaunchRuns, "idle" | "close"> = {
+  idle: async () => Promise.resolve(),
+  close: async () => Promise.resolve(),
+};
 
 // The owner's launch as its path takes it: the credential whose uploads it reads, and the draft
 // whose Start proposed it, when one did.
@@ -61,5 +73,6 @@ export function withLaunches(
     followPins: async (call) => (launch === undefined ? 0 : followLaunchPins(launch, call)),
     checkDraft: async (request, signal) =>
       launch === undefined ? err("quote.no_route") : checkLaunchDraft(launch, request, signal),
+    uploads: launch?.launch.uploads ?? noUploads,
   };
 }

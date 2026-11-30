@@ -1,9 +1,9 @@
 ---
 title: 发射代币
-description: 从发射钱包在 Flap、Genius.fun 或 Brew 上发射代币；Agent 可以起草，只有你可以开始。
+description: 从发射钱包在 Flap、four.meme、Genius.fun 或 Brew 上发射代币；Agent 可以起草，只有你可以开始。
 ---
 
-binference 可以在 BNB Smart Chain 上的三个发射台发射代币：Flap、Genius.fun 和 Brew。只有你可以开始发射。Agent 可以根据你在 Telegram 中的对话起草一次发射，在你点按“开始发射”并确认卡片之前，什么都不会公开。binference 不从任何发射中收取佣金。
+binference 可以在 BNB Smart Chain 上的四个发射台发射代币：Flap、four.meme、Genius.fun 和 Brew。只有你可以开始发射。Agent 可以根据你在 Telegram 中的对话起草一次发射，在你点按“开始发射”并确认卡片之前，什么都不会公开。binference 不从任何发射中收取佣金。
 
 发射会永久公开代币的名称、文字和图片，因此只能在实盘进行：模拟模式下发射会被拒绝。自动模式从不发射。
 
@@ -19,11 +19,11 @@ binference wallet create --launch --label launch
 
 发射钱包也负责 Agent 在发射代币自己的联合曲线上的实盘交易，例如 Genius.fun 代币。
 
-发射台必须在 Agent 的平台列表中。Flap 默认就在；要添加 Genius.fun 或 Brew，运行 `binference limit set limits.venues=<已有的平台>,geniusfun`，或在控制台的「交易限额」页面添加，它在 24 小时后生效。`binference limit` 和该页面显示 Agent 已有的平台。
+发射台必须在 Agent 的平台列表中。Flap 默认就在；要添加 four.meme、Genius.fun 或 Brew，运行 `binference limit set limits.venues=<已有的平台>,fourmeme`，或在控制台的「交易限额」页面添加，它在 24 小时后生效。`binference limit` 和该页面显示 Agent 已有的平台。
 
 ## 在 Telegram 中起草发射
 
-1. 在机器人的对话中告诉 Agent 要发射什么：发射台、名称和代币符号、描述和链接、与什么配对交易，以及首笔买入。在 Flap 或 Brew 上发射时，把图片随这条消息一起发送。
+1. 在机器人的对话中告诉 Agent 要发射什么：发射台、名称和代币符号、描述和链接、与什么配对交易，以及首笔买入。在 Flap、four.meme 或 Brew 上发射时，把图片随这条消息一起发送。
 2. Agent 起草这次发射。机器人会连同图片显示草稿的每一行，并附上两个按钮：“开始发射”和“放弃”。草稿 10 分钟内有效，更新的草稿会替换它。
 3. 点按“开始发射”。binference 以你的点按发起提议，而不是 Agent 的。
 4. 随后会出现发射卡片，列出每项设置、费用和首笔买入。请在 10 分钟内确认它。
@@ -52,6 +52,18 @@ binference launch --venue flap --name "Moon Cat" --symbol MCAT --picture ./cat.p
 - binference 只发射带交易税的代币：对每笔买入、每笔卖出或两者收税，每项 1% 到 10%，持续若干天，支付到你指定的地址，并可以销毁其中一部分。
 - 可以与 BNB、USDT 或 USD1 配对交易。Flap 不收发射手续费。
 - 首笔买入在创建调用内进行，链上没有最低数量。卡片显示前，模拟会确保它达到最低数量，卡片也会就此提醒你。
+
+### four.meme
+
+- binference 用 four.meme 登录消息的一次签名，让你的发射钱包登录 four.meme；只有发射钱包的上限允许这条消息，其他都不允许。随后它上传图片和文字，four.meme 只为你的发射钱包签署创建调用。
+- four.meme 的签名有效 90 秒，因此卡片会在此前 20 秒关闭，也就是打开后约一分钟：请在卡片过期前确认。如果剩余时间不足 30 秒，发射会在卡片出现前以 `create_lapsing` 停止，不发送任何内容：请重新开始。
+- 设置：标签（`label`：`meme`、`ai`、`defi`、`games`、`infra`、`deSci`、`social`、`depin`、`charity` 或 `others`），以及防狙击费（`antiSniperFee`），开启后最初几个区块内的买入要付高额费用，并逐块下降；你的首笔买入不付。
+- 带税代币设置买入税和卖出税（`buyTaxBps`、`sellTaxBps`），每项 1%、3%、5% 或 10%，并分给 `burnShareBps`、`dividendShareBps`（持有者）、`liquidityShareBps`、`recipientShareBps`（支付到 `taxRecipient`，一个在 binference 之外的地址），以及慈善份额 `giggleCharityShareBps` 和 `binanceCharityShareBps`。各份额为整数百分比，合计 100%；为 0 的份额不要填写。持有至少 `dividendMinimum` 枚代币的持有者参与分红，格式为 1 到 9 的一位数字后跟至少四个零，例如 `100000`。
+- 可以与 four.meme 公开配置中开放的任何募集代币配对，例如 BNB、USDT 或 USD1。它尚未开放的募集代币会在上传任何内容前以 `pair_closed` 停止。报价时读取 TokenManager2 的发射手续费。
+- 首笔买入在创建调用内进行，链上没有最低数量。卡片显示前，模拟会确保它达到最低数量，卡片也会就此提醒你。
+- four.meme 拒绝上传时，发射会在卡片出现前停止，并说明原因和你的下一步：来自你的机器或地区的请求（`upload_region`；设置 `network.proxy`）、来自本机的发射过多（`upload_busy`；等约 3 分钟）、图片（`upload_picture`）、已关闭的募集代币（`upload_pair_closed`）、某项设置（`upload_settings`），或文字或链接（`upload_words`）。
+- four.meme 按其公开配置公布的募集额签名创建调用。签名的募集额与公布的相差超过 5%，或在该募集额下首次买入得到的少于卡片所示，发射会在卡片出现前以 `raise_moved` 停止：请重新开始。
+- 以代币配对时，创建调用之前会先对 TokenManager2 做一次精确授权。如果之后创建调用在链上失败，通知会写明仍然有效的授权及其被授权方：请让你的 Agent 撤销它，或由新的发射重新设置它。
 
 ### Genius.fun
 

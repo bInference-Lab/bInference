@@ -1,6 +1,10 @@
 import type { AssetRef } from "../caip/asset-ref.js";
 import type { LaunchOption, LaunchOptionValue } from "../venues/launch-option.js";
-import type { LaunchQuoteFailure } from "../venues/launch-refusals.js";
+import type {
+  LaunchBuildRefusal,
+  LaunchQuoteFailure,
+  LaunchUploadRefusal,
+} from "../venues/launch-refusals.js";
 import type { LaunchWordLimits, WrittenWords } from "../venues/launch-words.js";
 
 /** How a fake launchpad's pins go: pinned after some status reads, never, or failed. */
@@ -61,4 +65,13 @@ export interface FakeLauncherOptions {
    * API needs the launch wallet to log in (decision 0477); it logs in to nothing when absent.
    */
   readonly signsIn?: string;
+  /** Why its API refuses every upload (decision 0477); it uploads when absent. */
+  readonly refusesUpload?: LaunchUploadRefusal;
+  /**
+   * When its create call lapses, in epoch milliseconds, as a launchpad whose API signs the call
+   * for a short time (decision 0479); its call never lapses when absent.
+   */
+  readonly lapsesAtMs?: number;
+  /** Why it refuses every build (decision 0479); it builds when absent. */
+  readonly refusesBuild?: LaunchBuildRefusal;
 }

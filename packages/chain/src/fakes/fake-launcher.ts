@@ -1,21 +1,21 @@
-import { BinferenceError, err, type JsonValue, ok, type Result } from "@binference/core";
+import { BinferenceError, err, type JsonValue, ok } from "@binference/core";
 import type { Amount } from "../amount.js";
 import { type AccountRef, accountRefParts, printAccountRef } from "../caip/account-ref.js";
-import { type AssetRef, assetRefParts, assetRefSchema, parseAssetRef } from "../caip/asset-ref.js";
+import { type AssetRef, assetRefParts, assetRefSchema } from "../caip/asset-ref.js";
 import type { TxDraft } from "../transaction.js";
-import { type LaunchOptionValue, launchOptionValuesSchema } from "../venues/launch-option.js";
+import type { LaunchOptionValue } from "../venues/launch-option.js";
 import {
-  type DecodedLaunch,
   type LaunchBuildRequest,
   type LaunchPinRequest,
   type LaunchTerms,
   type PinStatus,
   type WrittenPicture,
 } from "../venues/launch-terms.js";
-import { type WrittenWords, writtenWordsOf, writtenWordsSchema } from "../venues/launch-words.js";
+import { type WrittenWords, writtenWordsOf } from "../venues/launch-words.js";
 import type { Launcher, UploadingLauncher } from "../venues/ports.js";
-import { fakeApprovalData, fakeCallOf, fakeDraft, isFakeUnsigned } from "./fake-draft.js";
-import { fakePictureOf, fakeWrittenPictureOf } from "./fake-launch-picture.js";
+import { fakeApprovalData, fakeDraft } from "./fake-draft.js";
+import { decodeFakeLaunch, fakeLaunchData } from "./fake-launch-data.js";
+import { fakeWrittenPictureOf } from "./fake-launch-picture.js";
 import { fakeLogIn } from "./fake-launch-sign-in.js";
 import type { FakeLauncherOptions, FakePinScript } from "./fake-launcher-options.js";
 
@@ -47,111 +47,6 @@ function routerOf(terms: LaunchTerms): AccountRef {
   return router;
 }
 
-// A fake call's words hold no comma or bar, so free text is percent-encoded.
-const word = (text: string): string => encodeURIComponent(text);
-
-/** The data of a fake launchpad's create call, which its decoder reads back. */
-export function fakeLaunchData(launch: DecodedLaunch): string {
-  const { firstBuy } = launch;
-  return [
-    "launch",
-    launch.token,
-    word(launch.name),
-    word(launch.symbol),
-    word(launch.metadataUri ?? ""),
-    launch.pair,
-    launch.feeBase.toString(),
-    firstBuy?.spend.base.toString() ?? "",
-    firstBuy?.minOut.toString() ?? "",
-    firstBuy === undefined ? "" : accountRefParts(firstBuy.recipient).address,
-    word(JSON.stringify(launch.options)),
-    launch.words === undefined ? "" : word(JSON.stringify(launch.words)),
-    launch.picture === undefined ? "" : word(JSON.stringify(launch.picture)),
-  ].join(",");
-}
-
-// The words' word: JSON of the words the call writes, none when empty; undefined when unreadable.
-function wordsOf(text: string): { readonly words?: WrittenWords } | undefined {
-  if (text === "") {
-    return {};
-  }
-  try {
-    const parsed = writtenWordsSchema.safeParse(JSON.parse(decodeURIComponent(text)));
-    return parsed.success ? { words: parsed.data } : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-// The settings' word: JSON of each setting by name, which a launch that fails to parse leaves out.
-function optionsOf(text: string): Readonly<Record<string, LaunchOptionValue>> | undefined {
-  try {
-    const parsed = launchOptionValuesSchema.safeParse(JSON.parse(decodeURIComponent(text)));
-    return parsed.success ? parsed.data : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-// The first buy's words: its spend, its minimum out and its recipient, all empty for none.
-function firstBuyOf(from: AccountRef, pair: AssetRef, words: readonly string[]) {
-  const [spend = "", minOut = "", recipient = ""] = words;
-  if (spend === "") {
-    return minOut === "" && recipient === "" ? {} : undefined;
-  }
-  const account = printAccountRef({ chain: accountRefParts(from).chain, address: recipient });
-  return isFakeUnsigned(spend) && isFakeUnsigned(minOut) && account.ok
-    ? {
-        firstBuy: {
-          spend: { asset: pair, base: BigInt(spend) },
-          minOut: BigInt(minOut),
-          recipient: account.value,
-        },
-      }
-    : undefined;
-}
-
-const wordAt = (words: readonly string[], index: number): string => words[index] ?? "";
-
-// The words of a create call after `launch`: token, name, symbol, metadata, pair, fee, the first
-// buy's three words, the settings, the words it writes on chain and the picture it writes.
-function launchOf(draft: TxDraft, words: readonly string[]): DecodedLaunch | undefined {
-  const token = parseAssetRef(wordAt(words, 0));
-  const pair = parseAssetRef(wordAt(words, 4));
-  const fee = wordAt(words, 5);
-  if (words.length !== 12 || !token.ok || !pair.ok || !isFakeUnsigned(fee)) {
-    return undefined;
-  }
-  const bought = firstBuyOf(draft.from, pair.value, words.slice(6, 9));
-  const options = optionsOf(wordAt(words, 9));
-  const written = wordsOf(wordAt(words, 10));
-  const picture = fakePictureOf(wordAt(words, 11));
-  const metadataUri = decodeURIComponent(wordAt(words, 3));
-  return bought === undefined ||
-    options === undefined ||
-    written === undefined ||
-    picture === undefined
-    ? undefined
-    : {
-        token: token.value,
-        name: decodeURIComponent(wordAt(words, 1)),
-        symbol: decodeURIComponent(wordAt(words, 2)),
-        ...(metadataUri === "" ? {} : { metadataUri }),
-        ...picture,
-        pair: pair.value,
-        feeBase: BigInt(fee),
-        ...bought,
-        options,
-        ...written,
-      };
-}
-
-function decodeLaunch(draft: TxDraft): Result<DecodedLaunch, "unknown_call"> {
-  const [kind, ...words] = fakeCallOf(draft)?.data.split(",") ?? [];
-  const launch = kind === "launch" ? launchOf(draft, words) : undefined;
-  return launch === undefined ? err("unknown_call") : ok(launch);
-}
-
 /** What the fake launchpad writes into a create call beyond its request. */
 interface Written {
   readonly token: AssetRef;
@@ -159,6 +54,7 @@ interface Written {
   readonly minOut: bigint;
   readonly words?: WrittenWords;
   readonly picture?: WrittenPicture;
+  readonly lapsesAtMs?: number;
 }
 
 // An exact approval of an ERC-20 first buy's spend, then the create call, which pays the fee and
@@ -187,6 +83,7 @@ function buildSteps(request: LaunchBuildRequest, written: Written): readonly TxD
     options: written.options,
     ...(written.words === undefined ? {} : { words: written.words }),
     ...(written.picture === undefined ? {} : { picture: written.picture }),
+    ...(written.lapsesAtMs === undefined ? {} : { lapsesAtMs: written.lapsesAtMs }),
   });
   const coinSpend = firstBuy !== undefined && isCoin(firstBuy.asset) ? firstBuy.base : 0n;
   const create = fakeDraft(wallet, { to: router, value: request.fee.base + coinSpend, data });
@@ -237,6 +134,7 @@ function writtenOf(options: FakeLauncherOptions, request: LaunchBuildRequest): W
     minOut: writtenMinOut(options, request),
     ...(options.wordLimits === undefined ? {} : { words }),
     ...fakeWrittenPictureOf(request, options.writesPictureSha256),
+    ...(options.lapsesAtMs === undefined ? {} : { lapsesAtMs: options.lapsesAtMs }),
   };
 }
 
@@ -260,15 +158,20 @@ interface PinRecord {
 // The fake's upload and pin status: it logs in first when its options name a sign-in, an upload
 // is kept and named, a pin goes as its script says.
 function pinsOf(
-  options: Pick<FakeLauncherOptions, "signsIn"> & { readonly script: FakePinScript },
+  options: Pick<FakeLauncherOptions, "signsIn" | "refusesUpload"> & {
+    readonly script: FakePinScript;
+  },
   record: PinRecord,
 ): Pick<UploadingLauncher, "pin" | "pinStatus"> {
-  const { script, signsIn } = options;
+  const { script, signsIn, refusesUpload } = options;
   return {
     async pin(request, pinOptions) {
       pinOptions.signal.throwIfAborted();
       if (signsIn !== undefined) {
         record.signedIn(await fakeLogIn(signsIn, pinOptions));
+      }
+      if (refusesUpload !== undefined) {
+        return { refused: refusesUpload };
       }
       const upload = record.upload(request);
       return await Promise.resolve({
@@ -293,6 +196,8 @@ export function createFakeLauncher(options: FakeLauncherOptions = {}): FakeLaunc
   const uploads: LaunchPinRequest[] = [];
   const signatures: string[] = [];
   const signsIn = options.signsIn === undefined ? {} : { signsIn: options.signsIn };
+  const refuses =
+    options.refusesUpload === undefined ? {} : { refusesUpload: options.refusesUpload };
   const counted = { reads: 0 };
   const record = {
     upload: (request: LaunchPinRequest) => uploads.push(request),
@@ -304,7 +209,7 @@ export function createFakeLauncher(options: FakeLauncherOptions = {}): FakeLaunc
   };
   return {
     ...createFakeLinkLauncher(options),
-    ...pinsOf({ script, ...signsIn }, record),
+    ...pinsOf({ script, ...signsIn, ...refuses }, record),
     uploads: () => [...uploads],
     statusReads: () => counted.reads,
     signIns: () => [...signatures],
@@ -341,6 +246,9 @@ export function createFakeLinkLauncher(options: FakeLauncherOptions = {}): Launc
     },
     async buildLaunch(request, { signal }) {
       signal.throwIfAborted();
+      if (options.refusesBuild !== undefined) {
+        return { refused: options.refusesBuild };
+      }
       const built =
         options.buildsSettings === undefined ? {} : { settings: options.buildsSettings };
       return await Promise.resolve({
@@ -349,6 +257,6 @@ export function createFakeLinkLauncher(options: FakeLauncherOptions = {}): Launc
         ...built,
       });
     },
-    decodeLaunch,
+    decodeLaunch: decodeFakeLaunch,
   };
 }

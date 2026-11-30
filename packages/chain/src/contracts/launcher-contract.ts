@@ -9,9 +9,11 @@ import {
   type LaunchOptionValue,
   launchOptionsSchema,
 } from "../venues/launch-option.js";
+import type { LaunchSignIn } from "../venues/launch-sign-in.js";
 import {
   type LaunchBuild,
   type LaunchBuildRequest,
+  type LaunchPin,
   type LaunchPinRequest,
   launchPinSchema,
   type LaunchQuote,
@@ -21,6 +23,7 @@ import {
 } from "../venues/launch-terms.js";
 import { writtenWordsOf } from "../venues/launch-words.js";
 import type { Launcher } from "../venues/ports.js";
+import { builtLaunchOf } from "./built-launch.js";
 
 /** A launchpad's launcher under test, a launch it takes and one it does not. */
 export interface LauncherSubject {
@@ -41,6 +44,11 @@ export interface LauncherSubject {
   readonly otherPair: LaunchTerms;
   /** A draft that is no create call of the launchpad. */
   readonly other: TxDraft;
+  /**
+   * The sign-in the host gives the launcher's `pin`, for a launchpad whose API logs the launch
+   * wallet in (decision 0477); absent for any other.
+   */
+  readonly signIn?: LaunchSignIn;
 }
 
 /** Makes a fresh {@link LauncherSubject} for each check. */
@@ -49,6 +57,18 @@ export interface LauncherHarness {
 }
 
 const live = (): AbortSignal => new AbortController().signal;
+
+// The launchpad's upload with the subject's sign-in, which must not be refused; none from a
+// launchpad that uploads nothing.
+async function pinned(
+  subject: LauncherSubject,
+  launch: LaunchPinRequest,
+): Promise<LaunchPin | undefined> {
+  const signIn = subject.signIn === undefined ? {} : { signIn: subject.signIn };
+  const pin = await subject.launcher.pin?.(launch, { signal: live(), ...signIn });
+  assert.ok(pin === undefined || !("refused" in pin));
+  return pin;
+}
 
 async function quoted(launcher: Launcher, terms: LaunchTerms): Promise<LaunchQuote> {
   const quote = await launcher.quoteLaunch(terms, { signal: live() });
@@ -69,15 +89,15 @@ async function built(
 ): Promise<BuiltLaunch> {
   const { launcher } = subject;
   const quote = await quoted(launcher, launch);
-  const pin = await launcher.pin?.(launch, { signal: live() });
+  const pin = await pinned(subject, launch);
   const minOut = quote.firstBuyOut === undefined ? {} : { firstBuyMinOut: quote.firstBuyOut };
-  const metadata = pin === undefined ? {} : { metadataUri: pin.metadataUri };
+  const metadata = pin === undefined ? {} : { metadataUri: pin.metadataUri, pin: pin.pin };
   const { image, ...terms } = launch;
   const picture = launcher.pictureBytesFor === undefined ? {} : { picture: image };
   // The values the quote worked out join the launch's settings, as the engine adds them.
   const options = { ...terms.options, ...quote.settings };
   const request = { ...terms, options, ...metadata, ...picture, fee: quote.fee, ...minOut };
-  return { request, build: await launcher.buildLaunch(request, { signal: live() }) };
+  return { request, build: builtLaunchOf(await launcher.buildLaunch(request, { signal: live() })) };
 }
 
 function declaresSettings(harness: LauncherHarness): ContractCheck {
@@ -120,8 +140,9 @@ function pinsUpload(harness: LauncherHarness): ContractCheck {
   return {
     name: "pins an upload and says where its pin stands, or has neither",
     run: async () => {
-      const { launcher, launch } = harness.create();
-      const pin = await launcher.pin?.(launch, { signal: live() });
+      const subject = harness.create();
+      const { launcher, launch } = subject;
+      const pin = await pinned(subject, launch);
       assert.equal(pin === undefined, launcher.pinStatus === undefined);
       // One that writes its picture into its create call uploads none, and takes some bytes.
       assert.ok(launcher.pictureBytesFor === undefined || pin === undefined);
@@ -295,11 +316,16 @@ function stopsOnAbort(harness: LauncherHarness): ContractCheck {
   return {
     name: "refuses to quote, pin or read a pin on an aborted signal",
     run: async () => {
-      const { launcher, launch } = harness.create();
+      const subject = harness.create();
+      const { launcher, launch } = subject;
       const reason = new Error("stopped");
       const signal = AbortSignal.abort(reason);
       await assert.rejects(launcher.quoteLaunch(launch, { signal }), reason);
-      await assert.rejects(launcher.pin?.(launch, { signal }) ?? Promise.reject(reason), reason);
+      const signIn = subject.signIn === undefined ? {} : { signIn: subject.signIn };
+      await assert.rejects(
+        launcher.pin?.(launch, { signal, ...signIn }) ?? Promise.reject(reason),
+        reason,
+      );
       await assert.rejects(
         launcher.pinStatus?.(null, { signal }) ?? Promise.reject(reason),
         reason,

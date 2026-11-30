@@ -20,9 +20,14 @@ import {
 import {
   feeSettingCallData,
   feeSettingOf,
+  launchFeeOf,
+  launchRateCallData,
+  templateCallData,
+  templateQuoteOf,
   type TokenTerms,
   tokenTermsCallData,
   tokenTermsOf,
+  tradingFeeRateOf,
 } from "./manager-calls.js";
 import { type ManagerRefusal, managerRefusalOf } from "./manager-refusals.js";
 
@@ -146,6 +151,41 @@ export async function readTaxRate(
     name,
     data: taxRateCallData(side),
     decode: (data) => taxRateOf(side, data),
+  });
+}
+
+/** What TokenManager2 takes of a launch: its launch fee, and its curve's trading fee in bps. */
+export interface LaunchRates {
+  readonly launchFee: bigint;
+  readonly tradingFeeBps: bigint;
+}
+
+/** Reads TokenManager2's `_launchFee()` and `_tradingFeeRate()` at the latest block; a fault throws. */
+export async function readLaunchRates(read: ManagerRead): Promise<LaunchRates> {
+  const [launchFee, tradingFeeBps] = await Promise.all([
+    answerOf(read, read.manager, {
+      name: "_launchFee",
+      data: launchRateCallData.fee,
+      decode: launchFeeOf,
+    }),
+    answerOf(read, read.manager, {
+      name: "_tradingFeeRate",
+      data: launchRateCallData.tradingFee,
+      decode: tradingFeeRateOf,
+    }),
+  ]);
+  return { launchFee, tradingFeeBps };
+}
+
+/**
+ * Reads the asset TokenManager2's raise template `index` trades against at the latest block: the
+ * zero address for the coin, and for a template it never set. A fault throws.
+ */
+export async function readRaiseQuote(read: ManagerRead, index: number): Promise<Address> {
+  return answerOf(read, read.manager, {
+    name: "_templates",
+    data: templateCallData(index),
+    decode: templateQuoteOf,
   });
 }
 

@@ -35,21 +35,24 @@ export interface SignInGate {
 }
 
 /**
- * Holds a launch's sign-in to its launchpad's template and to the pin's call (decision 0477): a
- * message the template does not fit, or one asked once the call ended, is refused without asking
- * custody. Each refusal or fault of the sign-in is kept by its kind, so the host ends the launch's
- * upload with the first whatever the launcher answers; the launcher hears only `refused`, and a
- * fault still rejects to it.
+ * Holds a launch's sign-in to its launchpad's template, to the pin's call and to one message
+ * (decisions 0477 and 0479): a message the template does not fit, a second message, or one asked
+ * once the call ended, is refused without asking custody. Each refusal or fault of the sign-in is
+ * kept by its kind, so the host ends the launch's upload with the first whatever the launcher
+ * answers; the launcher hears only `refused`, and a fault still rejects to it.
  */
 export function gateSignIn(template: SignInTemplate, signIn: CustodySignIn): SignInGate {
   let open = true;
+  let asked = false;
   let failed: SignInFailure | undefined;
   const fail = (failure: SignInFailure): void => {
     failed ??= failure;
   };
   return {
     async signIn(message, options): Promise<Result<string, "refused">> {
-      if (!open || !fitsSignInTemplate(template, message)) {
+      const isFirst = !asked;
+      asked = true;
+      if (!open || !isFirst || !fitsSignInTemplate(template, message)) {
         fail(open ? "sign_in_unfit" : "sign_in_refused");
         return err("refused");
       }

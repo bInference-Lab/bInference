@@ -6,6 +6,7 @@ import { createIdentityHost } from "../identity/identity-host.js";
 import type { IdentityPathOptions } from "../identity/propose-identity.js";
 import { withIdentities } from "../identity/with-identities.js";
 import type { StoredIntents } from "../intents/create-stored-intents.js";
+import { createLaunchRuns } from "../launches/launch-runs.js";
 import { createMoneyPath, type MoneyPathOptions } from "../money-path/create-money-path.js";
 import type { ExecuteConfirmed } from "../money-path/execute-confirmed.js";
 import type { LaunchRouting } from "../money-path/launch-routing.js";
@@ -21,6 +22,10 @@ import { createStakingHost } from "../venues/staking-host.js";
 import type { EngineOptions } from "./create-engine.js";
 import { installQuotasOf } from "./engine-quotas.js";
 
+// How long a launch's upload, build and first follow may run past its proposal's answer: the
+// upload's own 30 s at most, a build and a simulation, with room to spare (decision 0479).
+const uploadRunMostMs = 120_000;
+
 // What a token launch runs on beyond the money path's ports: the launch host, the owner's
 // uploads, the chain's simulator on live balances, and the notices (decision 0234).
 function launchPathOf(
@@ -33,7 +38,15 @@ function launchPathOf(
   }
   const images = launchImages === undefined ? {} : { images: launchImages };
   const simulator = chainSimulator;
-  const launch = { host: launchHost, readCode: launchTokenCode, simulator, publish, ...images };
+  const uploads = createLaunchRuns(uploadRunMostMs);
+  const launch = {
+    host: launchHost,
+    readCode: launchTokenCode,
+    simulator,
+    publish,
+    uploads,
+    ...images,
+  };
   return { ...path, install: stores.install, launch };
 }
 

@@ -8,6 +8,14 @@
   "option.sellTaxBps": "每笔卖出的交易税：{value}",
   "option.burnShareBps": "交易税中销毁：{value}",
   "option.taxDays": "交易税持续 {value, plural, other {# 天}}",
+  "option.label": "four.meme 上的标签：{value, select, meme {Meme} ai {AI} defi {DeFi} games {Games} infra {Infra} deSci {DeSci} social {Social} depin {DePIN} charity {Charity} others {Others} other {{value}}}",
+  "option.antiSniperFee": "防狙击手续费：{value, select, yes {开启，发射后最初几个区块内的买入要付高额手续费，并逐块下降；你的首笔买入不付} other {关闭}}",
+  "option.dividendShareBps": "交易税中支付给持有者：{value}",
+  "option.liquidityShareBps": "交易税中加入流动性：{value}",
+  "option.recipientShareBps": "交易税中支付给交易税接收地址：{value}",
+  "option.giggleCharityShareBps": "交易税中捐给 Giggle Academy：{value}",
+  "option.binanceCharityShareBps": "交易税中捐给币安慈善：{value}",
+  "option.dividendMinimum": "持有至少 {value, number} 枚代币的持有者参与分红",
   "option.pictureLink": "图片地址 {link}（binference 从不打开它）",
   "option.creatorFeeRecipient": "每笔交易的创建者费用留在发射台，直到 {address} 领取；该地址买入时也不付狙击税",
   "option.poolFeeRecipient": "交易池的创建者费用存放在 Brew 的锁仓合约中，直到 {address} 领取",
@@ -18,5 +26,6 @@
   "option.poolFee": "交易池手续费：{value, select, onePercent {每笔交易 1%；Brew 的锁仓合约销毁代币一侧，并为 Brew 保留配对资产一侧的最多一半} other {{value}}}",
   "option.liquidity": "流动性：{value, select, oneRange {全部 1,000,000,000 枚供应量置于从起始价格向上的一个区间内，永久锁定在 Brew 的锁仓合约中} other {{value}}}",
   "warn.notForUsCitizens": "⚠️ Brew 的网站称其不向美国公民提供服务",
+  "warn.signatureLapses": "⚠️ four.meme 对该发射的签名只有约一分钟有效，因此这张卡片会提前过期：请在过期前确认，或重新开始发射",
   "age": "{unit, select, minute {{count} 分钟} hour {{count} 小时} other {{count} 天}}"
 }

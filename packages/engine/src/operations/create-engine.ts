@@ -34,9 +34,11 @@ import type {
   WalletMaker,
 } from "../install/ports.js";
 import type { LaunchDraftDesk } from "../launches/launch-draft-desk.js";
+import type { LaunchRuns } from "../launches/launch-runs.js";
 import { createLimitHandlers } from "../limits/limit-handlers.js";
 import type { MarketParts } from "../market/market-handlers.js";
 import type { PinFollow } from "../money-path/follow-launch-pin.js";
+import type { LaunchingMoneyPath } from "../money-path/launching-money-path.js";
 import type { LaunchImageSource } from "../money-path/ports.js";
 import type { ReadTokenCode } from "../money-path/token-code.js";
 import type { CopyOrders } from "../orders/copy-orders.js";
@@ -94,6 +96,11 @@ export interface Engine extends BridgeWork, StakeWork, PruneWork, BreakerWork {
    * the owner's Start or Drop, which only a press of the owner's own reaches.
    */
   readonly launchDrafts: LaunchDraftDesk;
+  /**
+   * The token launches whose upload goes on past their proposal's answer (decision 0479): the
+   * composition root closes them as the engine stops, which ends each `upload_lost`.
+   */
+  readonly launchUploads: Pick<LaunchRuns, "idle" | "close">;
   /**
    * Pushes on the `inbox` topic a settle message a writer of intents outside the engine stored,
    * the executor's, so the agent runtime hears at once that its live intent ended. The composition
@@ -417,6 +424,16 @@ export function createEngine(given: EngineOptions): Engine {
   return createEngineWithFills(given).engine;
 }
 
+// The engine's token launch work: the pin follow its timer calls, and the uploads its stop closes.
+function launchWorkOf(
+  moneyPath: Pick<LaunchingMoneyPath, "followPins" | "uploads">,
+): Pick<Engine, "checkPins" | "launchUploads"> {
+  return {
+    checkPins: async (call) => moneyPath.followPins(call),
+    launchUploads: moneyPath.uploads,
+  };
+}
+
 /**
  * Creates the {@link Engine} and, apart from it, its order fills (decision 0195), which only its
  * price triggers start: a test runs a fill at a price of its choice through them, never through the
@@ -465,7 +482,7 @@ export function createEngineWithFills(given: EngineOptions): {
     ...startupWorkOf(options, { ...intents, relay: chat.relay, shell: chat.shell, check, paper }),
     ...timedWorkOf({ ...options, intents, chat, drafts: drafts.desk }),
     seePrice: async (price, call) => intents.triggers.see(price, call),
-    checkPins: async (call) => intents.moneyPath.followPins(call),
+    ...launchWorkOf(intents.moneyPath),
     alerts: chat.alerts,
     sendDailySummaries: async (call) => summaries.run(call),
     ...bridgeWorkOf(options, intents.stored),

@@ -68,6 +68,23 @@ export interface LaunchBounds {
   /** The token the build says its create call makes. */
   readonly token: AssetRef;
   readonly family: ChainFamily;
+  /** Now, in epoch milliseconds, which a create call that lapses must lapse after (decision 0479). */
+  readonly nowMs: number;
+}
+
+// The furthest a create call that lapses may lapse from its build: four.meme's 90 seconds, and 10
+// more for its clock running ahead of the host's (decision 0479). The card's close and the queue's
+// refusal still count from the lapse the call holds.
+const launchLapseMostMs = 100_000;
+
+// A create call that lapses lapses after now and within 100 seconds of it, as four.meme's
+// signature does; one that does not lapse passes.
+function isLapseRead(launch: DecodedLaunch, bounds: LaunchBounds): boolean {
+  const { lapsesAtMs } = launch;
+  return (
+    lapsesAtMs === undefined ||
+    (lapsesAtMs > bounds.nowMs && lapsesAtMs <= bounds.nowMs + launchLapseMostMs)
+  );
 }
 
 // Launchpad code may throw or answer outside its type; either way the call cannot be read.
@@ -243,6 +260,9 @@ function createMismatch(step: CreateStep, bounds: LaunchBounds): BuildMismatch |
   if (!isTheLaunch(step.launch, bounds)) {
     return "other_launch";
   }
+  if (!isLapseRead(step.launch, bounds)) {
+    return "lapse_unread";
+  }
   return isTheSettings(step.launch, bounds) ? buyMismatch(step, bounds) : "other_settings";
 }
 
@@ -269,8 +289,9 @@ function orderOf(steps: readonly LaunchStep[]) {
  * writes them on chain, the card's description and links (decision 0275),
  * writes every launchpad setting at the card's value (decision 0238), pays exactly the quoted fee,
  * and buys exactly the first buy for the wallet at no less than its minimum, unless the launcher
- * declares that its first buy carries none (decision 0270). Gives the create call's launch, or
- * the first check that fails.
+ * declares that its first buy carries none (decision 0270); a create call that lapses lapses after
+ * now and within 100 seconds (decision 0479). Gives the create call's launch, or the first check
+ * that fails.
  */
 export function checkLaunchSteps(
   steps: readonly LaunchStep[],

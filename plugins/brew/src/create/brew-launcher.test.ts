@@ -5,7 +5,7 @@ import {
   type LaunchTerms,
 } from "@binference/plugin-sdk";
 import { encodeEvmDraft } from "@binference/plugin-sdk/evm";
-import { launcherContract, successOf } from "@binference/plugin-sdk/testing";
+import { builtLaunchOf, launcherContract, successOf } from "@binference/plugin-sdk/testing";
 import { getAddress, parseEther, zeroAddress } from "viem";
 import { describe, expect, it } from "vitest";
 import {
@@ -137,13 +137,13 @@ describe("a Brew launch's build", () => {
   it("reads back a start worked out from the pair's USD price, for the card to say so", async () => {
     const launcher = launcherOver();
     const priced = { ...bound.options, startBasis: "usdPrice" };
-    const built = await launcher.buildLaunch({ ...bound, options: priced }, live);
+    const built = builtLaunchOf(await launcher.buildLaunch({ ...bound, options: priced }, live));
     const decoded = built.steps.map((step) => launcher.decodeLaunch(step));
     expect(decoded).toMatchObject([{ ok: true, value: { options: { startBasis: "usdPrice" } } }]);
   });
 
   it("names a token whose address ends in 6666", async () => {
-    const built = await launcherOver().buildLaunch(bound, live);
+    const built = builtLaunchOf(await launcherOver().buildLaunch(bound, live));
     expect(built.token.toLowerCase().endsWith("6666")).toBe(true);
     expect(built.steps).toHaveLength(1);
   });
@@ -158,9 +158,8 @@ describe("a Brew launch's build", () => {
   it("names the holder distributor as fee recipient with holder rewards on", async () => {
     const launcher = launcherOver();
     const { poolFeeRecipient: _recipient, ...kept } = bound.options;
-    const built = await launcher.buildLaunch(
-      { ...bound, options: { ...kept, ...otherOptions } },
-      live,
+    const built = builtLaunchOf(
+      await launcher.buildLaunch({ ...bound, options: { ...kept, ...otherOptions } }, live),
     );
     const decoded = built.steps.map((step) => launcher.decodeLaunch(step));
     const distributor = built.settings?.["holderDistributor"];

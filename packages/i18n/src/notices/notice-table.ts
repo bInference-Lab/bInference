@@ -264,12 +264,21 @@ export const noticeTable: Readonly<Record<string, TableNotice>> = {
   "notice.identityDuplicate": { key: "notice.identityDuplicate", values: agent },
   "notice.launchStopped": {
     key: "notice.launchStopped",
-    values: { ...padLaunch, reason: "pin_timeout" },
+    values: { ...padLaunch, reason: "create_lapsing", private: "told" },
+    parts: { why: { key: "reason.create_lapsing", values: {} } },
   },
-  "notice.launchNotSigned": { key: "notice.launchNotSigned", values: padLaunch },
+  "notice.launchNotSigned": {
+    key: "notice.launchNotSigned",
+    values: { ...padLaunch, cause: "stopped" },
+  },
   "notice.launchStepUnsent": {
     key: "notice.launchStepUnsent",
-    values: padLaunch,
+    values: { ...padLaunch, cause: "lapsed", spender: "0x5c95…762b" },
+    amounts: { approved: coinAmount(6_000n) },
+  },
+  "notice.launchApprovalLeft": {
+    key: "notice.launchApprovalLeft",
+    values: { ...padLaunch, how: "reverted", spender: "0x5c95…762b" },
     amounts: { approved: coinAmount(6_000n) },
   },
   "notice.stepUnsent": { key: "notice.stepUnsent", values: {} },

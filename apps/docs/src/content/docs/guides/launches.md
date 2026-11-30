@@ -1,9 +1,10 @@
 ---
 title: Launch a token
-description: Launch a token on Flap, Genius.fun or Brew from a launch wallet, with a draft the agent writes and only you start.
+description: Launch a token on Flap, four.meme, Genius.fun or Brew from a launch wallet, with a draft the agent writes and only you start.
 ---
 
-binference can launch a token on three launchpads on BNB Smart Chain: Flap, Genius.fun and Brew.
+binference can launch a token on four launchpads on BNB Smart Chain: Flap, four.meme, Genius.fun and
+Brew.
 Only you start a launch. The agent may draft one from your chat in Telegram, and nothing is
 published until you press Start launch and confirm its card. binference takes no commission on any
 launch.
@@ -27,16 +28,16 @@ empties it like any other agent wallet. An agent has one launch wallet.
 The launch wallet also runs the agent's live trades on a launch's own curve, such as a Genius.fun
 token's.
 
-The launchpad must be one of the agent's venues. Flap is by default; add Genius.fun or Brew with
-`binference limit set limits.venues=<the venues it has>,geniusfun`, or on the console's Limits
+The launchpad must be one of the agent's venues. Flap is by default; add four.meme, Genius.fun or
+Brew with `binference limit set limits.venues=<the venues it has>,fourmeme`, or on the console's Limits
 screen, which applies after 24 hours. `binference limit` and that screen show the venues the agent
 has.
 
 ## Draft a launch in Telegram
 
 1. In the bot's chat, tell the agent what to launch: the launchpad, the name and symbol, the
-   description and links, what it pairs with, and the first buy. For Flap or Brew, send the picture
-   with that message.
+   description and links, what it pairs with, and the first buy. For Flap, four.meme or Brew, send
+   the picture with that message.
 2. The agent drafts the launch. The bot shows every line of the draft with the picture, and two
    buttons: **Start launch** and **Drop**. A draft lasts 10 minutes, and a newer draft replaces it.
 3. Press **Start launch**. binference proposes the launch from your press, not the agent's.
@@ -77,6 +78,41 @@ launch from the terminal instead.
 - It pairs with BNB, USDT or USD1. Flap charges no launch fee.
 - The first buy runs inside the create call with no minimum on chain. The simulation holds it to its
   minimum before the card, and the card warns you of it.
+
+### four.meme
+
+- binference logs your launch wallet in to four.meme with one signature of four.meme's sign-in
+  message, which your launch wallet's ceiling allows and nothing else does. It uploads the picture
+  and words, and four.meme signs the create call for your launch wallet alone.
+- four.meme's signature lasts 90 seconds, so its card closes 20 seconds before that, about a minute
+  after it opens: confirm before the card expires. If less than 30 seconds would be left, the launch
+  stops with `create_lapsing` before the card, and nothing is sent: start it again.
+- Settings: a label (`label`: `meme`, `ai`, `defi`, `games`, `infra`, `deSci`, `social`, `depin`,
+  `charity` or `others`), and the anti-sniper fee (`antiSniperFee`), which makes buys in the first
+  blocks pay a high fee that falls block by block; your first buy pays none.
+- A tax token takes a buy and a sell tax (`buyTaxBps`, `sellTaxBps`), each 1%, 3%, 5% or 10%, and
+  splits it among `burnShareBps`, `dividendShareBps` (holders), `liquidityShareBps`,
+  `recipientShareBps` (paid to `taxRecipient`, an address outside binference) and the
+  `giggleCharityShareBps` and `binanceCharityShareBps` charity shares. The shares are whole
+  percents that add up to 100%; leave out a share of 0. Holders share the dividend from
+  `dividendMinimum` tokens held, a digit from 1 to 9 followed by at least four zeros, such as
+  `100000`.
+- It pairs with any raise four.meme's public config opens, such as BNB, USDT or USD1. A raise it has
+  not opened stops with `pair_closed` before anything is uploaded. TokenManager2's launch fee is read
+  when quoted.
+- The first buy runs inside the create call with no minimum on chain. The simulation holds it to its
+  minimum before the card, and the card warns you of it.
+- When four.meme refuses an upload, the launch stops before its card with the reason and your next
+  step: requests from your machine or region (`upload_region`; set `network.proxy`), too many
+  launches from here (`upload_busy`; wait about 3 minutes), the picture (`upload_picture`), a raise
+  it closed (`upload_pair_closed`), a setting (`upload_settings`), or a word or link
+  (`upload_words`).
+- four.meme signs the create call at the raise its public config publishes. A signed raise more than
+  5% from the published one, or one at which the first buy gets less than the card shows, stops the
+  launch before its card with `raise_moved`: start it again.
+- With a token pair, an exact approval of TokenManager2 goes before the create call. If the create
+  call then fails on chain, the notice names the approval that stands and its spender: ask your
+  agent to revoke it, or a new launch sets it again.
 
 ### Genius.fun
 

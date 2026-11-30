@@ -219,9 +219,12 @@ describe("a token launch a fault or a stop cut short once its upload began", () 
   });
 
   it("ends upload_lost with a notice at once when the proposal stops during its build", async () => {
-    const stop = new AbortController();
+    // The engine stops while the launchpad builds: its uploads close, as at an engine stop.
+    const stopping = { close: (): void => undefined };
+    const stop = () => stopping.close();
     const { test } = await engineOver({ launcher: { onBuild: "stop", stop } });
-    const call = { ...testCall(launch, testCallers.cli), signal: stop.signal };
+    stopping.close = () => void test.engine.launchUploads.close();
+    const call = testCall(launch, testCallers.cli);
     await expect(test.engine.handlers["intent/propose"](call)).rejects.toThrow(
       "The engine stopped.",
     );

@@ -79,6 +79,11 @@ export interface TokenLaunchQuote {
   readonly quotedAtMs: number;
   /** The launchpad's own warnings, by name, which its card shows (decision 0281); absent, none. */
   readonly warnings?: readonly string[];
+  /**
+   * When the create call its launchpad's API signed lapses, in epoch milliseconds: its card closes
+   * 20 seconds before (decision 0479); absent for a call that never lapses.
+   */
+  readonly lapsesAtMs?: number;
 }
 
 /** A {@link TokenLaunchQuote} as JSON carries it. */
@@ -107,6 +112,7 @@ interface TokenLaunchQuoteWire {
   readonly pinWaitUntilMs: number;
   readonly quotedAtMs: number;
   readonly warnings?: readonly string[];
+  readonly lapsesAtMs?: number;
 }
 
 const settingSchema: z.ZodType<LaunchSetting, LaunchSetting> = z.strictObject({
@@ -144,6 +150,7 @@ const tokenLaunchQuoteSchema: z.ZodType<TokenLaunchQuote, TokenLaunchQuoteWire> 
   pinWaitUntilMs: epochMsSchema,
   quotedAtMs: epochMsSchema,
   warnings: z.array(z.string().min(1)).min(1).exactOptional(),
+  lapsesAtMs: epochMsSchema.exactOptional(),
 });
 
 /** A token launch's quote, in the `quote` column of its `launchToken` intent. */

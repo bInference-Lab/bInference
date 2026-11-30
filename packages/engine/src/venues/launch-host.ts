@@ -2,12 +2,14 @@ import {
   assetRefParts,
   type ChainRef,
   type ChainRegistry,
+  type LaunchBuildRefusal,
   type LaunchOption,
   launchOptionsSchema,
   type LaunchPin,
   type LaunchQuote,
   type LaunchQuoteFailure,
   type LaunchSettingsRefusal,
+  type LaunchUploadRefusal,
   type LaunchWords,
   type PinStatus,
   pinStatusSchema,
@@ -17,6 +19,7 @@ import {
 import type { SignInTemplate } from "@binference/chain/sign-in";
 import { BinferenceError, type Clock, err, type JsonValue, type Result } from "@binference/core";
 import type { LaunchTokenRequest } from "@binference/protocol";
+import { z } from "zod";
 import { callVenue, type VenueCallOptions } from "./call-venue.js";
 import { hostVenues } from "./hosted-venue.js";
 import {
@@ -109,16 +112,18 @@ export interface LaunchHost {
    */
   pictureBytesFor(venue: string, words: LaunchWords): number | undefined;
   /**
-   * Uploads the launch's words and picture; a launchpad that cannot, or uploads nothing, is
-   * `venue_down`. A launchpad whose sign-in template the registry holds on the launch's chain gets
-   * `options.signIn` for that call alone, held to the template (decision 0477); the upload ends
-   * with the first of its failures (`SignInFailure`).
+   * Uploads the launch's words and picture, within the launcher's own upload time when it declares
+   * one (decision 0479); a launchpad that cannot, or uploads nothing, is `venue_down`, and an
+   * upload its API refused for a reason the owner can act on is that reason. A launchpad whose
+   * sign-in template the registry holds on the launch's chain gets `options.signIn` for that call
+   * alone, held to the template (decision 0477); the upload ends with the first of its failures
+   * (`SignInFailure`).
    */
   pin(
     launch: HostedLaunch,
     picture: UploadedPicture,
     options: { readonly signal: AbortSignal; readonly signIn?: CustodySignIn },
-  ): Promise<Result<LaunchPin, "venue_down" | SignInFailure>>;
+  ): Promise<Result<LaunchPin, "venue_down" | SignInFailure | LaunchUploadRefusal>>;
   /**
    * The launchpad's sign-in template on the chain, from the registry (decision 0477), which a
    * launch wallet's ceiling must allow; `undefined` for a launchpad whose API needs none.
@@ -136,12 +141,20 @@ export interface LaunchHost {
    * the host does not hold.
    */
   launchWalletCalls(venue: string): readonly JsonValue[];
-  /** Builds the launch's steps and checks each one; `decode_mismatch` names the failed check. */
+  /**
+   * Whether the launchpad declares that its calls on the chain pay back what their contract rounds
+   * off (decision 0476), so a launch's first buy may spend up to 1 basis point of itself less.
+   */
+  refundsRounding(venue: string, chain: ChainRef): boolean;
+  /**
+   * Builds the launch's steps and checks each one; `decode_mismatch` names the failed check, and a
+   * build the launchpad refused for a reason the owner can act on is that reason (decision 0479).
+   */
   build(
     launch: HostedLaunch,
     upload: LaunchUpload,
     options: { readonly signal: AbortSignal },
-  ): Promise<Result<LaunchPlan, VenueFailure> | LaunchRefused>;
+  ): Promise<Result<LaunchPlan, VenueFailure | LaunchBuildRefusal> | LaunchRefused>;
 }
 
 /** A launch's name, symbol and words, as the launchpad's word limits count them. */
@@ -169,9 +182,17 @@ export interface LaunchHostOptions {
   readonly signIns?: ReadonlyMap<ChainRef, readonly SignInTemplate[]>;
 }
 
-// An upload carries a picture of up to 5 MiB, so it gets longer than a read: with a quote, a
-// build and the first pin read at the call timeout, a launch's proposal stays under 30 s.
+// An upload carries a picture of up to 5 MiB, so it gets longer than a read. A launch's proposal
+// answers within 15 s while its upload goes on (decision 0479).
 const defaultUploadTimeoutMs = 12_000;
+
+// The longest upload a launcher may declare: the protocol's call deadline is 30 s (decision 0479).
+const uploadTimeoutMostMs = 30_000;
+
+const uploadTimeSchema = z.int().min(1_000).max(uploadTimeoutMostMs).optional();
+
+const isUploadTimeShaped = (ms: number | undefined): boolean =>
+  uploadTimeSchema.safeParse(ms).success;
 
 // A launchpad's settings must pass their schema, however the venue reached the host, and have
 // their card lines and fitting defaults on each chain it serves; it pins with both its pin and its
@@ -184,6 +205,9 @@ function problemOf(item: HostedLauncher, chain: RegisteredChain): string | undef
   }
   if (pin !== undefined && launcher.pictureBytesFor !== undefined) {
     return "it both uploads its picture and writes it into its create call.";
+  }
+  if (!isUploadTimeShaped(launcher.uploadTimeoutMs)) {
+    return "its upload time is not a whole number of milliseconds from 1 to 30 seconds.";
   }
   // A launchpad that takes its picture as a link takes one the owner must give (decision 0276),
   // so every launch shows its picture on the card.
@@ -348,7 +372,8 @@ export function createLaunchHost(options: LaunchHostOptions): LaunchHost {
     },
     async pin(launch, picture, { signal, signIn }) {
       signal.throwIfAborted();
-      const upload = { ...callOf(signal), timeoutMs: uploadTimeoutMs };
+      const declared = launchers.get(launch.venue)?.launcher.uploadTimeoutMs;
+      const upload = { ...callOf(signal), timeoutMs: declared ?? uploadTimeoutMs };
       const ask = { picture, ...(signIn === undefined ? {} : { signIn }) };
       const run = async (context: LaunchContext) => pinLaunch(context, ask, upload);
       return onLaunchpad(parts, launch, { run, missing: err("venue_down") });

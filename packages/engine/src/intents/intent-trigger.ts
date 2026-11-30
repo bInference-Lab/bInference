@@ -41,6 +41,7 @@ export const triggerTypes = [
   "paper_fill_recorded",
   "paper_holding_short",
   "launch_read_failed",
+  "launch_lapsing",
   "name_refused",
   "name_moved",
   "stake_refused",
@@ -177,6 +178,12 @@ export interface TriggerFacts {
    * the read failed, or the launchpad no longer holds the token on that curve (decision 0218).
    */
   readonly launch_read_failed: { readonly reason: LaunchReadFailure };
+  /**
+   * A token launch's signed create call lapses too soon for a card, or for a new one after a fee
+   * wait: its card, by the intent's card rules, would close less than 30 seconds from now
+   * (decision 0479). Nothing is signed.
+   */
+  readonly launch_lapsing: { readonly cards: CardRules };
   /** A send's `.bnb` name, resolved before anything was quoted, points to no person's address. */
   readonly name_refused: { readonly reason: NameFailure };
   /**

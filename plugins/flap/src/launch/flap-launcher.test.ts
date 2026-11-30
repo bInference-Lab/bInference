@@ -2,10 +2,12 @@ import {
   accountRefSchema,
   assetRefSchema,
   type Launcher,
+  type LaunchPin,
   type LaunchPinRequest,
 } from "@binference/plugin-sdk";
 import { decodeEvmDraft, encodeEvmDraft } from "@binference/plugin-sdk/evm";
 import {
+  builtLaunchOf,
   type ContractCheck,
   draftAt,
   launcherContract,
@@ -51,7 +53,7 @@ function lyingLauncher(): Launcher {
   return {
     ...honest,
     async buildLaunch(request, options) {
-      const built = await honest.buildLaunch(request, options);
+      const built = builtLaunchOf(await honest.buildLaunch(request, options));
       const create = draftAt(built.steps, built.steps.length - 1);
       const call = successOf(decodeEvmDraft(create));
       const args = newTokenArgsOf(call.data);
@@ -112,10 +114,12 @@ describe("the Flap launcher", () => {
     const launcher = launcherOver(flapApiFake());
     const fee = { asset: bnb, base: 0n };
     const request = { ...launch, metadataUri: recordedCid, fee, firstBuyMinOut: 1n };
-    const coin = await launcher.buildLaunch(request, live);
-    const token = await launcher.buildLaunch(
-      { ...request, pair: usdt, firstBuy: { asset: usdt, base: 7n } },
-      live,
+    const coin = builtLaunchOf(await launcher.buildLaunch(request, live));
+    const token = builtLaunchOf(
+      await launcher.buildLaunch(
+        { ...request, pair: usdt, firstBuy: { asset: usdt, base: 7n } },
+        live,
+      ),
     );
     expect(coin.steps.map((step) => successOf(decodeEvmDraft(step)).value)).toStrictEqual([
       parseEther("0.1"),
@@ -141,8 +145,8 @@ describe("the Flap launcher", () => {
   it("never reads a gateway: it uploads, reads the pin's status until pinned, then builds", async () => {
     const http = flapApiFake([pinAnswer("queued"), pinAnswer("processing"), pinAnswer("pinned")]);
     const launcher = launcherOver(http);
-    const pin = await launcher.pin(launch, live);
-    expect(pin).toStrictEqual({ metadataUri: recordedCid, pin: { cid: recordedCid } });
+    const pin: LaunchPin = { metadataUri: recordedCid, pin: { cid: recordedCid } };
+    await expect(launcher.pin(launch, live)).resolves.toStrictEqual(pin);
     await expect(launcher.pinStatus(pin.pin, live)).resolves.toBe("pending");
     await expect(launcher.pinStatus(pin.pin, live)).resolves.toBe("pending");
     await expect(launcher.pinStatus(pin.pin, live)).resolves.toBe("pinned");

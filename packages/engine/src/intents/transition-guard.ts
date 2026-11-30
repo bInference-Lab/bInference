@@ -41,6 +41,7 @@ export type TransitionProblem =
   | "no_steps"
   | "pin_missing"
   | "not_launch"
+  | "not_lapsing"
   | "not_send"
   | "not_stake"
   | "not_identity";

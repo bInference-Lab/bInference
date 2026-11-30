@@ -3,7 +3,7 @@ import type { IntentSnapshot } from "../intents/create-stored-intents.js";
 import { requestDocument } from "../intents/intent-documents.schema.js";
 import type { IntentRecord } from "../intents/intent-record.js";
 import { type TokenLaunchQuote, tokenLaunchQuoteDocument } from "../intents/token-launch-quote.js";
-import { noticePush } from "../pushes/notice-push.js";
+import { type Notice, noticePush } from "../pushes/notice-push.js";
 import type { LaunchPathOptions } from "./resolve-launch.js";
 
 // The owner's notice of a launch that stopped once its upload began (decisions 0234, 0237).
@@ -21,7 +21,7 @@ export function pinWaitOf(options: Pick<LaunchPathOptions, "launch">): number {
  * Why a launch stopped once its upload began, as the owner's notice says it: a check reason it
  * ended `failed_check` with, or `engine_stopping` for one a stop left too long before its card.
  */
-type LaunchStop = NonNullable<IntentRecord["reason"]> | "engine_stopping";
+export type LaunchStop = NonNullable<IntentRecord["reason"]> | "engine_stopping";
 
 // Nothing of the launch went public (decisions 0276 and 0279): its quote holds no pin, or, before
 // a quote, its launchpad is one the engine holds that uploads nothing. A launchpad it no longer
@@ -38,24 +38,67 @@ function isUnpublished(
   return place !== undefined && place !== "upload";
 }
 
+// The stops the notice words itself; any other is told in its reason's own words.
+const wordedStops: ReadonlySet<LaunchStop> = new Set<LaunchStop>([
+  "pin_failed",
+  "pin_timeout",
+  "upload_lost",
+  "engine_stopping",
+]);
+
+// The reasons whose own words say what the launchpad may hold and the owner's next step, so the
+// notice adds nothing after them (decision 0479).
+const selfToldStops: ReadonlySet<LaunchStop> = new Set<LaunchStop>([
+  "upload_region",
+  "upload_busy",
+  "upload_picture",
+  "upload_pair_closed",
+  "upload_settings",
+  "upload_words",
+  "create_lapsing",
+  "raise_moved",
+  "sign_in_refused",
+  "sign_in_unfit",
+  "sign_in_unsupported",
+  "sign_in_failed",
+]);
+
 /**
- * Tells the owner that a launch stopped once its upload began, and why: nothing was signed, and
- * its picture and words may be public on the launchpad (decision 0237), unless the launchpad
- * uploads nothing (decision 0276).
+ * The owner's notice that a launch stopped once its upload began, and why, in its reason's own
+ * words: nothing was signed, and its picture and words may be public on the launchpad (decision
+ * 0237), unless it `isPrivate`, as for a launchpad that uploads nothing (decision 0276). A reason
+ * whose words tell that and the next step themselves ends the notice (decision 0479).
  */
+export function launchStoppedNotice(
+  record: IntentRecord,
+  stop: { readonly reason: LaunchStop; readonly isPrivate: boolean },
+): Notice {
+  const { reason, isPrivate } = stop;
+  const request = requestDocument.decode(record.request);
+  const symbol = request.kind === "launchToken" ? request.symbol : "";
+  const venue = request.kind === "launchToken" ? request.venue : "";
+  const told = isPrivate ? "yes" : "no";
+  const values = { symbol, venue, reason, private: selfToldStops.has(reason) ? "told" : told };
+  const why = { why: { key: `reason.${reason}`, values: {} } };
+  return {
+    key: launchStoppedNoticeKey,
+    agent: record.agentId,
+    intent: record.id,
+    values,
+    ...(wordedStops.has(reason) ? {} : { parts: why }),
+  };
+}
+
+// Tells the owner that a launch stopped once its upload began, and why.
 function tellLaunchStopped(
   options: Pick<LaunchPathOptions, "launch">,
   record: IntentRecord,
   reason: LaunchStop,
 ): void {
   const request = requestDocument.decode(record.request);
-  const symbol = request.kind === "launchToken" ? request.symbol : "";
   const venue = request.kind === "launchToken" ? request.venue : "";
   const isPrivate = isUnpublished(options, { record, venue });
-  const values = { symbol, venue, reason, private: isPrivate ? "yes" : "no" };
-  options.launch.publish(
-    noticePush({ key: launchStoppedNoticeKey, agent: record.agentId, intent: record.id, values }),
-  );
+  options.launch.publish(noticePush(launchStoppedNotice(record, { reason, isPrivate })));
 }
 
 /**

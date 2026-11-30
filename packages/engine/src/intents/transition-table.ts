@@ -12,6 +12,7 @@ import {
   cancelIntent,
   cancelUnsent,
   failLaunchRead,
+  lapseLaunch,
   failMovedName,
   failIdentityAtQueue,
   failStakeAtQueue,
@@ -146,6 +147,9 @@ export const transitionTable: TransitionTable = {
   paper_fill_recorded: [{ from: ["confirmed"], to: "paper_filled", guard: fillOnPaper }],
   paper_holding_short: [{ from: ["confirmed"], to: "failed_check", guard: shortOnPaper }],
   launch_read_failed: [{ from: ["confirmed"], to: "failed_check", guard: failLaunchRead }],
+  launch_lapsing: [
+    { from: ["assessed", "simulated", "confirmed"], to: "failed_check", guard: lapseLaunch },
+  ],
   name_moved: [{ from: ["confirmed"], to: "failed_check", guard: failMovedName }],
   stake_refused: [{ from: ["confirmed"], to: "failed_check", guard: failStakeAtQueue }],
   identity_refused: [{ from: ["confirmed"], to: "failed_check", guard: failIdentityAtQueue }],

@@ -1,12 +1,13 @@
 import { createBrewVenue } from "@binference/brew";
-import type {
-  AssetRef,
-  ChainRef,
-  ChainRegistry,
-  PoolHookDefinition,
-  PriceFeedDefinition,
-  RegisteredChain,
-  Venue,
+import {
+  type AssetRef,
+  type ChainRef,
+  type ChainRegistry,
+  chainRefSchema,
+  type PoolHookDefinition,
+  type PriceFeedDefinition,
+  type RegisteredChain,
+  type Venue,
 } from "@binference/chain";
 import {
   createEvmTxSimulator,
@@ -18,6 +19,7 @@ import {
   evmFamilyId,
   parseEvmAddress,
 } from "@binference/chain-evm";
+import { bsc } from "@binference/chains";
 import {
   BinferenceError,
   bpsSchema,
@@ -27,7 +29,7 @@ import {
   type Random,
 } from "@binference/core";
 import { createFlapVenue, type FlapLaunchChain } from "@binference/flap";
-import { createFourmemeVenue } from "@binference/fourmeme";
+import { createFourmemeVenue, type FourmemeLaunchChain } from "@binference/fourmeme";
 import {
   createGeniusfunVenue,
   type GeniusfunLaunchChain,
@@ -44,6 +46,7 @@ import type {
 import type { SecretReader } from "../config/secrets/secret-reader.js";
 import { brewOptionsOf } from "./brew-options.js";
 import type { ChainReads } from "./chain-reads.js";
+import { wrappedCoinOf } from "./wrapped-coins.js";
 
 /** What the venues are read with. */
 export interface ReadVenuesOptions {
@@ -173,6 +176,29 @@ function flapLaunchChainsOf(
   });
 }
 
+// four.meme's name of each chain its API serves (decision 0477): BSC alone, read on 2026-11-28.
+const fourmemeNetworks: ReadonlyMap<ChainRef, string> = new Map([
+  [chainRefSchema.parse(bsc.id), "BSC"],
+]);
+
+// four.meme launches on each chain the engine reads that its API serves and whose wrapped coin the
+// registry names, with a simulator over the chain's RPC failover for its build's dry run.
+function fourmemeLaunchChainsOf(
+  chains: readonly RegisteredChain[],
+  options: Pick<ReadVenuesOptions, "reads" | "feeds">,
+): readonly FourmemeLaunchChain[] {
+  return chains.flatMap((chain) => {
+    const read = options.reads.get(chain.ref);
+    const apiNetwork = fourmemeNetworks.get(chain.ref);
+    const wrappedCoin = wrappedCoinOf(chain, options.feeds.get(chain.ref) ?? []);
+    if (read === undefined || apiNetwork === undefined || wrappedCoin === undefined) {
+      return [];
+    }
+    const simulator = createEvmTxSimulator({ rpc: read.rpc, chain: read.evm });
+    return [{ chain: chain.ref, simulator, wrappedCoin, apiNetwork }];
+  });
+}
+
 // Genius.fun launches on each chain the engine reads whose registry lists its m4.2 launch router,
 // with a simulator over the chain's RPC failover for its dry runs (decision 0277).
 function geniusfunLaunchChainsOf(
@@ -224,13 +250,13 @@ function allowedHooksOf(
   });
 }
 
-// The launchpads that trade tokens on their own curves, each over every enabled chain's reads:
-// Flap and Genius.fun, which also launch, and four.meme, whose refusals the log names.
+// The launchpads that trade tokens on their own curves, each over every enabled chain's reads, and
+// launch on them: Flap, four.meme, whose refusals the log names, and Genius.fun.
 function curveLaunchpadsOf(
   enabled: readonly RegisteredChain[],
-  options: Pick<ReadVenuesOptions, "reads" | "http" | "random" | "logger">,
+  options: Pick<ReadVenuesOptions, "reads" | "feeds" | "http" | "clock" | "random" | "logger">,
 ): readonly Venue[] {
-  const { reads, http, random, logger } = options;
+  const { reads, http, clock, random, logger } = options;
   return [
     createFlapVenue({
       chains: curveChainsOf(enabled, reads, flapQuoteSymbols),
@@ -241,6 +267,7 @@ function curveLaunchpadsOf(
       onRefusal: ({ chain, token, reason }) => {
         logger.info("venue.quote_refused", { sourceId: "fourmeme", chain, assetId: token, reason });
       },
+      launches: { http, clock, chains: fourmemeLaunchChainsOf(enabled, options) },
     }),
     createGeniusfunVenue({
       chains: curveChainsOf(enabled, reads, geniusfunQuoteSymbols),

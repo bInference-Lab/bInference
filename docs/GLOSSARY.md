@@ -1044,6 +1044,8 @@ it. Write Chinese the way Binance's own Chinese docs do:
 | share (of a holding)                               | 持仓比例                     | "50% of your X" = 你持有的 X 的 50%     |
 | share (use in common), shared                      | 共用                         |                                         |
 | share (send to someone)                            | 分享                         |                                         |
+| share (a part of a tax's split)                    | 份额                         | four.meme's burn, holder, liquidity...  |
+| holders (those who hold a token)                   | 持有者                       |                                         |
 | DEX pools                                          | DEX 交易池                   |                                         |
 | venue fee                                          | 平台手续费                   |                                         |
 | pool fee (what a pool hook keeps)                  | 交易池手续费                 |                                         |

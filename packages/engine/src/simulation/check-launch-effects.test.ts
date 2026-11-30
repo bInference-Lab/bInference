@@ -124,4 +124,64 @@ describe("the simulation check of a token launch", () => {
       value: { spent: [{ asset: coin, base: 2_050n }], received: [{ asset: token, base: 0n }] },
     });
   });
+
+  describe("from a launchpad that pays back what it rounds off", () => {
+    const rounding = {
+      ...bounds,
+      firstBuy: { asset: coin, base: 1_000_000n },
+      refundsRounding: true,
+    };
+    const spending = (base: bigint) => [stepOf([out(coin, base), got()])];
+
+    it("passes a first buy that rounds off up to 1 basis point, and gives what left", () => {
+      expect(checkLaunchEffects(spending(1_001_996n), rounding)).toStrictEqual({
+        ok: true,
+        value: {
+          spent: [{ asset: coin, base: 1_001_996n }],
+          received: [{ asset: token, base: 50_000n }],
+        },
+      });
+    });
+
+    it.each<[string, bigint]>([
+      ["more than 1 basis point of the first buy less", 1_001_899n],
+      ["more than the fee and the first buy", 1_002_001n],
+    ])("refuses a spend %s", (_case, base) => {
+      expect(checkLaunchEffects(spending(base), rounding)).toStrictEqual({
+        ok: false,
+        error: "other_amount",
+      });
+    });
+
+    it("keeps the fee exact with no first buy", () => {
+      const { firstBuy: _buy, minOutBase: _min, ...noBuy } = rounding;
+      expect(checkLaunchEffects([stepOf([out(coin, 1_999n)])], noBuy)).toStrictEqual({
+        ok: false,
+        error: "other_amount",
+      });
+    });
+
+    it("keeps the coin's fee exact beside a token first buy", () => {
+      const tokenBuy = { ...rounding, firstBuy: { asset: usd, base: 1_000_000n } };
+      const steps = [stepOf([out(coin, 1_999n), out(usd, 999_999n), got()])];
+      expect(checkLaunchEffects(steps, tokenBuy)).toStrictEqual({
+        ok: false,
+        error: "other_amount",
+      });
+    });
+
+    it("passes a token first buy that rounds off its token", () => {
+      const tokenBuy = { ...rounding, firstBuy: { asset: usd, base: 1_000_000n } };
+      const steps = [stepOf([out(coin, 2_000n), out(usd, 999_999n), got()])];
+      expect(checkLaunchEffects(steps, tokenBuy)).toMatchObject({ ok: true });
+    });
+  });
+
+  it("refuses a first buy that rounds off from a launchpad that never declared it", () => {
+    const exact = { ...bounds, firstBuy: { asset: coin, base: 1_000_000n } };
+    expect(checkLaunchEffects([stepOf([out(coin, 1_001_996n), got()])], exact)).toStrictEqual({
+      ok: false,
+      error: "other_amount",
+    });
+  });
 });

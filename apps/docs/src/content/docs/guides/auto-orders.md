@@ -113,9 +113,9 @@ screen, which lists the active alerts.
 
 - **Price alert.** A token reaches a price. It fires once.
 - **Wallet alert.** A wallet you follow trades. It fires on each trade.
-- **Launch alert.** A new token on Flap, Genius.fun or Brew passes your filters, such as its tax,
-  its curve progress, its liquidity, its insider wallets or its creator's other launches. It fires
-  on each match.
+- **Launch alert.** A new token on Flap, four.meme, Genius.fun or Brew passes your filters, such as
+  its tax, its curve progress, its liquidity, its insider wallets or its creator's other launches.
+  It fires on each match.
 
 An alert can also wake the agent: it then starts an answer of the agent, marked as outside content,
 at most 10 times an hour per agent. Each alert sends at most 5 notices an hour, then one

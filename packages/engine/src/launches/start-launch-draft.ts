@@ -6,6 +6,7 @@ import { ownerChatScopes } from "../surfaces/create-owner-calls.js";
 import { type DraftEnd, publishDraftClosed } from "./launch-draft-closed.js";
 import type { LaunchDraftDeskOptions } from "./launch-draft-desk.js";
 import type { LaunchDraft } from "./launch-draft-shelf.js";
+import { createLaunchRuns } from "./launch-runs.js";
 
 /** The launches the owner's Start began, each proposed in the background within its own time. */
 export interface DraftStarts {
@@ -87,28 +88,19 @@ async function proposeDraft(
  * with `internal.error`; the launch path itself tells the owner of a launch it cut short.
  */
 export function createDraftStarts(options: LaunchDraftDeskOptions): DraftStarts {
-  const timeoutMs = options.startTimeoutMs ?? defaultStartTimeoutMs;
-  const stop = new AbortController();
-  const running = new Set<Promise<void>>();
+  const runs = createLaunchRuns(options.startTimeoutMs ?? defaultStartTimeoutMs);
   return {
     run(draft, ownerId) {
-      const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(timeoutMs)]);
-      const settle = async (): Promise<void> => {
+      const settle = async (signal: AbortSignal): Promise<void> => {
         const end = await proposeDraft(options, draft, { ownerId, signal }).catch((): DraftEnd => ({
           outcome: "failed",
           error: "internal.error",
         }));
         publishDraftClosed(options.publish, draft, end);
       };
-      const started: Promise<void> = settle().finally(() => running.delete(started));
-      running.add(started);
+      void runs.run(settle).catch(() => undefined);
     },
-    idle: async () => {
-      await Promise.all(running);
-    },
-    close: async () => {
-      stop.abort(new Error("The engine stopped."));
-      await Promise.all(running);
-    },
+    idle: async () => runs.idle(),
+    close: async () => runs.close(),
   };
 }

@@ -16,6 +16,11 @@ export interface CardRules {
   readonly requoteAfterMs: number;
   /** A re-quote whose minimum out is worse by more than this opens a new card version: 50. */
   readonly requoteToleranceBps: Bps;
+  /**
+   * When this intent's card must close at the latest, in epoch milliseconds, such as before a
+   * launch's signed create call lapses (decision 0479); absent, its kind's expiry alone.
+   */
+  readonly closesByMs?: number;
 }
 
 // Spec 6, section 3: trades and CEX orders get the shorter card, every other kind the longer one.
@@ -33,9 +38,23 @@ const longCardKinds: ReadonlySet<IntentKind> = new Set<IntentKind>([
   "configChange",
 ]);
 
-/** When a card of this kind, opened at `openedAtMs`, expires. */
+// The least time a card must stay open for the owner to read and confirm it (decision 0479).
+const leastCardMs = 30_000;
+
+/**
+ * Whether a card that must close by `closesByMs` would stay open less than 30 seconds from
+ * `nowMs`, too short for the owner to read and confirm it (decision 0479). A card with no close
+ * never does.
+ */
+export function closesTooSoon(closesByMs: number | undefined, nowMs: number): boolean {
+  return closesByMs !== undefined && closesByMs - nowMs < leastCardMs;
+}
+
+/** When a card of this kind, opened at `openedAtMs`, expires: its kind's expiry, or its close if sooner. */
 export function cardExpiresAt(kind: IntentKind, openedAtMs: number, rules: CardRules): number {
-  return openedAtMs + (longCardKinds.has(kind) ? rules.otherExpiryMs : rules.tradeExpiryMs);
+  const expiresAtMs =
+    openedAtMs + (longCardKinds.has(kind) ? rules.otherExpiryMs : rules.tradeExpiryMs);
+  return rules.closesByMs === undefined ? expiresAtMs : Math.min(expiresAtMs, rules.closesByMs);
 }
 
 /** Whether a priced quote is older than the re-quote age at `nowMs`. An unpriced one never is. */

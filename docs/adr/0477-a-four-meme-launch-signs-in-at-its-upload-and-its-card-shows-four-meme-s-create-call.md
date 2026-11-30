@@ -48,18 +48,25 @@ four.meme's create call.
   fits `sign_in_unfit`, one a custodian that signs none was asked `sign_in_unsupported`, and one
   with no answer `sign_in_failed`, all before the card, each with the owner's next step.
 - **The create call.** `createToken(createArg, signature)` from the launch wallet, paying the
-  launch fee read from TokenManager2 and, against the coin, the first buy and its trading fee;
-  against a token pair, an exact approval of the first buy first. The decoder reads `createArg`
-  back and checks each field it holds against the card: name, symbol, description, links, picture,
-  label, pair, first buy, anti-sniper fee and tax settings. A field it cannot read, or one that
-  differs, ends the launch `failed_check` before the card. The simulation then runs the call.
+  launch fee read from TokenManager2 and, against the coin, the first buy, from which TokenManager2
+  takes its trading fee; against a token pair, an exact approval of the first buy first. The
+  decoder reads `createArg` back and checks each field it holds against the card: the name and
+  symbol (the tuple's third and fourth words point to them), the raise (its template's raise index,
+  whose asset TokenManager2's `_templates` names), the first buy, the anti-sniper fee, the tax
+  settings, and when the signature lapses (decision 0479). `createArg` holds no description, links,
+  picture or label: the card's words and picture are the create request's, which four.meme keeps
+  off chain with the token's record, and the label is the one the request named. A field it cannot
+  read, or one that differs, ends the launch `failed_check` before the card. The simulation then
+  runs the call.
 - **The settings.** Every option four.meme's create API documents: `label` (one of its ten),
   website, X and Telegram links, the first buy (`preSale`), the anti-sniper fee (`feePlan`), and a
-  tax token's rate (1, 3, 5 or 10%), its burn, dividend, liquidity and recipient shares summing to
-  100%, its recipient (outside-only, decision 0277's rule) and its dividend minimum (`d × 10^n`,
-  n ≥ 5). The pair is any raise token four.meme's public config publishes, copied as published
-  (decision 0478 values one binference cannot price). Supply, raise and sale share are four.meme's.
-  Undocumented flags stay off.
+  tax token's buy and sell rates (`feeRate` and `feeRateSell`, each 1, 3, 5 or 10%; the API refused
+  the guide's `feeRate` alone, and a rate of 0 on either side), its burn, dividend, liquidity,
+  recipient and two charity shares (`giggleCharityRate`, `binanceCharityRate`) summing to 100%, its
+  recipient (outside-only, decision 0277's rule) and its dividend minimum (`d × 10^n`, n ≥ 4: the
+  API took 10,000 and refused 1,000). The pair is any raise token four.meme's public config
+  publishes as open (`PUBLISH`), copied as published (decision 0478 values one binference cannot
+  price). Supply, raise and sale share are four.meme's. Undocumented flags stay off.
 - **Refusals.** An API that refuses the region, the login or the create names four.meme's reason
   and the owner's next step; a code the client does not know is a fault with the API's words.
 

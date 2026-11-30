@@ -48,6 +48,10 @@ export type {
   LaunchReader,
   LaunchSettingsRefusal,
   LaunchTerms,
+  LaunchUploadRefusal,
+  LaunchUploadRefused,
+  LaunchBuildRefusal,
+  LaunchBuildRefused,
   LaunchWordLimits,
   LaunchWords,
   MarketCandle,
@@ -133,6 +137,7 @@ export type {
   RegistrationCard,
 } from "@binference/chain/identity";
 export { registrationFileMaxLength } from "@binference/chain/identity";
+export type { LaunchPinOptions, LaunchSignIn } from "@binference/chain/sign-in";
 export {
   BinferenceError,
   bpsSchema,

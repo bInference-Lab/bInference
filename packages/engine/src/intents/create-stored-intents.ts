@@ -13,6 +13,7 @@ import { cardRulesOf } from "../agents/card-rules-of.js";
 import type { AgentInboxMessage } from "../chat/agent-inbox-record.js";
 import type { StoredIntent } from "../confirmations/stored-intent.js";
 import { ledgerEntryViewOf } from "../ledger/ledger-entry-view.js";
+import { withLaunchClose } from "../money-path/launch-lapse.js";
 import { orderFillPush } from "../orders/order-fill-view-of.js";
 import type { OrderFillWrite } from "../orders/order-fill.js";
 import { orderPush } from "../orders/order-view-of.js";
@@ -179,7 +180,7 @@ async function snapshotOf(
     intent,
     status: statusOf(record, history),
     version: record.version,
-    cards: cardRulesOf(settings.limits),
+    cards: withLaunchClose(record, cardRulesOf(settings.limits)),
     ...(closing === undefined ? {} : { closing }),
     ...confirmationRecord(confirmation),
   };

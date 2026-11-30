@@ -1,8 +1,14 @@
-import type { AccountRef, Amount, SimulatedStep } from "@binference/chain";
+import {
+  type AccountRef,
+  type Amount,
+  chainRefSchema,
+  type SimulatedStep,
+} from "@binference/chain";
 import { createFakeTxSimulator } from "@binference/chain/testing";
 import { bpsSchema, type Id } from "@binference/core";
 import { createManualClock } from "@binference/core/testing";
 import {
+  createLaunchHost,
   createVenueHost,
   type TradePlan,
   type VenueHost,
@@ -11,7 +17,11 @@ import {
 import { createSimulationCheck } from "@binference/engine/simulation";
 import {
   bnb,
+  fixedClock,
+  fourmemeApiFake,
   fourmemeContracts,
+  launchSimulator,
+  launchVenueOver,
   migratedToken,
   plainToken,
   recordedWallet,
@@ -25,6 +35,7 @@ const live = (): { readonly signal: AbortSignal } => ({ signal: new AbortControl
 const million = 10n ** 24n;
 const tenth = 10n ** 17n;
 const nowMs = 1_800_000_000_000;
+const bsc = chainRefSchema.parse("eip155:56");
 const intent = "int_0190f1c2-3a4b-7c5d-8e6f-000000000472" as Id<"int">;
 const manager = fourmemeContracts["token-manager-2"] as AccountRef;
 
@@ -173,5 +184,37 @@ describe("the fourmeme launchpad in the self-hosted venue host", () => {
       ok: true,
       value: { spent: [{ asset: plainToken, base: million }] },
     });
+  });
+
+  it("is hosted as a launchpad on BSC that uploads, signs in, lapses and creates from a launch wallet alone", () => {
+    const clock = fixedClock();
+    const venue = launchVenueOver({
+      http: fourmemeApiFake(clock),
+      clock,
+      simulator: launchSimulator(),
+    });
+    const host = createLaunchHost({
+      venues: [venue],
+      chains: selfHostedChains(),
+      clock: createManualClock(nowMs),
+      callTimeoutMs: 5_000,
+    });
+    const taxed = {
+      buyTaxBps: 300,
+      sellTaxBps: 300,
+      burnShareBps: 10_000,
+    };
+    expect(host.settingsOf("fourmeme", bsc, { label: "ai" })).toMatchObject({ ok: true });
+    expect(host.settingsOf("fourmeme", bsc, taxed)).toMatchObject({ ok: true });
+    expect(host.settingsOf("fourmeme", bsc, { ...taxed, burnShareBps: 9_000 })).toStrictEqual({
+      ok: false,
+      error: "tax_shares",
+    });
+    expect([host.picturePlace("fourmeme"), host.cardWarnings("fourmeme")]).toStrictEqual([
+      "upload",
+      ["signatureLapses"],
+    ]);
+    const names = host.launchWalletCalls("fourmeme").map((abi) => JSON.stringify(abi));
+    expect(names.map((abi) => /"name":"(\w+)"/u.exec(abi)?.[1])).toStrictEqual(["createToken"]);
   });
 });

@@ -1,7 +1,7 @@
 # @binference/fourmeme
 
 The four.meme launchpad: quotes, buys and sells of tokens on four.meme's classic TokenManager2
-bonding curve, and the launch feed's reading of its launches.
+bonding curve, the launch feed's reading of its launches, and launches through four.meme's API.
 
 The root [AGENTS.md](../../AGENTS.md) and [the plugin SDK's rules](../../packages/plugin-sdk/AGENTS.md)
 apply here. Rules for this plugin (decision 0476):
@@ -54,6 +54,26 @@ apply here. Rules for this plugin (decision 0476):
   sold-out curve and `LiquidityAdded` a graduation. Its logs name neither the quote asset nor the
   tax, so a launch names the coin, marks its quote asset unread (`quoteUnread`), and its
   completion reads both, with its curve's progress.
+- The launcher (decisions 0477 and 0479) lives in `src/launch/` and talks to four.meme's API only
+  through `fourmeme-api.ts`: the public config at the quote; the nonce, the one sign-in the host's
+  capability signs, the login, the picture and the create request at the upload. The access token
+  stays in the upload's call: never stored, logged or kept in the pin's handle, which holds the
+  signed `createArg`, its signature, its request id, its server time and the raise the public config
+  published. Each refusal the owner can act on answers its `upload_*` reason, by the API's code
+  where it has one and its words else; any other is a fault with the API's words.
+- `src/manager/create-arg.ts` reads `createArg` from its bytes alone and refuses trailing bytes, a
+  word the recorded answers left at 0, and a template bit none of them set. The build checks the
+  arguments against the handle and the raise against `_templates`, runs the create call unsent and
+  names the token TokenManager2's `TokenCreate` names; the decoder takes that token, the pair, the
+  label and the picture's address from what the build kept, the oldest of 512 dropped first, and
+  checks the draft's bytes against the handle again. The build answers `{ refused: "raise_moved" }`
+  for a raise four.meme signed more than 5% from the one it published, or at which the first buy
+  (at the arguments' own raise, which can differ from the config the quote read) gets less than the
+  card's least.
+- `createToken` is a launch wallet's alone (`onlyWallet: "launch"`), and its first buy carries no
+  minimum on chain (decision 0270): the coin's create call pays the launch fee and the first buy as
+  its value, a token's an exact approval of TokenManager2 first.
 - Unit tests use the answers recorded in `src/testing/`, never the network; an answer a test
-  constructs says so. The fork tests in `src/fork/` trade live curve tokens and run in the fork
-  suite.
+  constructs says so. The API fake throws on any other URL. The fork tests in `src/fork/` trade
+  live curve tokens and run in the fork suite; the launch's fork test asks four.meme's live API
+  only when `BINFERENCE_FOURMEME_LIVE=1`, which no CI job sets.

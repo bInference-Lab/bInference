@@ -108,8 +108,8 @@ export interface VenueContracts {
    * The venue's trade calls on this chain may spend less than their input and pay back the rest,
    * because the contract rounds what it trades, as four.meme's curve aligns its tokens to whole
    * gwei (decision 0476). The host then lets a trade call spend at most 1 basis point of the input
-   * less than the input, never more and never another asset. Left out, a call spends exactly its
-   * input.
+   * less than the input, never more and never another asset, and a launch's first buy as much
+   * less than itself (decision 0479). Left out, a call spends exactly its input.
    */
   readonly refundsRounding?: boolean;
   /**

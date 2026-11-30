@@ -29,6 +29,7 @@ export type {
 } from "./contracts/signing-scheme-contract.js";
 export { curveReaderContract } from "./contracts/curve-reader-contract.js";
 export { launcherContract } from "./contracts/launcher-contract.js";
+export { builtLaunchOf } from "./contracts/built-launch.js";
 export type { LauncherHarness, LauncherSubject } from "./contracts/launcher-contract.js";
 export { insiderReaderContract } from "./contracts/insider-reader-contract.js";
 export { launchReaderContract } from "./contracts/launch-reader-contract.js";
@@ -57,11 +58,8 @@ export type { FakeSigner, FakeSignInOptions } from "./fakes/fake-signer.js";
 export { createFakeSigningScheme, signFake, signInFake } from "./fakes/fake-signing-scheme.js";
 export { createFakeChainDefinition } from "./fakes/fake-chain.js";
 export { createFakeLaunchpad, fakeLaunchCallAbi, fakePriceAnswer } from "./fakes/fake-launchpad.js";
-export {
-  createFakeLauncher,
-  createFakeLinkLauncher,
-  fakeLaunchData,
-} from "./fakes/fake-launcher.js";
+export { fakeLaunchData } from "./fakes/fake-launch-data.js";
+export { createFakeLauncher, createFakeLinkLauncher } from "./fakes/fake-launcher.js";
 export type { FakeLauncher } from "./fakes/fake-launcher.js";
 export type { FakeLauncherOptions, FakePinScript } from "./fakes/fake-launcher-options.js";
 export { createFakePictureLauncher } from "./fakes/fake-picture-launcher.js";

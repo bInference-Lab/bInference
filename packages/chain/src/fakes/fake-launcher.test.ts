@@ -2,6 +2,7 @@ import type { ContractCheck } from "@binference/core/testing";
 import { describe, expect, it } from "vitest";
 import { accountRefSchema } from "../caip/account-ref.js";
 import { assetRefSchema } from "../caip/asset-ref.js";
+import { builtLaunchOf } from "../contracts/built-launch.js";
 import { launcherContract } from "../contracts/launcher-contract.js";
 import type { LaunchOption } from "../venues/launch-option.js";
 import type { LaunchPinRequest } from "../venues/launch-terms.js";
@@ -126,7 +127,9 @@ describe("fake launcher", () => {
     const launcher = createFakeLauncher({ pair: usd });
     const request = { ...launch, pair: usd, firstBuy: { asset: usd, base: 7n } };
     const fee = { asset: coin, base: 2000n };
-    const built = await launcher.buildLaunch({ ...request, metadataUri: "ipfs://x", fee }, live);
+    const built = builtLaunchOf(
+      await launcher.buildLaunch({ ...request, metadataUri: "ipfs://x", fee }, live),
+    );
     expect(built.steps.map((step) => step.payload)).toEqual([
       "0x0000000a|0|approve,0x0000000d,7",
       expect.stringMatching(/^0x0000000d\|2000\|launch,/),

@@ -19,6 +19,7 @@ import type { SignerRefusalNotice } from "@binference/signer";
 import { type Address, getAddress, keccak256, toHex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { selfHostedChains, selfHostedUnboundFirstBuys } from "../compose/open-engine-parts.js";
+import { selfHostedSignIns } from "../compose/self-hosted-sign-ins.js";
 import { chainTokenCode } from "../compose/token-facts.js";
 import { createSystemClock } from "../runtime/system-clock.js";
 import { forkLimits } from "./executor-rig.js";
@@ -216,6 +217,7 @@ function launchingOf(fork: Fork, venues: readonly Venue[], launcher: RigLauncher
       clock,
       callTimeoutMs: 15_000,
       unboundFirstBuys: selfHostedUnboundFirstBuys(),
+      signIns: selfHostedSignIns(),
     }),
     launchTokenCode: chainTokenCode(new Map([[fork.chain.ref, { rpc: fork.rpc }]])),
     launchImages: createMemoryLaunchImages(launcher.images, rigOwner.credential),

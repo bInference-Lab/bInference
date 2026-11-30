@@ -17,6 +17,7 @@ import {
 import type { AgentSettings } from "../agents/agent-record.js";
 import { defaultWalletIn, isInstallWalletAccount, roleWalletIn } from "../install/role-wallet.js";
 import type { StoredIntents } from "../intents/create-stored-intents.js";
+import type { LaunchRuns } from "../launches/launch-runs.js";
 import type { PolicyCheck } from "../policy/check-policy.js";
 import type { AgentStore, InstallStore, WalletFactsSource } from "../ports.js";
 import type { PublishPush } from "../pushes/engine-push.js";
@@ -41,6 +42,8 @@ interface TokenLaunchParts {
   readonly publish: PublishPush;
   /** How long a launch waits for its pin after the upload: 5 minutes when absent. */
   readonly pinWaitMs?: number;
+  /** The launches whose upload goes on past their proposal's answer (decision 0479). */
+  readonly uploads: LaunchRuns;
 }
 
 /** The ports a token launch runs on: the money path's, and its own. */
@@ -180,6 +183,9 @@ const settingsErrors = {
   bad_settings: "protocol.bad_args",
   recipient_needed: "intent.launch_recipient_needed",
   recipient_unused: "intent.launch_recipient_unused",
+  tax_rate: "intent.launch_tax_rate",
+  tax_shares: "intent.launch_tax_shares",
+  dividend_minimum: "intent.launch_dividend_minimum",
 } as const satisfies Readonly<Record<string, ProtocolErrorCode>>;
 
 // The launch's launchpad settings, checked against their declaration, the words against what the

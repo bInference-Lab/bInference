@@ -12,9 +12,11 @@ import { readCurve } from "./curve/read-curve.js";
 import { helperName, managerName } from "./fourmeme-contracts.js";
 import type { FourmemeOptions } from "./fourmeme-options.js";
 import { keptFacts } from "./kept-facts.js";
+import { createFourmemeLauncher } from "./launch/fourmeme-launcher.js";
+import { launchPartsOf } from "./launch/launch-parts.js";
 import { managerEventIds } from "./launches/manager-events.js";
 import { readFourmemeLaunches } from "./launches/read-launches.js";
-import { tradeFunctionsJson } from "./manager/manager-calls.js";
+import { createFunctionJson, tradeFunctionsJson } from "./manager/manager-calls.js";
 import type { QuoteMiss } from "./quote/quote-miss.js";
 import { curveQuote } from "./quote/quote-trade.js";
 import { buildTrade } from "./router/build-trade.js";
@@ -45,8 +47,9 @@ function tellRefusal(refused: {
 /**
  * What the `fourmeme` launchpad declares on each chain it trades on: the registry's TokenManager2
  * and TokenManagerHelper3; TokenManager2's `buyTokenAMAP` and `sellToken`, the calls its trades
- * make, each paying the calling wallet, the sale naming the wallet as its router fee's recipient;
- * TokenManager2 as the one spender; no deadline; and a rounding refund, since a buy pays back what
+ * make, each paying the calling wallet, the sale naming the wallet as its router fee's recipient,
+ * and its create call `createToken`, a launch wallet's alone (decision 0477); TokenManager2 as the
+ * one spender; no deadline; and a rounding refund, since a buy pays back what
  * aligning its tokens to whole gwei rounds off its funds and a sale leaves what aligning its input
  * rounds off unsold (decision 0476). It reads no chain, so the composition root can list the
  * venue's contracts, such as for a wallet's ceiling, before it opens any RPC.
@@ -60,6 +63,7 @@ export function fourmemeDeclaration(chains: readonly ChainRef[]): VenueDeclarati
       calls: [
         { contract: managerName, abi: tradeFunctionsJson.buy, walletInputs: [] },
         { contract: managerName, abi: tradeFunctionsJson.sell, walletInputs: ["feeRecipient"] },
+        { contract: managerName, abi: createFunctionJson, walletInputs: [], onlyWallet: "launch" },
       ],
       spenders: [managerName],
       noDeadline: true,
@@ -77,8 +81,10 @@ export function fourmemeDeclaration(chains: readonly ChainRef[]): VenueDeclarati
  * price watcher Helper3's curve price of a token each block. Its launch reading gives the launch
  * feed each token TokenManager2 creates, from TokenManager2's events, completed by reads of its
  * quote asset and tax (decision 0254). It trades no first TokenManager token, no X Mode token,
- * none of another creator type, and launches nothing; each refusal of a four.meme token is told to
- * `onRefusal` with its reason. Bad options are a fault (`fourmeme.bad_options`).
+ * none of another creator type; each refusal of a four.meme token is told to `onRefusal` with its
+ * reason. Given its launch options, it launches plain and TaxToken9 tokens with their first buy
+ * through four.meme's API and TokenManager2 (decision 0477). Bad options are a fault
+ * (`fourmeme.bad_options`).
  */
 export function createFourmemeVenue(options: FourmemeOptions): LaunchpadVenue {
   const parts: VenueParts = {
@@ -102,5 +108,8 @@ export function createFourmemeVenue(options: FourmemeOptions): LaunchpadVenue {
     priceRead: async (request, { signal }) => readCurvePrice(request, parts, signal),
     launchEvents: managerEventIds,
     readLaunches: (request) => readFourmemeLaunches(request, parts),
+    ...(options.launches === undefined
+      ? {}
+      : { launcher: createFourmemeLauncher(launchPartsOf(options.launches, parts.setups)) }),
   });
 }

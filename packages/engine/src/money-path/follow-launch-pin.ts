@@ -1,4 +1,5 @@
 import { accountRefParts, type TokenApproval } from "@binference/chain";
+import { closesTooSoon } from "../intents/card-rules.js";
 import type { IntentSnapshot } from "../intents/create-stored-intents.js";
 import type { IntentMove } from "../intents/intent-change-of.js";
 import { planDocument, simulationDocument } from "../intents/intent-documents.schema.js";
@@ -60,13 +61,31 @@ async function followChecked(run: PinRun, snapshot: IntentSnapshot): Promise<Int
   return toldIfEnded(run.options, await advance(run, snapshot, { trigger }));
 }
 
-// A launch a stop left between its pin and its card goes on to its card, unless it is too old to
-// show: then it is cancelled, and the owner hears why (decision 0237).
+// A launch whose signed create call lapses too soon for a card, by its card rules, ends
+// `create_lapsing` (decision 0479); `undefined` while a card still has 30 seconds.
+async function endIfLapsing(
+  run: PinRun,
+  snapshot: IntentSnapshot,
+): Promise<IntentSnapshot | undefined> {
+  const { cards } = snapshot.stored;
+  return closesTooSoon(cards.closesByMs, run.options.clock.now())
+    ? advance(run, snapshot, { trigger: { type: "launch_lapsing", cards } })
+    : undefined;
+}
+
+// A launch a stop left between its pin and its card goes on to its card, unless its create call
+// lapses too soon for one, or it is too old to show: then it ends, and the owner hears why
+// (decisions 0237 and 0479).
 async function followPinned(
   run: PinRun,
   snapshot: IntentSnapshot,
   quote: TokenLaunchQuote,
 ): Promise<IntentSnapshot> {
+  // Before the simulation runs a create call that may have lapsed (decision 0479).
+  const lapsed = await endIfLapsing(run, snapshot);
+  if (lapsed !== undefined) {
+    return toldIfEnded(run.options, lapsed);
+  }
   if (!isLaunchStale(snapshot, quote, run.options.clock.now())) {
     return toldIfEnded(run.options, await toCard(run, snapshot, quote));
   }
@@ -121,6 +140,7 @@ async function simulate(
     token: quote.token,
     approvals: approvalsOf(run, snapshot),
     family: chain.value.family,
+    refundsRounding: options.launch.host.refundsRounding(quote.venue, chain.value.ref),
     ...(firstBuy === undefined ? {} : { firstBuy: firstBuy.spend, minOutBase: firstBuy.minOut }),
   });
   if (!effects.ok) {
@@ -144,8 +164,15 @@ async function toCard(
   if (simulated.record.state !== "simulated") {
     return simulated;
   }
-  const trigger = cardOnlyAuthorization(simulated.settings, { isLocked: run.options.isLocked() });
-  return advance(run, simulated, { trigger });
+  // After the simulation's time, a card opens only with 30 seconds left to confirm it, and
+  // closes 20 seconds before a signed create call lapses, as the intent's card rules say
+  // (decision 0479).
+  const lapsed = await endIfLapsing(run, simulated);
+  if (lapsed !== undefined) {
+    return lapsed;
+  }
+  const opened = cardOnlyAuthorization(simulated.settings, { isLocked: run.options.isLocked() });
+  return advance(run, simulated, { trigger: { ...opened, cards: simulated.stored.cards } });
 }
 
 /** The states a launch is followed in: its upload, its pin wait, and on from its pin to its card. */

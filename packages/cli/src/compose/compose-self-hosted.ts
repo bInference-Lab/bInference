@@ -321,6 +321,7 @@ export function composeSelfHosted(opening: Opening, opened: Opened): ComposedSel
   }
   // The launches a draft's Start began stop before the bot's line, so their ends still reach it.
   opening.closers.add("launch_drafts", async () => engine.launchDrafts.close());
+  opening.closers.add("launch_uploads", async () => engine.launchUploads.close());
   sending.pushes.publish = publish;
   sending.pushes.settled = engine.pushSettled;
   locked.announce.publish = publish;

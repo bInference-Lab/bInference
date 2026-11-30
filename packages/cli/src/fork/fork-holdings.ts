@@ -1,5 +1,14 @@
 import { bscContract, bscToken, type Fork } from "@binference/chain-evm/fork";
-import { type Address, encodeFunctionData, erc20Abi, parseAbi } from "viem";
+import {
+  type Address,
+  encodeAbiParameters,
+  encodeFunctionData,
+  erc20Abi,
+  keccak256,
+  parseAbi,
+  parseAbiParameters,
+  toHex,
+} from "viem";
 
 const swapAbi = parseAbi([
   "function swapExactETHForTokens(uint256 amountOutMin, address[] path, address to, uint256 deadline) payable returns (uint256[] amounts)",
@@ -40,4 +49,36 @@ export async function heldOn(
     }),
   ]);
   return { coin, token: held };
+}
+
+// BSC's USDT keeps its balances in the mapping at slot 1.
+const usdt = bscToken("USDT");
+
+/** Gives `holder` exactly `amount` of BSC's USDT on the fork, with no trade that moves a pool. */
+export async function fundUsdt(fork: Fork, holder: Address, amount: bigint): Promise<void> {
+  const slot = keccak256(encodeAbiParameters(parseAbiParameters("address, uint256"), [holder, 1n]));
+  await fork.call("anvil_setStorageAt", [usdt, slot, toHex(amount, { size: 32 })]);
+}
+
+/** What `holder` holds of BSC's USDT on the fork, and lets `spender` take of it. */
+export async function usdtOf(
+  fork: Fork,
+  holder: Address,
+  spender: Address,
+): Promise<{ readonly balance: bigint; readonly allowance: bigint }> {
+  const [balance, allowance] = await Promise.all([
+    fork.client.readContract({
+      address: usdt,
+      abi: erc20Abi,
+      functionName: "balanceOf",
+      args: [holder],
+    }),
+    fork.client.readContract({
+      address: usdt,
+      abi: erc20Abi,
+      functionName: "allowance",
+      args: [holder, spender],
+    }),
+  ]);
+  return { balance, allowance };
 }

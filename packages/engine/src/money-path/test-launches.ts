@@ -60,12 +60,12 @@ const settings: readonly LaunchOption[] = [
 const pictureLinkSetting: LaunchOption = { name: "pictureLink", type: "link" };
 
 /**
- * How the fake launchpad's build goes, when not as the fake builds it: it throws; it stops the
- * proposal, as an engine stop does, and never answers; or it never answers, as in a crash.
+ * How the fake launchpad's build goes, when not as the fake builds it: it throws; it calls `stop`,
+ * which a test points at an engine stop, and never answers; or it never answers, as in a crash.
  */
 type BuildScript =
   | { readonly failsBuild: true }
-  | { readonly onBuild: "stop"; readonly stop: AbortController }
+  | { readonly onBuild: "stop"; readonly stop: () => void }
   | { readonly onBuild: "hang" };
 
 /** How a test launch engine runs: its pins, its options, and whether it has a launch wallet. */
@@ -120,6 +120,12 @@ export interface Launching {
   readonly signsIn?: { readonly message: string; readonly held: "rule" | "older" | "none" };
   /** The fake launchpad's launch fee in base units of the coin; 2,000 when absent. */
   readonly feeBase?: bigint;
+  /**
+   * A refusal the launchpad's API names for every upload or build, or when its create call lapses.
+   */
+  readonly api?: Pick<FakeLauncherOptions, "refusesUpload" | "lapsesAtMs" | "refusesBuild">;
+  /** The launchpad declares that its calls pay back what they round off (decision 0476). */
+  readonly refundsRounding?: boolean;
 }
 
 // The create call a test launchpad marks as a launch wallet's alone.
@@ -154,16 +160,16 @@ function heldPolicyOf(launching: Launching): readonly JsonValue[] {
   ];
 }
 
-// The fake launchpad, with a create call only a launch wallet makes when the test asks for one.
+// The fake launchpad, with a create call only a launch wallet makes, and calls that pay back what
+// they round off, when the test asks for them.
 function launchpadOf(launcher: PadLauncher, launching: Launching): Venue {
   const pad = createFakeLaunchpad({ onCurve: [], launcher });
-  if (launching.createCall === undefined) {
-    return pad;
-  }
-  const calls = [
-    { contract: "router", abi: testCreateAbi, walletInputs: [], onlyWallet: "launch" },
-  ];
-  return { ...pad, contracts: pad.contracts.map((item) => Object.assign({}, item, { calls })) };
+  const call = { contract: "router", abi: testCreateAbi, walletInputs: [], onlyWallet: "launch" };
+  const declared = {
+    ...(launching.createCall === undefined ? {} : { calls: [call] }),
+    ...(launching.refundsRounding === true ? { refundsRounding: true } : {}),
+  };
+  return { ...pad, contracts: pad.contracts.map((item) => Object.assign({}, item, declared)) };
 }
 
 /**
@@ -189,7 +195,7 @@ function buildOf(script: BuildScript): PadLauncher["buildLaunch"] {
     return never;
   }
   return async () => {
-    script.stop.abort(new Error("The engine stopped."));
+    script.stop();
     return never();
   };
 }
@@ -276,6 +282,7 @@ function launchersOf(launching: Launching) {
     ...(launching.pin === undefined ? {} : { pin: launching.pin }),
     ...(launching.noFirstBuyMin === true ? { noFirstBuyMin: true } : {}),
     ...(launching.quoteFails === undefined ? {} : { quoteFails: launching.quoteFails }),
+    ...launching.api,
     ...signInOf(launching),
   };
   const counting = scripted(createFakeLauncher(fakeOptions), launching.launcher);

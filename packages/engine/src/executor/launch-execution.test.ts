@@ -335,7 +335,7 @@ describe("a token launch in the wallet queue", () => {
         key: "notice.launchNotSigned",
         agent: testAgent,
         intent,
-        values: { symbol: launch.symbol, venue: testPad, private: "no" },
+        values: { symbol: launch.symbol, venue: testPad, private: "no", cause: "stopped" },
       },
     ]);
     expect(bench.network.sends()).toBe(0);

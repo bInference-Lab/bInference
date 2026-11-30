@@ -427,11 +427,14 @@ describe("the launch host's quote, pin and pin status", () => {
     await expect(host.pinStatus(pad, null, live)).resolves.toBe("pending");
   });
 
-  it("counts a pin answer it cannot keep as a launchpad that is down", async () => {
+  it("keeps a handle up to 4 KiB, and counts a pin answer it cannot keep as down", async () => {
     const base = createFakeLauncher();
+    const pin = { handle: "a".repeat(4_080) };
+    const fits = hostOf({ ...base, pin: async () => ({ metadataUri: "ipfs://fake-1", pin }) });
+    await expect(fits.pin(launch, picture, live)).resolves.toMatchObject({ value: { pin } });
     const big = hostOf({
       ...base,
-      pin: async () => ({ metadataUri: "ipfs://fake-1", pin: { handle: "a".repeat(1_100) } }),
+      pin: async () => ({ metadataUri: "ipfs://fake-1", pin: { handle: "a".repeat(4_100) } }),
     });
     const long = hostOf({
       ...base,

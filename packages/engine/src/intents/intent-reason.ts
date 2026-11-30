@@ -75,8 +75,13 @@ export type RiskReason = (typeof riskReasons)[number];
  * launchpad asked a message its template does not fit, `sign_in_unsupported` one whose custody
  * signs no sign-in, and `sign_in_failed` one whose sign-in got no answer (decision 0477); `own_wallet_recipient` one whose launchpad worked out, at its quote or its build, an
  * outside-only setting that names one of the install's own wallets (decisions 0277 and 0280);
- * `launch_paused`, `start_unpriced`, `start_unreachable` and `dry_run_failed` one whose launchpad
- * could not quote it for that reason, each before any upload (decision 0284). `name_unresolved`
+ * `launch_paused`, `start_unpriced`, `start_unreachable`, `dry_run_failed` and `pair_closed` one
+ * whose launchpad could not quote it for that reason, each before any upload (decisions 0284 and
+ * 0477); `upload_region`, `upload_busy`, `upload_picture`, `upload_pair_closed`,
+ * `upload_settings` and `upload_words` one whose launchpad's API refused its upload for that
+ * reason, `create_lapsing` one whose launchpad's signed create call would lapse less than 30
+ * seconds after its card opened, and `raise_moved` one whose launchpad's API signed it at a raise
+ * that moved from the quote's, each before its card (decisions 0477 and 0479). `name_unresolved`
  * is a send whose `.bnb` name points to no address and `name_contract` one whose name points to a
  * contract, both at the resolve step; `name_moved` a send by name whose name, read again as the
  * wallet queue takes it, points elsewhere than its card or nowhere (spec 6, section 5);
@@ -129,6 +134,15 @@ export const checkReasons = [
   "start_unpriced",
   "start_unreachable",
   "dry_run_failed",
+  "pair_closed",
+  "upload_region",
+  "upload_busy",
+  "upload_picture",
+  "upload_pair_closed",
+  "upload_settings",
+  "upload_words",
+  "create_lapsing",
+  "raise_moved",
   "name_unresolved",
   "name_contract",
   "name_moved",

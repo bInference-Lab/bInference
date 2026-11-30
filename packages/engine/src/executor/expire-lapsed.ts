@@ -1,12 +1,13 @@
 import { fillGrantLifetimeMs } from "@binference/chain";
 import type { Id } from "@binference/core";
 import { isFillAuthorization } from "../intents/authorization.js";
-import { cardExpiresAt } from "../intents/card-rules.js";
+import { cardExpiresAt, closesTooSoon } from "../intents/card-rules.js";
 import type { IntentSnapshot } from "../intents/create-stored-intents.js";
 import type { IntentRecord } from "../intents/intent-record.js";
 import { noticePush } from "../pushes/notice-push.js";
 import { bridgeQuoteOf, recheckBridge } from "./bridge-queue-check.js";
 import { type ExecutorParts, moveIntent } from "./executor-run.js";
+import { launchLapsedNotice } from "./launch-unsent-notice.js";
 
 /** The owner's notice of a trade whose confirmation ran out before it was sent (decision 0120). */
 const lapsedNoticeKey = "notice.confirmationLapsed";
@@ -60,20 +61,42 @@ export async function expireIfLapsed(
   return false;
 }
 
+// How the notice of a lapsed intent names it: a send, a launch, or a trade for any other.
+const lapsedKinds: Readonly<Partial<Record<IntentRecord["kind"], string>>> = {
+  send: "send",
+  launchToken: "launch",
+};
+
 // What the owner hears of a lapsed intent: a bridge with what held it, read again now (decision
-// 0320); a send that waited on its name, or on anything else, as a send (decision 0308); any other
-// as a trade.
+// 0320); a send that waited on its name, or on anything else, as a send (decision 0308); a launch
+// as a launch; any other as a trade.
 async function lapsedNoticeOf(parts: ExecutorParts, snapshot: IntentSnapshot, signal: AbortSignal) {
   const { record } = snapshot;
   const base = { agent: record.agentId, intent: record.id };
   const quote = bridgeQuoteOf(record);
   if (quote === undefined) {
-    const values = { kind: record.kind === "send" ? "send" : "trade" };
+    const values = { kind: lapsedKinds[record.kind] ?? "trade" };
     return { ...base, key: lapsedNoticeKey, values };
   }
   const held = await recheckBridge(snapshot, parts, signal);
   const values = { chain: quote.chainName, why: held.heldBy ?? "other" };
   return { ...base, key: "notice.bridgeLapsed", values };
+}
+
+// Ends a confirmed launch `create_lapsing` and tells the owner; answers whether it still waits.
+async function endLapsing(
+  parts: ExecutorParts,
+  snapshot: IntentSnapshot,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const { cards } = snapshot.stored;
+  const ended = await moveIntent({ parts, signal }, snapshot, { type: "launch_lapsing", cards });
+  if (ended === undefined) {
+    return true;
+  }
+  parts.log.warn("executor.launch_lapsing", { intentId: snapshot.record.id });
+  parts.publish(launchLapsedNotice(ended.record));
+  return false;
 }
 
 /** The owner's notice of a trade whose confirmation ran out while the fee was above the cap. */
@@ -82,8 +105,10 @@ const feeAboveCapNoticeKey = "notice.feeAboveCap";
 /**
  * Gives a tapped intent whose confirmation ran out while the queue waited for the fee per gas to
  * fall to the network fee cap the next card version, for a new confirmation, and tells the owner
- * with `notice.feeAboveCap` (decision 0143); nothing is signed. Any other intent is left to
- * {@link expireIfLapsed}. Answers whether it still waits for a queue.
+ * with `notice.feeAboveCap` (decision 0143); nothing is signed. A launch whose signed create call
+ * lapses too soon for a new card ends `create_lapsing` instead, and the owner gets
+ * `notice.launchStopped` (decision 0479). Any other intent is left to {@link expireIfLapsed}.
+ * Answers whether it still waits for a queue.
  */
 export async function reopenIfFeeLapsed(
   parts: ExecutorParts,
@@ -103,6 +128,10 @@ export async function reopenIfFeeLapsed(
     return true;
   }
   const { cards } = snapshot.stored;
+  // A launch whose signed create call lapses too soon for a new card ends instead (decision 0479).
+  if (closesTooSoon(cards.closesByMs, parts.clock.now())) {
+    return endLapsing(parts, snapshot, signal);
+  }
   const reopened = await moveIntent({ parts, signal }, snapshot, {
     type: "fee_wait_lapsed",
     expiresAtMs,

@@ -6,7 +6,12 @@ import type { CurveHolding, CurveRequest } from "./curve-holding.js";
 import type { DecodedEffect } from "./decoded-effect.js";
 import type { LaunchesFound, LaunchLogsRequest } from "./launch-logs.js";
 import type { LaunchOption, LaunchOptionValue } from "./launch-option.js";
-import type { LaunchQuoteFailure, LaunchSettingsRefusal } from "./launch-refusals.js";
+import type {
+  LaunchBuildRefused,
+  LaunchQuoteFailure,
+  LaunchSettingsRefusal,
+  LaunchUploadRefused,
+} from "./launch-refusals.js";
 import type { LaunchPinOptions } from "./launch-sign-in.js";
 import type {
   DecodedLaunch,
@@ -161,6 +166,12 @@ export interface Launcher {
     options: Readonly<Record<string, LaunchOptionValue>>,
   ) => boolean | LaunchSettingsRefusal;
   /**
+   * How long the launchpad's upload may take, in milliseconds, for one whose API needs more than
+   * one request to take a launch, such as four.meme's sign-in, login, picture and create call
+   * (decision 0479): from 1 to 30 seconds. Left out, the host's own upload time.
+   */
+  readonly uploadTimeoutMs?: number;
+  /**
    * The warnings every card of the launchpad's launches shows (decision 0281), by name in
    * camelCase, each with the message `launch.warn.<name>` in every language, such as one about
    * the launchpad's own terms. Left out, none.
@@ -181,10 +192,14 @@ export interface Launcher {
    * Uploads the launch's words and picture and asks the launchpad to pin them, without waiting
    * for the pin. A launchpad whose API needs the launch wallet to log in signs its sign-in with
    * `options.signIn` (decision 0477), which a launchpad without a template in the chain's data
-   * never gets. A launchpad that cannot take them throws. Rejects with the signal's reason once
-   * it aborts.
+   * never gets. An upload its API refused for a reason the owner can act on answers that reason
+   * ({@link LaunchUploadRefused}); a launchpad that cannot take them otherwise throws. Rejects
+   * with the signal's reason once it aborts.
    */
-  readonly pin?: (request: LaunchPinRequest, options: LaunchPinOptions) => Promise<LaunchPin>;
+  readonly pin?: (
+    request: LaunchPinRequest,
+    options: LaunchPinOptions,
+  ) => Promise<LaunchPin | LaunchUploadRefused>;
   /**
    * Where the pin of an upload stands, as the launchpad reports it, from the handle `pin` gave. A
    * launchpad that cannot answer throws. Rejects with the signal's reason once it aborts.
@@ -198,13 +213,14 @@ export interface Launcher {
    * when the launchpad needs one, then one create call that pays the quoted fee, names the
    * metadata address of an upload and, with a first buy, buys for the wallet no less than its minimum, or with
    * none when the launcher declares `noFirstBuyMin`. Every
-   * step calls the launchpad's registry contracts. A launchpad that cannot build throws. Rejects
-   * with the signal's reason once it aborts.
+   * step calls the launchpad's registry contracts. A build the launchpad refuses for a reason the
+   * owner can act on answers it ({@link LaunchBuildRefused}); a launchpad that cannot build
+   * otherwise throws. Rejects with the signal's reason once it aborts.
    */
   buildLaunch(
     request: LaunchBuildRequest,
     options: { readonly signal: AbortSignal },
-  ): Promise<LaunchBuild>;
+  ): Promise<LaunchBuild | LaunchBuildRefused>;
   /**
    * Decodes a create call the launchpad builds into what it does, from the draft's bytes alone. A
    * draft that is not one of its create calls is `unknown_call`, never a guess.

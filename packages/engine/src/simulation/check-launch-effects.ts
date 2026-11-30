@@ -9,6 +9,7 @@ import {
 } from "@binference/chain";
 import { err, ok, type Result } from "@binference/core";
 import type { SimulationMismatch } from "./check-effects.js";
+import { spendsWithinRoundingRefund } from "./rounding-refund.js";
 import { walletChanges } from "./wallet-changes.js";
 
 /** What a token launch's steps may do to its launch wallet (decision 0234). */
@@ -26,6 +27,12 @@ export interface LaunchEffectBounds {
   /** What the plan's approval steps grant: the only allowances the wallet may set. */
   readonly approvals: readonly TokenApproval[];
   readonly family: ChainFamily;
+  /**
+   * The launchpad declares that its calls pay back what their contract rounds off (decision
+   * 0476): the first buy may spend up to 1 basis point of itself less, never more; the fee is
+   * always exact. Left out, the first buy spends exactly its amount.
+   */
+  readonly refundsRounding?: boolean;
 }
 
 /** What a launch's steps spent and received, net, as the intent's simulation stores it. */
@@ -45,14 +52,26 @@ function spentOf(bounds: LaunchEffectBounds): ReadonlyMap<AssetRef, bigint> {
   return spent;
 }
 
-// Exactly the spend leaves; the token arrives with a first buy alone; nothing else changes.
+// What left the wallet of a spent asset: exactly the plan's spend, or for a launchpad that pays
+// back what it rounds off, as much less as the first buy may round off and no more.
+function spendsAsPlanned(asset: AssetRef, spentBase: bigint, bounds: LaunchEffectBounds): boolean {
+  const planned = spentOf(bounds).get(asset) ?? 0n;
+  const { firstBuy } = bounds;
+  if (bounds.refundsRounding !== true || firstBuy?.asset !== asset) {
+    return spentBase === planned;
+  }
+  const others = planned - firstBuy.base;
+  return spendsWithinRoundingRefund(spentBase - others, firstBuy.base);
+}
+
+// The spend leaves; the token arrives with a first buy alone; nothing else changes.
 function balanceMismatch(
   changes: ReadonlyMap<AssetRef, bigint>,
   bounds: LaunchEffectBounds,
 ): SimulationMismatch | undefined {
   const spent = spentOf(bounds);
-  for (const [asset, base] of spent) {
-    if ((changes.get(asset) ?? 0n) !== -base) {
+  for (const asset of spent.keys()) {
+    if (!spendsAsPlanned(asset, -(changes.get(asset) ?? 0n), bounds)) {
       return "other_amount";
     }
   }
@@ -83,10 +102,11 @@ function hasOtherApproval(steps: readonly SimulatedStep[], bounds: LaunchEffectB
 
 /**
  * The simulation check of a token launch (decision 0234): no step reverts; the wallet spends
- * exactly the launch fee and the first buy, net; with a first buy it receives at least its minimum
+ * exactly the launch fee and the first buy, net, or for a launchpad that pays back what it rounds
+ * off, the first buy less at most 1 basis point of it (decision 0476); with a first buy it receives at least its minimum
  * of the token the create call makes; no other balance changes; and it sets no allowance but on
  * the first buy's spend, up to it, for a spender the plan's approval names. Gives what the wallet
- * spent and received, or the first check that fails.
+ * spent and received, as measured, or the first check that fails.
  */
 export function checkLaunchEffects(
   steps: readonly SimulatedStep[],
@@ -105,9 +125,9 @@ export function checkLaunchEffects(
   if (mismatch !== undefined) {
     return err(mismatch);
   }
-  const spent = [...spentOf(bounds)].map(([asset, base]: readonly [AssetRef, bigint]) => ({
+  const spent = [...spentOf(bounds).keys()].map((asset) => ({
     asset,
-    base,
+    base: -(changes.get(asset) ?? 0n),
   }));
   const received =
     bounds.firstBuy === undefined

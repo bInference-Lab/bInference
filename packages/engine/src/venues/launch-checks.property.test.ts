@@ -37,6 +37,7 @@ const bounds: LaunchBounds = {
   options: {},
   token,
   family,
+  nowMs: 1_800_000_000_000,
 };
 
 // The create call's verdict when it writes `minOut` for a first buy the host holds to `minOutBase`.
@@ -75,6 +76,37 @@ describe("the first buy's minimum in a launch's create call", () => {
     fc.assert(
       fc.property(amount, amount, (minOut, minOutBase) => {
         expect(verdictOf(minOut, { minOutBase, noMin: true })).toBe(true);
+      }),
+    );
+  });
+});
+
+// The verdict on a create call that lapses `offsetMs` after now.
+function lapseVerdictOf(offsetMs: number): boolean {
+  const decoded: DecodedLaunch = {
+    token,
+    name: bounds.name,
+    symbol: bounds.symbol,
+    metadataUri: "ipfs://fake-1",
+    pair: coin,
+    feeBase: 0n,
+    firstBuy: { spend, minOut: 0n, recipient: wallet },
+    options: {},
+    lapsesAtMs: bounds.nowMs + offsetMs,
+  };
+  const draft = fakeDraft(wallet, { to: "0x0000000d", value: 50n, data: fakeLaunchData(decoded) });
+  const steps = readLaunchSteps([draft], readers);
+  return steps.ok && checkLaunchSteps(steps.value, { ...bounds, minOutBase: 0n }).ok;
+}
+
+// A lapse after now and at most 100 seconds away, which the host reads.
+const isWithinWindow = (offsetMs: number): boolean => offsetMs > 0 && offsetMs <= 100_000;
+
+describe("the lapse of a create call (decision 0479)", () => {
+  it("passes exactly a lapse after now and at most 100 seconds away", () => {
+    fc.assert(
+      fc.property(fc.integer({ min: -bounds.nowMs + 1, max: 10_000_000 }), (offsetMs) => {
+        expect(lapseVerdictOf(offsetMs)).toBe(isWithinWindow(offsetMs));
       }),
     );
   });
