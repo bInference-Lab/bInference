@@ -196,10 +196,17 @@ function isCallCode(code: string): code is ProtocolErrorCode {
   return callCodes.has(code);
 }
 
+// The line that names what a refusal's details hold, for a refusal the owner fixes by name: the
+// venues a ceiling change removes that the agent's limits still name.
+const detailLines: Readonly<Partial<Record<ProtocolErrorCode, string>>> = {
+  "limit.venue_in_use": "ceiling.venuesInUse",
+};
+
 /**
  * Prints why a call failed and answers the exit code: a protocol code the engine refused the call
- * with gets its message from the i18n `error` area, and exits 2 when a rule refused it; a lost
- * connection or a sign-in that ended prints why the CLI could not reach the engine.
+ * with gets its message from the i18n `error` area, and a line naming what its details hold when
+ * the owner fixes it by name, and exits 2 when a rule refused it; a lost connection or a sign-in
+ * that ended prints why the CLI could not reach the engine.
  */
 function reportCallFailure(output: CliOutput, error: ErrorOptions["cause"]): ExitCode {
   const code = error instanceof BinferenceError ? error.code : "unexpected";
@@ -207,6 +214,11 @@ function reportCallFailure(output: CliOutput, error: ErrorOptions["cause"]): Exi
     return reportUnreachable(output, failureOf(error));
   }
   output.refuse(code);
+  const line = detailLines[code];
+  const venues = error instanceof BinferenceError ? error.details["venues"] : undefined;
+  if (line !== undefined && typeof venues === "string") {
+    output.explain(line, { venues });
+  }
   return policyCodes.has(code) ? 2 : 1;
 }
 

@@ -281,6 +281,7 @@
   "ceiling.heading": "The ceiling of {label} ({wallet}), as custody holds it at {readAt}:",
   "ceiling.chains": "Chains: {chains}",
   "ceiling.venues": "{count, plural, =0 {Venues: none, so no contract call is allowed} other {Venues: {venues}}}",
+  "ceiling.venuesInUse": "The agent's trade limits still use the venues {venues}: keep them with --venues, or remove them from the limits first with `binference limit set`.",
   "ceiling.cap": "One contract call may carry at most {amount} {symbol}.",
   "ceiling.capBase": "One contract call may carry at most {amount} of the native coin, in base units.",
   "ceiling.recipients": "{count, plural, =0 {A send may pay no address.} one {A send may pay # address:} other {A send may pay # addresses:}}",

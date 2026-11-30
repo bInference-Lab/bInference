@@ -1,5 +1,5 @@
 import type { AccountRef, ChainRef } from "@binference/chain";
-import { createSecret, err, ok, type Result } from "@binference/core";
+import { BinferenceError, createSecret, err, ok, type Result } from "@binference/core";
 import {
   type CeilingChanges,
   type CeilingView,
@@ -61,9 +61,10 @@ function capsRefusal(changes: CeilingChanges): ProtocolErrorCode | undefined {
   return isAlone && dayCapUsdMicros > 0n ? undefined : "protocol.bad_args";
 }
 
-// A chain change, venues none or unknown, a venue removed that the limits in effect or waiting
-// still name, or 24-hour caps that are not above 0 or come with another change; undefined when
-// the changes may apply to every ceiling.
+// A chain change, venues none or unknown, or 24-hour caps that are not above 0 or come with
+// another change; undefined when the changes may apply to every ceiling. A venue removed that the
+// limits in effect or waiting still name throws `limit.venue_in_use` with the venues in its
+// details, since a refusal travels as its code alone.
 function refusalOf(
   options: SetCeilingOptions,
   planned: {
@@ -88,12 +89,33 @@ function refusalOf(
   if (venues.length === 0 || unknownVenues(options.chains, venues).length > 0) {
     return "protocol.bad_args";
   }
-  const { limits } = settings;
+  const inUse = venuesInUse(options, { venues, held, settings });
+  if (inUse.length > 0) {
+    throw new BinferenceError({
+      code: "limit.venue_in_use",
+      message: `The agent's limits still name ${inUse.join(", ")}, which the change removes.`,
+      details: { venues: inUse.join(", ") },
+    });
+  }
+  return undefined;
+}
+
+// The venues a change removes from a ceiling that the agent's limits, in effect or waiting, still
+// name, each once, in the order the ceilings hold them.
+function venuesInUse(
+  options: SetCeilingOptions,
+  planned: {
+    readonly venues: readonly string[];
+    readonly held: readonly HeldCeiling[];
+    readonly settings: AgentSettings;
+  },
+): readonly string[] {
+  const { limits } = planned.settings;
   const named = new Set([...limits.venues, ...(limits.pending?.values.venues ?? [])]);
-  const removed = held.flatMap((item) =>
-    venuesIn(options.chains, item.read).filter((venue) => !venues.includes(venue)),
+  const removed = planned.held.flatMap((item) =>
+    venuesIn(options.chains, item.read).filter((venue) => !planned.venues.includes(venue)),
   );
-  return removed.some((venue) => named.has(venue)) ? "limit.venue_in_use" : undefined;
+  return [...new Set(removed.filter((venue) => named.has(venue)))];
 }
 
 // What each ceiling's calls become: the venues, cap and 24-hour caps asked, else the ones it holds;
@@ -166,7 +188,8 @@ async function walletsOf(
  * change whose time came is sent first, and the changes kept for a new rescue address that waits
  * are signed again after, as `address/add` does.
  * No venue or an unknown one is `protocol.bad_args`; removing a venue the agent's limits name, in
- * effect or waiting, is `limit.venue_in_use`; a wrong key is `wallet.bad_owner_key`. Each wallet's
+ * effect or waiting, throws `limit.venue_in_use`, naming those venues in `details.venues`; a wrong
+ * key is `wallet.bad_owner_key`. Each wallet's
  * stored copy of its ceiling is then read back from custody; a change that moved one is
  * journaled, pushed as `config/changed`, and announced as the `notice.ceilingChange` notice. It
  * answers the named wallet's ceiling as custody holds it after the change.

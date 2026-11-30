@@ -212,15 +212,17 @@ describe("changing a ceiling with the owner key", () => {
       await setCeiling(test, { chains }),
       await setCeiling(test, { venues: [] }),
       await setCeiling(test, { venues: ["no-such-venue"] }),
-      await setCeiling(test, { venues: ["other-swap"] }),
     ];
 
     expect(answers).toStrictEqual([
       err("protocol.bad_args"),
       err("protocol.bad_args"),
       err("protocol.bad_args"),
-      err("limit.venue_in_use"),
     ]);
+    await expect(setCeiling(test, { venues: ["other-swap"] })).rejects.toMatchObject({
+      code: "limit.venue_in_use",
+      details: { venues: "fake-swap" },
+    });
     expect(await capOf(test, first.policyId)).toBe(5n);
     expect(notices(test)).toStrictEqual([]);
   });

@@ -281,6 +281,7 @@
   "ceiling.heading": "{label}（{wallet}）的上限，托管方于 {readAt} 的记录：",
   "ceiling.chains": "链：{chains}",
   "ceiling.venues": "{count, plural, =0 {平台：无，因此不允许任何合约调用} other {平台：{venues}}}",
+  "ceiling.venuesInUse": "Agent 的交易限额仍使用平台 {venues}：请用 --venues 保留它们，或先用 `binference limit set` 从交易限额中移除。",
   "ceiling.cap": "一次合约调用最多可携带 {amount} {symbol}。",
   "ceiling.capBase": "一次合约调用最多可携带 {amount} 个原生币最小单位。",
   "ceiling.recipients": "{count, plural, =0 {转账不能转入任何地址。} other {转账可以转入 # 个地址：}}",

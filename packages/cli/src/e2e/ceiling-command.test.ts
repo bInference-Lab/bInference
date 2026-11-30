@@ -312,7 +312,7 @@ describe("binference ceiling set", () => {
       expect(refused.stderr).toContain(en("ownerKey.wrongEnd"));
       expect([removed.code, removed.stderr]).toStrictEqual([
         2,
-        `${String(messages.en["error.limit.venue_in_use"])}\n`,
+        `${String(messages.en["error.limit.venue_in_use"])}\n${en("ceiling.venuesInUse", { venues: "pancakeswap" })}\n`,
       ]);
       expect(await capOf(ceilings, ceiling)).toBe(10n ** 18n);
     },
