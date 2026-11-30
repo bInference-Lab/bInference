@@ -35,8 +35,9 @@ function photoOf(
 /**
  * The lines of a launch draft (decision 0285): the action line the card will show, then the
  * description, each link, the owner's photo and every launchpad setting with its default filled
- * in, on a launchpad that uploads the warning that Start publishes the words and picture at once,
- * and the outside content warning when the drafting turn read any. Each value from the draft
+ * in, but a percent at 0 the request left out (decision 0482), on a launchpad that uploads the
+ * warning that Start publishes the words and picture at once, and the outside content warning
+ * when the drafting turn read any. Each value from the draft
  * is a text the card shows as outside text. The fee, the new token and the first buy's least
  * output come with the card.
  */
@@ -55,6 +56,7 @@ export function drawLaunchDraft(
     links: linksOf(request.links),
     ...photoOf(draft, options.place),
     settings,
+    given: Object.keys(request.venueOptions ?? {}),
   };
   const warned: readonly CardLine[] = draft.hasOutsideContent
     ? [{ key: "card.warn.outsideContent", values: {} }]

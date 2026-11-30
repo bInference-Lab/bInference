@@ -183,18 +183,19 @@ describe("a Flap launch on a BSC fork", () => {
       const { view, card, token, minted } = await readied(rig, proposed, signal);
       // A launch setting's account shows whole on the card.
       const recipient = rig.rescue;
-      expect(await cardText(rig, view, "en")).toStrictEqual(
+      const english = await cardText(rig, view, "en");
+      expect(english).toStrictEqual(
         expect.arrayContaining([
           "Tax on every buy: 3.00%",
           "Tax on every sell: 5.00%",
           `The tax left after any burned, dividend and liquidity share goes to ${recipient}`,
           "Burned from the tax: 0.00%",
-          "Paid to holders as dividends from the tax: 0.00%",
-          "Added to the pool's liquidity from the tax: 0.00%",
           "Tax lasts 365 days",
           expect.stringMatching(/^⚠️ The first buy has no minimum on chain/),
         ]),
       );
+      // The shares the request left out are 0, which the card leaves out (decision 0482).
+      expect(english).not.toContain("Added to the pool's liquidity from the tax: 0.00%");
       expect(await cardText(rig, view, "zh")).toStrictEqual(
         expect.arrayContaining([
           ...flapSettingLinesZh(recipient),

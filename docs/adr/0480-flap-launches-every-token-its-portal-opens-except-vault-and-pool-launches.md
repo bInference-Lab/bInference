@@ -1,6 +1,6 @@
 # 0480. Flap launches every token its Portal opens, except vault and pool launches
 
-Status: Accepted
+Status: Amended by 0482
 
 Accepted on 2026-11-28: the owner asked for every option Flap offers and chose to leave vault
 launches out for now; the lead wrote the details. The builder added what the chain showed on

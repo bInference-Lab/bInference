@@ -1923,6 +1923,10 @@
     "0481": {
       "status": "Accepted",
       "sha256": "31328d653cadc33d8b3f92062e7f25e39db167a11a4662af579cfa691b23b926"
+    },
+    "0482": {
+      "status": "Accepted",
+      "sha256": "5a1a71aeebf74acf90838377eca0d20e5b4fb1548cd703ecb208c8d1d5b4fbc6"
     }
   }
 }

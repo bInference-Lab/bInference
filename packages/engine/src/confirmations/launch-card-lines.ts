@@ -85,6 +85,8 @@ export interface LaunchDetails {
     | { readonly upload: string };
   /** The launchpad's own settings, every one with its value, defaults filled. */
   readonly settings: readonly LaunchSetting[];
+  /** The settings the launch's request gave, by name, so a card tells them from defaults. */
+  readonly given: readonly string[];
 }
 
 const text = (value: string): CardValue => ({ type: "text", text: value });
@@ -161,6 +163,13 @@ function pictureLine(picture: NonNullable<LaunchDetails["picture"]>): CardLine {
   };
 }
 
+// A percent the launchpad filled in as 0 tells the owner nothing they chose, such as a plain
+// token's shares of a tax it has none of, or a taxed token's shares left out (decision 0482); one
+// the request gave, or a launchpad worked out above 0, is a line.
+function isShown(setting: LaunchSetting, given: readonly string[]): boolean {
+  return setting.type !== "bps" || setting.value !== 0 || given.includes(setting.name);
+}
+
 function optional<T>(value: T | undefined, draw: (value: T) => CardLine): readonly CardLine[] {
   return value === undefined ? [] : [draw(value)];
 }
@@ -169,8 +178,9 @@ function optional<T>(value: T | undefined, draw: (value: T) => CardLine): readon
  * The lines a token launch's card shows under its action line (spec 4, section 3.3): the token it
  * makes, the first buy's minimum, the owner's dollar value of it when the caps counted that, the
  * launch fee, the description, each link, the picture when
- * the launchpad takes one, uploaded or written into the create call, each launchpad setting, and,
- * once the picture is uploaded, that it is public already.
+ * the launchpad takes one, uploaded or written into the create call, each launchpad setting but a
+ * percent at 0 its request left out (decision 0482), and, once the picture is uploaded, that it is
+ * public already.
  */
 export function launchDetailLines(details: LaunchDetails): readonly CardLine[] {
   const { picture } = details;
@@ -200,15 +210,17 @@ export function launchDetailLines(details: LaunchDetails): readonly CardLine[] {
       values: { site: choice(link.site), url: text(link.url) },
     })),
     ...optional(picture, pictureLine),
-    ...details.settings.map((setting): CardLine => ({
-      key: launchSettingKey(setting.name),
-      values: {
-        [argumentOf(setting.type)]:
-          setting.label === undefined
-            ? settingValues[setting.type](setting.value, details.pair)
-            : text(setting.label),
-      },
-    })),
+    ...details.settings
+      .filter((setting) => isShown(setting, details.given))
+      .map((setting): CardLine => ({
+        key: launchSettingKey(setting.name),
+        values: {
+          [argumentOf(setting.type)]:
+            setting.label === undefined
+              ? settingValues[setting.type](setting.value, details.pair)
+              : text(setting.label),
+        },
+      })),
     ...(picture !== undefined && "uri" in picture
       ? [{ key: "card.launch.pinned", values: { venue: text(details.venue) } } as const]
       : []),

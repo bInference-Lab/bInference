@@ -66,6 +66,7 @@ function detailsOf(request: LaunchTokenRequest, quote: TokenLaunchQuote): Launch
     links: linksOf(request.links),
     ...pictureOf(quote),
     settings: quote.settings,
+    given: Object.keys(request.venueOptions ?? {}),
   };
 }
 
