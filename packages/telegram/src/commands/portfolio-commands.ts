@@ -1,6 +1,9 @@
-import { amountValue, type CardDisplay, cardLineText } from "@binference/i18n";
+import { amountValue, type CardDisplay, cardLinePieces } from "@binference/i18n";
 import type { BalanceView, CardValueView, PortfolioView, ProtocolId } from "@binference/protocol";
 import { callOrSay, type CommandContext } from "./command-context.js";
+import type { PressableCommand } from "./notice-callback.js";
+import { goRows } from "./press-buttons.js";
+import { blankLine, type ReplyLine } from "./reply-lines.js";
 
 type Values = Readonly<Record<string, CardValueView>>;
 
@@ -37,8 +40,12 @@ async function labelsOf(context: CommandContext): Promise<ReadonlyMap<string, st
   return new Map(wallets.map((wallet) => [wallet.wallet, wallet.label]));
 }
 
-function line(display: CardDisplay, key: string, values: Values): string {
-  return cardLineText({ key, values }, display);
+function line(display: CardDisplay, key: string, values: Values): ReplyLine {
+  return { pieces: cardLinePieces({ key, values }, display) };
+}
+
+function indented(shown: ReplyLine): ReplyLine {
+  return { pieces: [{ kind: "words", text: indent }, ...shown.pieces] };
 }
 
 function modeValue(mode: "paper" | "live"): CardValueView {
@@ -55,7 +62,7 @@ function walletValues<T>(part: WalletPart<T>, labels: ReadonlyMap<string, string
   };
 }
 
-function holdingLine(display: CardDisplay, balance: BalanceView): string {
+function holdingLine(display: CardDisplay, balance: BalanceView): ReplyLine {
   const amount = amountValue(balance.amount, display.assets);
   return balance.usdMicros === undefined
     ? line(display, "cmd.balance.noPrice", { amount })
@@ -80,7 +87,8 @@ interface PartDisplay {
   readonly labels: ReadonlyMap<string, string>;
 }
 
-function balancePartLines(on: PartDisplay, part: WalletPart<BalanceView>): readonly string[] {
+// A wallet's part in bold, its top holdings under it, and a blank line after them.
+function balancePartLines(on: PartDisplay, part: WalletPart<BalanceView>): readonly ReplyLine[] {
   const total = part.items.reduce((sum, balance) => sum + (balance.usdMicros ?? 0n), 0n);
   const holdings = part.items.toSorted(byValue);
   const more = holdings.length - topHoldings;
@@ -89,13 +97,13 @@ function balancePartLines(on: PartDisplay, part: WalletPart<BalanceView>): reado
     total: { type: "usd", usdMicros: total },
   });
   const named = holdings.slice(0, topHoldings).map((balance) => holdingLine(on.display, balance));
-  const rest = more > 0 ? [on.context.words("cmd.balance.more", { count: more })] : [];
-  return [heading, ...[...named, ...rest].map((text) => `${indent}${text}`)];
+  const rest = more > 0 ? [on.context.line("cmd.balance.more", { count: more })] : [];
+  return [{ ...heading, isHeading: true }, ...[...named, ...rest].map(indented), blankLine];
 }
 
 // The live total and the paper total, each on its own line and never added together.
-function totalLines(display: CardDisplay, view: PortfolioView): readonly string[] {
-  const total = (mode: "paper" | "live", usdMicros: bigint): string =>
+function totalLines(display: CardDisplay, view: PortfolioView): readonly ReplyLine[] {
+  const total = (mode: "paper" | "live", usdMicros: bigint): ReplyLine =>
     line(display, "cmd.balance.total", { mode: modeValue(mode), total: usd(usdMicros) });
   const live = view.balances.some(({ paper }) => !paper)
     ? [total("live", view.totalUsdMicros)]
@@ -105,17 +113,22 @@ function totalLines(display: CardDisplay, view: PortfolioView): readonly string[
   return [...live, ...paper];
 }
 
+// The views `/balance` leads to (decision 0475).
+const balanceViews: readonly (readonly PressableCommand[])[] = [["positions", "wallet"]];
+
 /**
- * `/balance`: each wallet's total in USD and its top holdings by value (spec 4, section 5), live
- * holdings before paper ones, then the live total and the paper total apart.
+ * `/balance`: each wallet's total in USD in bold and its top holdings by value (spec 4, section
+ * 5), live holdings before paper ones, then the live total and the paper total apart. Its buttons
+ * open `/positions` and `/wallet`.
  */
 export async function runBalance(context: CommandContext): Promise<void> {
   const view = await callOrSay(context, "portfolio/get", {});
   if (view === undefined) {
     return;
   }
+  const buttons = goRows(context.words, balanceViews);
   if (view.balances.length === 0) {
-    await context.say(context.words("cmd.balance.empty"));
+    await context.say(context.words("cmd.balance.empty"), { buttons });
     return;
   }
   const on = {
@@ -124,5 +137,5 @@ export async function runBalance(context: CommandContext): Promise<void> {
     labels: await labelsOf(context),
   };
   const lines = partsOf(view.balances).flatMap((part) => balancePartLines(on, part));
-  await context.say([...lines, ...totalLines(on.display, view)].join("\n"));
+  await context.sayLines([...lines, ...totalLines(on.display, view)], { buttons });
 }

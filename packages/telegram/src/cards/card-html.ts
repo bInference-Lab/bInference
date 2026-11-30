@@ -1,8 +1,8 @@
 import { type Card, type CardClosing, type CardLine, receiptLine } from "@binference/engine";
 import type { ReceiptAfter } from "@binference/engine/surfaces";
 import { type CardDisplay, cardLinePieces } from "@binference/i18n";
-import type { RichBlock, RichLine, RichMark, RichRun } from "@binference/rich-text";
-import { pieceRuns } from "../format/piece-runs.js";
+import type { RichBlock, RichLine, RichMark } from "@binference/rich-text";
+import { pieceRuns, withMark } from "../format/piece-runs.js";
 import { richHtmlOf } from "../format/rich-html.js";
 
 export type { CardDisplay } from "@binference/i18n";
@@ -37,27 +37,18 @@ const quoteBlock: RichBlock = { kind: "quote", block: 1 };
 const bold: RichMark = { kind: "bold" };
 const italic: RichMark = { kind: "italic" };
 
-// Telegram shows no `code` inside bold or italics, so a run in `code` keeps that mark alone.
-function styled(runs: readonly RichRun[], mark: RichMark): readonly RichRun[] {
-  return runs.map((run) =>
-    run.marks.some((each) => each.kind === "code")
-      ? run
-      : { text: run.text, marks: [mark, ...run.marks] },
-  );
-}
-
 // One card line as Telegram shows it, drawn from its pieces: the header in bold, a warning, a
 // token that arrives as another or what becomes public in a quote, the agent's words and the
 // expiry in italics, and every other line as it is.
 function cardLineOf(line: CardLine, display: CardDisplay): RichLine {
   const runs = pieceRuns(cardLinePieces(line, display), display.formatter);
   if (headerKeys.has(line.key)) {
-    return { block: textBlock, runs: styled(runs, bold) };
+    return { block: textBlock, runs: withMark(runs, bold) };
   }
   if (line.key.startsWith("card.warn.") || quotedKeys.has(line.key)) {
     return { block: quoteBlock, runs };
   }
-  return { block: textBlock, runs: asideKeys.has(line.key) ? styled(runs, italic) : runs };
+  return { block: textBlock, runs: asideKeys.has(line.key) ? withMark(runs, italic) : runs };
 }
 
 /**

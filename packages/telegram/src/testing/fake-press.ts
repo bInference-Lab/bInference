@@ -1,4 +1,5 @@
 import type { JsonValue } from "@binference/core";
+import type { FakeMessage } from "./fake-chat.js";
 
 /** A press of an inline button, as Telegram reports it to the bot. */
 export interface FakePress {
@@ -18,11 +19,34 @@ export interface FakePress {
 // Press updates take ids far above the pushed ones, so the two never meet.
 const pressBase = 9000;
 
-/** The `callback_query` update of the press numbered `pressNumber`, counted from 1. */
-export function callbackUpdate(press: FakePress, pressNumber: number): JsonValue {
-  const updateId = pressBase + pressNumber;
+// A message's buttons as Telegram sends them back with a press: its `reply_markup`, none without
+// buttons.
+function markupOf(message: FakeMessage | undefined): Readonly<Record<string, JsonValue>> {
+  const rows = (message?.buttons ?? []).map((row) =>
+    row.map(({ text, data, webApp, style }) => ({
+      text,
+      ...(data === undefined ? {} : { callback_data: data }),
+      ...(webApp === undefined ? {} : { web_app: { url: webApp } }),
+      ...(style === undefined ? {} : { style }),
+    })),
+  );
+  return rows.length === 0 ? {} : { reply_markup: { inline_keyboard: rows } };
+}
+
+/**
+ * The `callback_query` update of the press numbered `pressNumber`, counted from 1, with the
+ * pressed message's buttons as the chat keeps them now.
+ */
+export function callbackUpdate(
+  press: FakePress,
+  sent: { readonly pressNumber: number; readonly messages: readonly FakeMessage[] },
+): JsonValue {
+  const updateId = pressBase + sent.pressNumber;
   const chat = { id: press.chatId ?? press.from, type: press.chatType ?? "private" };
   const language = press.languageCode === undefined ? {} : { language_code: press.languageCode };
+  const pressed = sent.messages.find(
+    (message) => message.messageId === press.messageId && message.chatId === chat.id,
+  );
   return {
     update_id: updateId,
     callback_query: {
@@ -30,7 +54,7 @@ export function callbackUpdate(press: FakePress, pressNumber: number): JsonValue
       from: { id: press.from, is_bot: press.isBot ?? false, first_name: "Fixture", ...language },
       chat_instance: "1",
       data: press.data,
-      message: { message_id: press.messageId, date: 1, chat },
+      message: { message_id: press.messageId, date: 1, chat, ...markupOf(pressed) },
     },
   };
 }

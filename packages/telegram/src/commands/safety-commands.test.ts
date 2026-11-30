@@ -69,8 +69,9 @@ describe("the rescue from Telegram", () => {
     const bot = await startCommandBot(rescuing(err("rescue.no_address")));
     await bot.send("/rescue");
     expect(bot.texts()).toStrictEqual([
-      "Set a rescue address first: run `binference rescue set` with your own wallet's address.",
+      "Set a rescue address first: run binference rescue set with your own wallet's address.",
     ]);
+    expect(bot.marks(0)).toStrictEqual([["code", "binference rescue set"]]);
   });
 });
 

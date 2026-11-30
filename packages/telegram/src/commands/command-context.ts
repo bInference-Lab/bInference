@@ -2,12 +2,13 @@ import type { ChainRegistry } from "@binference/chain";
 import type { Id } from "@binference/core";
 import type { OwnerChatOperation } from "@binference/engine/surfaces";
 import type { Formatter, MessageLocale, MessageValues } from "@binference/i18n";
-import type { ArgsOf, ResultOf } from "@binference/protocol";
+import type { ArgsOf, ProtocolErrorCode, ResultOf } from "@binference/protocol";
 import type { RichLine } from "@binference/rich-text";
 import type { CardShowing, TelegramCards } from "../cards/create-telegram-cards.js";
 import type { ReplySettings } from "../chat/chat-replies-options.js";
 import type { ButtonRows } from "../ingress/bot-calls.js";
 import type { OwnerCalls } from "../ports.js";
+import type { ReplyLine } from "./reply-lines.js";
 
 /** What a fast command runs with: the engine's calls, the cards, and the chat it answers in. */
 export interface CommandContext {
@@ -25,6 +26,10 @@ export interface CommandContext {
   readonly timeZone: string;
   /** The text of a message key in the owner's language. */
   readonly words: (key: string, values?: MessageValues) => string;
+  /** A message key's line for `sayLines`, in the owner's language: its words and values apart. */
+  readonly line: (key: string, values?: MessageValues) => ReplyLine;
+  /** A message key's line for `sayLines` as a heading, in bold. */
+  readonly heading: (key: string, values?: MessageValues) => ReplyLine;
   /** The numeric Telegram id of the owner who sent the command. */
   readonly senderId: number;
   /** The text after the command's name, such as the agent `/use` names; "" for none. */
@@ -54,6 +59,13 @@ export interface CommandContext {
    */
   readonly sayRich: (lines: readonly RichLine[]) => Promise<void>;
   /**
+   * Sends a reply's lines as Telegram HTML, drawn from their pieces (decision 0475): a heading in
+   * bold, words between backticks and an address in `code`, a value never as markup. They split
+   * into messages at line breaks, the last one carrying the buttons, and go as plain text when
+   * Telegram cannot parse them.
+   */
+  readonly sayLines: (lines: readonly ReplyLine[], options?: SayOptions) => Promise<void>;
+  /**
    * Sends an image binference made, such as an address's QR code, as a photo with its caption
    * drawn as `sayRich` draws its lines; the lines go as a message when Telegram refuses the photo.
    */
@@ -73,8 +85,17 @@ export type CommandRun = (context: CommandContext) => Promise<void>;
 export interface PressContext extends CommandContext {
   /** Edits the message the pressed button sits on: its text and its buttons. */
   readonly edit: (text: string, buttons: ButtonRows) => Promise<void>;
-  /** Removes the buttons of the message the pressed button sits on, and keeps its text. */
-  readonly dropButtons: () => Promise<void>;
+  /**
+   * Edits the message the pressed button sits on into a reply's lines, drawn as `sayLines` draws
+   * them, and its buttons.
+   */
+  readonly editLines: (lines: readonly ReplyLine[], buttons: ButtonRows) => Promise<void>;
+  /**
+   * Removes the row of the pressed button from its message, and keeps the text and the other rows,
+   * such as `/status`'s views below a cancel; every button when the press did not carry the
+   * message's buttons.
+   */
+  readonly dropPressedRow: () => Promise<void>;
   /** Answers the press: with a short notice, or silently to stop the button's spinner. */
   readonly answer: (notice?: string) => Promise<void>;
   /** The text of a message key in a language, such as the one the owner switches to. */
@@ -84,8 +105,13 @@ export interface PressContext extends CommandContext {
 /** What running an operation for the owner needs: the calls, who asked, and how to answer. */
 export type CallContext = Pick<
   CommandContext,
-  "calls" | "senderId" | "signal" | "say" | "words" | "pickedAgent"
+  "calls" | "senderId" | "signal" | "say" | "sayLines" | "words" | "line" | "pickedAgent"
 >;
+
+/** Says a refusal in the chat as the error message of its code, a command in it in `code`. */
+export async function sayRefusal(context: CallContext, code: ProtocolErrorCode): Promise<void> {
+  await context.sayLines([context.line(`error.${code}`)]);
+}
 
 /**
  * Runs an operation for the owner and answers its result. A refusal is said in the chat as the
@@ -101,6 +127,6 @@ export async function callOrSay<N extends OwnerChatOperation>(
   if (answered.ok) {
     return answered.value;
   }
-  await context.say(context.words(`error.${answered.error}`));
+  await sayRefusal(context, answered.error);
   return undefined;
 }

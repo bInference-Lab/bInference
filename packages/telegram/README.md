@@ -19,7 +19,10 @@ The owner's fast commands (`/balance`, `/positions`, `/orders`, `/cancel`, `/fre
 `/paper`, `/status`, `/limits`, `/lang`, `/help`) are answered by the engine's code, never by a
 model. Each runs its operations through the engine as the owner on Telegram, so a `/freeze` is
 journaled and announced as made from Telegram, and `/rescue` opens the rescue card while
-everything is frozen. Their menu is registered in English and Chinese. The engine's notices,
+everything is frozen. Their menu is registered in English and Chinese. Their replies show headings
+in bold and commands and addresses in code; `/status`, `/balance`, `/positions` and `/orders` carry
+buttons to the views they relate to, and `/status` and `/limits` one that cancels a change that
+waits. The engine's notices,
 such as a limit change that waits ("Not you? Cancel now") or a freeze, reach the owner's chat in
 the owner's language, each command in them in code, and a notice about a trade shows as an
 answer to the trade's card. A notice that asks the owner to act carries its button: one cancels

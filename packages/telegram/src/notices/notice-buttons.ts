@@ -1,26 +1,18 @@
 import type { Notice } from "@binference/engine/surfaces";
 import type { Formatter } from "@binference/i18n";
 import { type ProtocolId, protocolIdSchema } from "@binference/protocol";
-import { commandCallbackData, commandCallbackSchema } from "../commands/command-callback.schema.js";
-import type { GoPress, PressableCommand, WaitingChange } from "../commands/notice-callback.js";
+import type { GoPress, PressableCommand } from "../commands/notice-callback.js";
+import {
+  cancelButton,
+  goButton,
+  type PressButton as NoticeButton,
+} from "../commands/press-buttons.js";
 import type { ButtonRows } from "../ingress/bot-calls.js";
-
-/** One button a notice carries. */
-type NoticeButton = Extract<ButtonRows[number][number], { readonly data: string }>;
 
 /** The words of a message key in the owner's language. */
 type Words = (key: string) => string;
 
 type ButtonOf = (words: Words, notice: Notice) => NoticeButton | undefined;
-
-function cancelButton(waiting: WaitingChange, text: string): NoticeButton {
-  const data = commandCallbackData({ kind: "cancel", waiting });
-  return { text, data, style: "danger" };
-}
-
-function goButton(go: GoPress, text: string): NoticeButton {
-  return { text, data: commandCallbackData({ kind: "go", ...go }) };
-}
 
 // The agent a notice is about, which its buttons act on, or none.
 function agentOf(notice: Notice): ProtocolId<"agent"> | undefined {
@@ -83,6 +75,5 @@ export function noticeButtons(notice: Notice, formatter: Formatter): ButtonRows 
   // oxlint-disable-next-line eslint/no-restricted-properties -- the formatter's message method picks i18n text by key; no error message is read
   const words: Words = (key) => formatter.message(key);
   const button = buttons[notice.key]?.(words, notice);
-  const isRead = button !== undefined && commandCallbackSchema.safeParse(button.data).success;
-  return button !== undefined && isRead ? [[button]] : [];
+  return button === undefined ? [] : [[button]];
 }

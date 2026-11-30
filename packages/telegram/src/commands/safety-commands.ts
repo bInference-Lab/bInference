@@ -8,7 +8,7 @@ export async function runFreeze(context: CommandContext): Promise<void> {
   const frozen = await callOrSay(context, "safety/freeze", {});
   if (frozen !== undefined) {
     const when = context.formatter.dateTime(frozen.frozenAt);
-    await context.say(context.words("cmd.freeze.done", { when }));
+    await context.sayLines([context.line("cmd.freeze.done", { when })]);
   }
 }
 

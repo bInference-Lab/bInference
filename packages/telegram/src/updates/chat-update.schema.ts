@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ButtonRows } from "../ingress/bot-calls.js";
 
 /** Who sent a message or pressed a button. Only the numeric id names a person. */
 export interface BotSender {
@@ -55,6 +56,12 @@ export interface ButtonPress {
   readonly chatId?: number;
   readonly chatType?: string;
   readonly messageId?: number;
+  /**
+   * The buttons of the button's message as Telegram sends them back with the press, row by row;
+   * absent when it sent none, or when a button holds neither callback data nor a Mini App, which
+   * binference never draws.
+   */
+  readonly keyboard?: ButtonRows;
 }
 
 /** An update of a kind binference does not read. */
@@ -105,11 +112,26 @@ const rawPostSchema = z.looseObject({
   media_group_id: z.string().optional(),
 });
 
+const rawButtonSchema = z.looseObject({
+  text: z.string(),
+  callback_data: z.string().optional(),
+  web_app: z.looseObject({ url: z.string() }).optional(),
+  style: z.enum(["danger", "success", "primary"]).optional(),
+});
+
+// A keyboard in a shape binference cannot read is left out; the press still counts.
+const rawMarkupSchema = z
+  .looseObject({ inline_keyboard: z.array(z.array(rawButtonSchema)) })
+  .optional()
+  .catch(undefined);
+
 const rawPressSchema = z.looseObject({
   id: z.string(),
   from: rawSenderSchema,
   data: z.string().optional(),
-  message: z.looseObject({ message_id: z.int(), chat: rawChatSchema }).optional(),
+  message: z
+    .looseObject({ message_id: z.int(), chat: rawChatSchema, reply_markup: rawMarkupSchema })
+    .optional(),
 });
 
 // A part Telegram sent in a shape binference cannot read makes the update an `other` one.
@@ -177,9 +199,34 @@ function postOf(kind: ChatPost["kind"], updateId: number, raw: RawPost): ChatPos
   };
 }
 
+type RawButton = z.output<typeof rawButtonSchema>;
+type Button = ButtonRows[number][number];
+
+function buttonOf(raw: RawButton): Button | undefined {
+  if (raw.callback_data !== undefined) {
+    const style = raw.style === undefined ? {} : { style: raw.style };
+    return { text: raw.text, data: raw.callback_data, ...style };
+  }
+  return raw.web_app === undefined ? undefined : { text: raw.text, webApp: raw.web_app.url };
+}
+
+function isButton(button: Button | undefined): button is Button {
+  return button !== undefined;
+}
+
+// The pressed message's buttons as binference draws them, or none when one of them is of a kind
+// binference never draws, so no edit can put the others back as they were.
+function keyboardOf(markup: z.output<typeof rawMarkupSchema>): ButtonRows | undefined {
+  const rows = (markup?.inline_keyboard ?? []).map((row) => row.map(buttonOf));
+  const read = rows.map((row) => row.filter(isButton));
+  const isWhole = rows.every((row, at) => row.length === read[at]?.length);
+  return markup === undefined || !isWhole ? undefined : read;
+}
+
 function pressOf(updateId: number, raw: RawPress): ButtonPress {
   // oxlint-disable-next-line eslint/no-restricted-properties -- Telegram names the button's chat message "message"; this is the one place that reads it
   const { message: buttonMessage } = raw;
+  const keyboard = keyboardOf(buttonMessage?.reply_markup);
   return {
     kind: "callback",
     updateId,
@@ -193,6 +240,7 @@ function pressOf(updateId: number, raw: RawPress): ButtonPress {
           chatType: buttonMessage.chat.type,
           messageId: buttonMessage.message_id,
         }),
+    ...(keyboard === undefined ? {} : { keyboard }),
   };
 }
 

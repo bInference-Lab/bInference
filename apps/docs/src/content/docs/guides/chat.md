@@ -26,35 +26,41 @@ unread, and the bot tells you so.
 
 ### Commands
 
-The commands answer at once, without the agent's model. `/help` lists them:
+The commands answer at once, without the agent's model. `/help` lists them in four groups:
 
-| Command      | What it does                                                                |
-| ------------ | --------------------------------------------------------------------------- |
-| `/balance`   | Each wallet's total in USD and its top holdings                             |
-| `/wallet`    | The agent's wallets: each address, its chain and its mode                   |
-| `/positions` | Each position with its amount, value, average cost and P&L                  |
-| `/orders`    | The active auto orders with their triggers and fills                        |
-| `/cancel`    | Shows each card that waits for your answer, to cancel it                    |
-| `/freeze`    | Freezes every agent at once                                                 |
-| `/rescue`    | Opens the rescue card                                                       |
-| `/paper`     | Switches the agent back to paper mode                                       |
-| `/agents`    | Your agents, and the one this chat talks to                                 |
-| `/use`       | Picks the agent this chat talks to, by its name                             |
-| `/status`    | binference's state, its agents, freezes and health                          |
-| `/limits`    | The agent's limits; its buttons can only make a limit stricter              |
-| `/spend`     | Model spend today and this month against the budget                         |
-| `/ai`        | The agent's models, with buttons to pick another main model                 |
-| `/stop`      | Stops the agent's answer, its helpers and commands, and pauses its goal     |
-| `/clear`     | Starts a new chat; notes, strategy and persona stay                         |
-| `/goal`      | Gives the agent a goal to work on, or shows, pauses, resumes or clears it   |
-| `/skills`    | The agent's skill proposals and waiting skills, with buttons to act on each |
-| `/schedules` | The agent's schedules                                                       |
-| `/console`   | Opens the console inside Telegram as the Mini App                           |
-| `/replies`   | How the agent's replies and reasoning show here, a button for each choice   |
-| `/config`    | Shows or changes a setting; a change opens a card you confirm               |
-| `/restart`   | Restarts binference, and says here when it serves again                     |
-| `/lang`      | The language binference uses with you                                       |
-| `/help`      | The commands, one line each                                                 |
+| Group    | Command      | What it does                                                                |
+| -------- | ------------ | --------------------------------------------------------------------------- |
+| Money    | `/balance`   | Each wallet's total in USD and its top holdings                             |
+| Money    | `/wallet`    | The agent's wallets: each address, its chain and its mode                   |
+| Money    | `/positions` | Each position with its amount, value, average cost and P&L                  |
+| Money    | `/orders`    | The active auto orders with their triggers and fills                        |
+| Money    | `/spend`     | Model spend today and this month against the budget                         |
+| Safety   | `/status`    | binference's state, its agents, freezes and health                          |
+| Safety   | `/limits`    | The agent's limits; its buttons can only make a limit stricter              |
+| Safety   | `/freeze`    | Freezes every agent at once                                                 |
+| Safety   | `/rescue`    | Opens the rescue card                                                       |
+| Safety   | `/cancel`    | Shows each card that waits for your answer, to cancel it                    |
+| Safety   | `/paper`     | Switches the agent back to paper mode                                       |
+| Agent    | `/agents`    | Your agents, and the one this chat talks to                                 |
+| Agent    | `/use`       | Picks the agent this chat talks to, by its name                             |
+| Agent    | `/stop`      | Stops the agent's answer, its helpers and commands, and pauses its goal     |
+| Agent    | `/clear`     | Starts a new chat; notes, strategy and persona stay                         |
+| Agent    | `/goal`      | Gives the agent a goal to work on, or shows, pauses, resumes or clears it   |
+| Agent    | `/skills`    | The agent's skill proposals and waiting skills, with buttons to act on each |
+| Agent    | `/schedules` | The agent's schedules                                                       |
+| Agent    | `/ai`        | The agent's models, with buttons to pick another main model                 |
+| Settings | `/lang`      | The language binference uses with you                                       |
+| Settings | `/replies`   | How the agent's replies and reasoning show here, a button for each choice   |
+| Settings | `/config`    | Shows or changes a setting; a change opens a card you confirm               |
+| Settings | `/console`   | Opens the console inside Telegram as the Mini App                           |
+| Settings | `/restart`   | Restarts binference, and says here when it serves again                     |
+| Settings | `/help`      | The commands, each under its group                                          |
+
+A reply shows its headings in bold, and a command or an address in it in code, which you tap to
+copy. Buttons under `/status`, `/balance`, `/positions` and `/orders` open the views they relate
+to, such as your balance from the status, without typing. While a new rescue address waits,
+`/status` carries a red Cancel the change button; while looser limits wait, `/limits` carries
+Cancel looser limits. Either cancels what waits, as the button on its notice does.
 
 `/console` needs an HTTPS address for the engine: set it up with
 [`binference expose`](/guides/remote-and-webhooks/), or name your own in `remote.publicUrl`. Without

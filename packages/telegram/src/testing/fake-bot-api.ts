@@ -354,7 +354,7 @@ export function createFakeBotApi(options: FakeBotOptions = {}): FakeBotApi {
     push,
     press: (press) => {
       presses += 1;
-      const update = callbackUpdate(press, presses);
+      const update = callbackUpdate(press, { pressNumber: presses, messages: chats.messages() });
       push(update);
       return update;
     },

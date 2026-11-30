@@ -1,7 +1,7 @@
 import { idSchema } from "@binference/core";
 import type { AgentView } from "@binference/protocol";
 import { chooseAgent } from "./agent-commands.js";
-import { callOrSay, type CommandContext } from "./command-context.js";
+import { callOrSay, type CommandContext, sayRefusal } from "./command-context.js";
 
 // The agents `/agents` and `/use` know: every one not archived, at most this many.
 const agentPage = { limit: 200 } as const;
@@ -25,15 +25,15 @@ export async function runAgents(context: CommandContext): Promise<void> {
     return;
   }
   if (agents.length === 0) {
-    await context.say(context.words("cmd.agent.none"));
+    await context.sayLines([context.line("cmd.agent.none")]);
     return;
   }
   const picked = await context.pickedAgent();
   const talking =
     agents.find((agent) => agent.agent === picked) ?? (agents.length === 1 ? agents[0] : undefined);
-  const { words, formatter } = context;
+  const { words, formatter, line } = context;
   const lines = agents.map((agent) =>
-    words("cmd.agents.item", {
+    line("cmd.agents.item", {
       name: agent.name,
       mode: words("cmd.mode", { mode: agent.mode }),
       frozen: agent.frozenAt === undefined ? "no" : "yes",
@@ -41,9 +41,11 @@ export async function runAgents(context: CommandContext): Promise<void> {
       chat: agent === talking ? "yes" : "no",
     }),
   );
-  await context.say(
-    [words("cmd.agents.heading"), ...lines, words("cmd.agents.useHint")].join("\n"),
-  );
+  await context.sayLines([
+    context.heading("cmd.agents.heading"),
+    ...lines,
+    line("cmd.agents.useHint"),
+  ]);
 }
 
 /**
@@ -115,7 +117,7 @@ export async function runSchedules(context: CommandContext): Promise<void> {
     { signal },
   );
   if (!listed.ok && listed.error !== "protocol.unknown_op") {
-    await context.say(words(`error.${listed.error}`));
+    await sayRefusal(context, listed.error);
     return;
   }
   const active = listed.ok ? listed.value.items.filter((item) => item.state === "active") : [];
@@ -124,10 +126,10 @@ export async function runSchedules(context: CommandContext): Promise<void> {
     return;
   }
   const lines = active.map((item) =>
-    words("cmd.schedules.item", {
+    context.line("cmd.schedules.item", {
       prompt: item.prompt,
       next: item.nextAt === undefined ? "" : formatter.dateTime(item.nextAt),
     }),
   );
-  await context.say([words("cmd.schedules.heading"), ...lines].join("\n"));
+  await context.sayLines([context.heading("cmd.schedules.heading"), ...lines]);
 }

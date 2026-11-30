@@ -107,3 +107,15 @@ export function pieceRuns(pieces: readonly RunPiece[], formatter: Formatter): re
   }
   return runs.filter((run) => run.text !== "");
 }
+
+/**
+ * Runs with a mark put before their own, such as a heading's bold. A run in `code` keeps that
+ * mark alone, since Telegram shows no `code` inside bold or italics.
+ */
+export function withMark(runs: readonly RichRun[], mark: RichMark): readonly RichRun[] {
+  return runs.map((run) =>
+    run.marks.some((each) => each.kind === "code")
+      ? run
+      : { text: run.text, marks: [mark, ...run.marks] },
+  );
+}

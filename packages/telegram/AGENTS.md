@@ -61,12 +61,18 @@ Rules for this package:
 - A fast command (`src/commands/`) runs the engine's operations only through the `OwnerCalls`
   port, never a store or a model: the engine runs each for the owner's numeric Telegram id, as the
   owner on Telegram. A command is a message the owner typed: an edit or a forward runs nothing,
-  and any other message goes on to the agent's chat. Replies go out as plain text, with no parse
-  mode, split at line breaks into messages of at most 4,096 characters (`src/split/`); a value
-  from outside in them goes through the engine's `cardLineText`. `/wallet` alone goes as HTML,
-  through `sayPhoto` and `sayRich`: lines of `RichRun`s that `rich-html.ts` draws, so each address
-  shows in `code` and its explorer page as a link, and a message Telegram cannot parse goes again
-  as plain text. Its photos are QR codes `@binference/qr` makes from the addresses the engine
+  and any other message goes on to the agent's chat. A reply that holds a heading, a command in
+  backticks or an address goes through `sayLines` (decision 0475): lines of `ReplyLine`s, a
+  message's pieces from `formatter.pieces` or `cardLinePieces`, which `src/commands/reply-lines.ts`
+  draws through `piece-runs.ts`, a heading in bold, as HTML from `rich-html.ts` split by
+  `split-rich-lines.ts`, the last message carrying the buttons; a message Telegram cannot parse
+  goes again as plain text, and a press's edit of such a reply goes through `editLines`. An error
+  reply goes so too (`sayRefusal`). Every other reply goes as plain text, with no parse mode,
+  split at line breaks into messages of at most 4,096 characters (`src/split/`); a value from
+  outside in them goes through the engine's `cardLineText`. `/help` lists the commands under the
+  groups of `helpGroups`, each command in one. `/wallet` goes as HTML through `sayPhoto` and
+  `sayRich`: lines of `RichRun`s that `rich-html.ts` draws, so each address shows in `code` and its
+  explorer page as a link. Its photos are QR codes `@binference/qr` makes from the addresses the engine
   answers, never from chat text. They and the images the agent made (`chat/images`, read from the
   engine's `image/read`, `src/chat/made-photos.ts`, decision 0392) are the only files the bot
   uploads as photos, read whole into bytes by the fetch layer, at most 10 MB. The files the agent sent go as documents (`src/chat/sent-documents.ts`, decision 0400), and the videos and speech it made (`chat/media`, read from `media/read`, `src/chat/made-media-messages.ts`, decision 0405) as a video Telegram plays in place under 50 MB and a voice note with no caption. A refusal is answered with the error message of its code. The menu is registered with
@@ -149,7 +155,13 @@ Rules for this package:
   looser limits or the looser send level that wait (`src/commands/cancel-waiting.ts`): a read of
   what waits first, the rescue's address compared, then the cancel, the press answered with no
   words, the refusal's error message, `telegram.notice.nothingWaits` or, while a newer rescue
-  address waits, `telegram.notice.otherWaits`, and the buttons removed.
+  address waits, `telegram.notice.otherWaits`, then the pressed button's row removed through
+  `dropPressedRow`, the other rows kept from the keyboard Telegram sends with the press
+  (`ButtonPress.keyboard`, read in `chat-update.schema.ts`), every button when it sends none.
+  The same buttons, made by `src/commands/press-buttons.ts`, sit under fast-command replies
+  (decision 0475): `goRows` under `/status`, `/balance`, `/positions` and `/orders` opens the views
+  they relate to, labelled `cmd.go.*`, for the chat's agent, and `cancelButton` under `/status` and
+  `/limits` while a rescue address or looser limits wait.
   `/config` reads the settings through `config/view` and changes any other through
   `config/propose`, whose card applies it on the owner's tap (decision 0393), naming the key it sets
   in `replacePaths`; `/restart` runs `engine/restart` (decision 0395). A press

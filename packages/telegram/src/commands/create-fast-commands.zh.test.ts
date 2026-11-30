@@ -18,10 +18,11 @@ describe("the fast commands in Chinese", () => {
     await bot.send("/balance");
     await bot.send("/lang");
     expect(bot.texts()).toStrictEqual([
-      `${alarm} 所有 Agent 都已冻结，自 2026年10月10日 09:30:00 起；在解除冻结之前新建的 Agent 也会处于冻结状态。它们已打开的卡片和未签名的操作都已取消；已发送的交易会继续完成。请在控制台或 Mini App 的「安全」页面解除冻结，或在终端运行 \`binference unfreeze\`。`,
+      `${alarm} 所有 Agent 都已冻结，自 2026年10月10日 09:30:00 起；在解除冻结之前新建的 Agent 也会处于冻结状态。它们已打开的卡片和未签名的操作都已取消；已发送的交易会继续完成。请在控制台或 Mini App 的「安全」页面解除冻结，或在终端运行 binference unfreeze。`,
       "此版本的 binference 不支持该请求。请更新 binference 或客户端。",
       "binference 与你沟通使用中文。点按一种语言即可切换，binference 会立即生效。",
     ]);
+    expect(bot.marks(0)).toStrictEqual([["code", "binference unfreeze"]]);
   });
 
   it("name the breaker's hold on /status, every agent frozen", async () => {
@@ -43,7 +44,7 @@ describe("the fast commands in Chinese", () => {
       { locale: "zh" },
     );
     await bot.send("/status");
-    expect(bot.texts()[0]?.split("\n").slice(1, 2)).toStrictEqual([
+    expect(bot.texts()[0]?.split("\n").slice(2, 3)).toStrictEqual([
       `${alarm} 自 2026年10月10日 09:30:00 起，bInference 的熔断开关冻结了全部 Agent。解除冻结无法解除它；紧急转出仍然可用，解除时会通知你。`,
     ]);
     expect(bot.texts()[0]).toContain(`${agent} · `);
@@ -59,6 +60,7 @@ describe("the fast commands in Chinese", () => {
       [
         `main · ${alarm} 实盘 · $0.00`,
         "  2 PEPE（0x6982…1933） · 暂无价格",
+        "",
         `${alarm} 实盘 总计：$0.00`,
       ].join("\n"),
     ]);

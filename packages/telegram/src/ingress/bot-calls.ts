@@ -56,14 +56,11 @@ export interface BotCalls {
   replyRich(target: ReplyTarget, lines: readonly RichLine[], options: SendOptions): Promise<void>;
   /**
    * Sends lines as Telegram HTML drawn only from the fixed tags of `rich-html.ts`, in messages of
-   * at most 4,096 characters split at line breaks, one at a time, with no link preview. A message
-   * Telegram cannot parse goes once more as its plain text, with no parse mode.
+   * at most 4,096 characters split at line breaks, one at a time, with no link preview; each
+   * answers `replyTo`, and the last carries the buttons. A message Telegram cannot parse goes once
+   * more as its plain text, with no parse mode.
    */
-  sayRich(
-    target: ReplyTarget,
-    lines: readonly RichLine[],
-    options: { readonly signal: AbortSignal },
-  ): Promise<void>;
+  sayRich(target: ReplyTarget, lines: readonly RichLine[], options: SendOptions): Promise<void>;
   /**
    * Sends an image the bot made as a photo, its caption drawn as `sayRich` draws its lines, with no
    * link preview. A caption Telegram cannot parse goes once more as its plain text. When Telegram
@@ -111,6 +108,21 @@ export interface BotCalls {
    * shows the same already, counts as done.
    */
   edit(at: MessageAt, text: string, options: SendOptions): Promise<void>;
+  /**
+   * Edits a message into lines that fit one message, as Telegram HTML drawn only from the fixed
+   * tags of `rich-html.ts`, and its buttons; as its plain text when Telegram cannot parse it. A
+   * message Telegram no longer has, or one that shows the same already, counts as done.
+   */
+  editRich(at: MessageAt, lines: readonly RichLine[], options: SendOptions): Promise<void>;
+  /**
+   * Sets a message's buttons and keeps its text; no rows removes them all. A message Telegram no
+   * longer has, or one that shows these buttons already, counts as done.
+   */
+  editButtons(
+    at: MessageAt,
+    buttons: ButtonRows,
+    options: { readonly signal: AbortSignal },
+  ): Promise<void>;
   /**
    * Answers a button press: with a short notice, or silently to stop the button's spinner. A
    * notice over Telegram's 200 characters is cut and ends with `…`, so the press still gets it.
@@ -164,20 +176,26 @@ function noticeOf(notice: string): string {
     : `${splitText(notice, maxNoticeLength - 1)[0] ?? ""}…`;
 }
 
-// The pieces of a long text go one at a time, so they reach the chat in order; the last one
+// The pieces of a long message go one at a time, so they reach the chat in order; the last one
 // carries the buttons.
-function sayWith(reply: BotCalls["reply"]): BotCalls["say"] {
-  return async (target, text, options) => {
-    const pieces = splitText(text);
-    const plain = {
-      signal: options.signal,
-      ...(options.replyTo === undefined ? {} : { replyTo: options.replyTo }),
-    };
-    await pieces.reduce(async (previous, piece, at) => {
-      await previous;
-      await reply(target, piece, at === pieces.length - 1 ? options : plain);
-    }, Promise.resolve());
+async function inOrder<T>(
+  pieces: readonly T[],
+  options: SendOptions,
+  send: (piece: T, options: SendOptions) => Promise<void>,
+): Promise<void> {
+  const plain = {
+    signal: options.signal,
+    ...(options.replyTo === undefined ? {} : { replyTo: options.replyTo }),
   };
+  await pieces.reduce(async (previous, piece, at) => {
+    await previous;
+    await send(piece, at === pieces.length - 1 ? options : plain);
+  }, Promise.resolve());
+}
+
+function sayWith(reply: BotCalls["reply"]): BotCalls["say"] {
+  return async (target, text, options) =>
+    inOrder(splitText(text), options, async (piece, each) => reply(target, piece, each));
 }
 
 // A message Telegram cannot parse as HTML goes again as its plain text, so the owner still gets it.
@@ -203,11 +221,33 @@ function replyRichWith(api: Api, reply: BotCalls["reply"]): BotCalls["replyRich"
 
 function sayRichWith(api: Api, reply: BotCalls["reply"]): BotCalls["sayRich"] {
   const replyRich = replyRichWith(api, reply);
-  return async (target, lines, options) => {
-    await splitRichLines(lines).reduce(async (previous, piece) => {
-      await previous;
-      await replyRich(target, piece, options);
-    }, Promise.resolve());
+  return async (target, lines, options) =>
+    inOrder(splitRichLines(lines), options, async (piece, each) => replyRich(target, piece, each));
+}
+
+// An edit Telegram cannot parse as HTML goes again as its plain text, so the owner still reads it.
+function editRichWith(api: Api): BotCalls["editRich"] {
+  return async (at, lines, options) => {
+    const edit = async (text: string, parse: { readonly parse_mode?: "HTML" }) =>
+      unlessGone(
+        callBotApi("editMessageText", options.signal, async (signal) =>
+          api.editMessageText(
+            at.chatId,
+            at.messageId,
+            text,
+            { ...markupOf(options.buttons), ...parse },
+            signal,
+          ),
+        ),
+      );
+    try {
+      await edit(richHtmlOf(lines), { parse_mode: "HTML" });
+    } catch (error) {
+      if (!isEntitiesUnparsed(error)) {
+        throw error;
+      }
+      await edit(richPlainOf(lines), {});
+    }
   };
 }
 
@@ -235,6 +275,13 @@ export function createBotCalls(api: Api): BotCalls {
       unlessGone(
         callBotApi("editMessageText", options.signal, async (signal) =>
           api.editMessageText(at.chatId, at.messageId, text, markupOf(options.buttons), signal),
+        ),
+      ),
+    editRich: editRichWith(api),
+    editButtons: async (at, buttons, options) =>
+      unlessGone(
+        callBotApi("editMessageReplyMarkup", options.signal, async (signal) =>
+          api.editMessageReplyMarkup(at.chatId, at.messageId, markupOf(buttons), signal),
         ),
       ),
     answer: async (callbackId, notice, options) => {

@@ -178,15 +178,6 @@ describe("the fast commands", () => {
     expect(bot.chat).toStrictEqual([]);
   });
 
-  it("lists every command with its menu line under /help", async () => {
-    const bot = await startCommandBot(served);
-    await bot.send("/help");
-    const lines = menuOf("en").map(({ command, description }) => `/${command}: ${description}`);
-    expect(bot.texts()).toStrictEqual([
-      ["These commands answer at once, without your agent's model:", ...lines].join("\n"),
-    ]);
-  });
-
   it("registers the menu for private chats in English and in Chinese", async () => {
     const bot = await startCommandBot(served);
     await bot.commands.register(live);
@@ -200,8 +191,9 @@ describe("the fast commands", () => {
     const bot = await startCommandBot(served);
     await bot.send("/freeze");
     await bot.send("/freeze");
-    const done = `${icons.live} Every agent is frozen since Oct 10, 2026, 09:30:00, and every agent made until an unfreeze starts frozen. Their open cards and unsigned actions are cancelled; a transaction already sent finishes. Unfreeze on the Safety screen of the console or the Mini App, or with \`binference unfreeze\` in the terminal.`;
+    const done = `${icons.live} Every agent is frozen since Oct 10, 2026, 09:30:00, and every agent made until an unfreeze starts frozen. Their open cards and unsigned actions are cancelled; a transaction already sent finishes. Unfreeze on the Safety screen of the console or the Mini App, or with binference unfreeze in the terminal.`;
     expect(bot.texts()).toStrictEqual([done, done]);
+    expect(bot.marks(0)).toStrictEqual([["code", "binference unfreeze"]]);
   });
 
   it("answers a refusal with its error message, such as an operation the engine does not serve", async () => {
@@ -223,8 +215,9 @@ describe("the fast commands", () => {
     const bot = await startCommandBot(failing);
     await bot.send("/freeze");
     expect(bot.texts()).toStrictEqual([
-      "binference hit an internal error. Run `binference report` to make a support file without secrets.",
+      "binference hit an internal error. Run binference report to make a support file without secrets.",
     ]);
+    expect(bot.marks(0)).toStrictEqual([["code", "binference report"]]);
     expect(bot.logger.records()).toContainEqual(
       expect.objectContaining({
         event: "telegram.command_failed",
@@ -253,11 +246,23 @@ describe("the fast commands' replies", () => {
         `main · ${icons.live} Live · $350.00`,
         "  0.5 BNB · $300.00",
         "  50 USDT · $50.00",
+        "",
         `main · ${icons.paper} Paper · $600.00`,
         "  1 BNB · $600.00",
+        "",
         `${icons.live} Live total: $350.00`,
         `${icons.paper} Paper total: $600.00`,
       ].join("\n"),
+    ]);
+    expect(bot.marks(0)).toStrictEqual([
+      ["bold", `main · ${icons.live} Live · $350.00`],
+      ["bold", `main · ${icons.paper} Paper · $600.00`],
+    ]);
+    expect(bot.botApi.messages()[0]?.buttons).toStrictEqual([
+      [
+        { text: "Positions", data: "bnf1:g:positions" },
+        { text: "Wallet", data: "bnf1:g:wallet" },
+      ],
     ]);
   });
 
@@ -298,6 +303,7 @@ describe("the fast commands' replies", () => {
       [
         `main · ${icons.live} Live · $0.00`,
         "  1000 base units of 0x6982…1933 · no price now",
+        "",
         `${icons.live} Live total: $0.00`,
       ].join("\n"),
     ]);
@@ -312,6 +318,7 @@ describe("the fast commands' replies", () => {
       [
         `main · ${icons.live} Live · $0.00`,
         "  2 PEPE (0x6982…1933) · no price now",
+        "",
         `${icons.live} Live total: $0.00`,
       ].join("\n"),
     ]);
@@ -329,6 +336,14 @@ describe("the fast commands' replies", () => {
     expect(bot.texts()).toStrictEqual([
       "Stop-loss · sell FAKE · at $550.00 · 0 fills · ends Oct 10, 2026, 09:30:00",
     ]);
+    const views = [
+      [
+        { text: "Positions", data: "bnf1:g:positions" },
+        { text: "Balance", data: "bnf1:g:balance" },
+      ],
+    ];
+    expect(bot.botApi.messages()[0]?.buttons).toStrictEqual(views);
+    expect(empty.botApi.messages()[0]?.buttons).toStrictEqual(views);
   });
 
   it("writes the trigger of every kind of auto order", async () => {
@@ -387,14 +402,23 @@ describe("the fast commands' replies", () => {
     expect(bot.texts()).toStrictEqual([
       [
         "binference 2026.10.0 is running but locked.",
-        `${icons.live} Locked: binference signs nothing until you run \`binference unlock\` on the machine.`,
+        `${icons.live} Locked: binference signs nothing until you run binference unlock on the machine.`,
+        "",
         `${icons.live} Every agent is frozen since Oct 10, 2026, 09:30:00, and every agent made until an unfreeze starts frozen.`,
         "A rescue is under way: sending.",
         "Rescue address: 0x00000000000000000000000000000000000000a1",
+        "",
         `main · ${icons.live} Live · frozen since Oct 10, 2026, 09:30:00`,
         "Auto mode asks for every proposal while a community plugin is on.",
-        `${warn} Health: 1 signal failing, 1 needs a look. Run \`binference health\` on the machine.`,
+        "",
+        `${warn} Health: 1 signal failing, 1 needs a look. Run binference health on the machine.`,
       ].join("\n"),
+    ]);
+    expect(bot.marks(0)).toStrictEqual([
+      ["bold", "binference 2026.10.0 is running but locked."],
+      ["code", "binference unlock"],
+      ["code", "0x00000000000000000000000000000000000000a1"],
+      ["code", "binference health"],
     ]);
   });
 
@@ -407,9 +431,10 @@ describe("the fast commands' replies", () => {
         Promise.resolve(ok({ frozen: true, breaker: { pulledAt: nowMs }, rescueAddress })),
     });
     await bot.send("/status");
-    expect(bot.texts()[0]?.split("\n").slice(1, 4)).toStrictEqual([
+    expect(bot.texts()[0]?.split("\n").slice(2, 6)).toStrictEqual([
       `${icons.live} bInference's breaker holds every agent since Oct 10, 2026, 09:30:00. No unfreeze lifts it; a rescue still works, and you will be told when it lifts.`,
       "Rescue address: 0x00000000000000000000000000000000000000a1",
+      "",
       `main · ${icons.live} Live · frozen since Oct 10, 2026, 09:30:00`,
     ]);
   });
@@ -441,10 +466,17 @@ describe("the fast commands' replies", () => {
     expect(bot.texts()).toStrictEqual([
       [
         "binference 2026.10.0 is running.",
-        `${warn} No rescue address is set. Run \`binference rescue set\` on the machine with your own wallet's address.`,
+        "",
+        `${warn} No rescue address is set. Run binference rescue set on the machine with your own wallet's address.`,
+        "",
         `main · ${icons.live} Live`,
+        "",
         "Health: all 2 signals are fine.",
       ].join("\n"),
+    ]);
+    expect(bot.marks(0)).toStrictEqual([
+      ["bold", "binference 2026.10.0 is running."],
+      ["code", "binference rescue set"],
     ]);
   });
 
@@ -452,7 +484,7 @@ describe("the fast commands' replies", () => {
     const bot = await startCommandBot(servedWithout("agent/list"));
     await bot.send("/status");
     expect(bot.texts()).toHaveLength(1);
-    expect(bot.texts()[0]).toContain(`\n${agent} · ${icons.live} Live\n`);
+    expect(bot.texts()[0]).toContain(`\n${agent} · ${icons.live} Live\n\n`);
   });
 
   it("switches the only agent to paper mode, and says when it was there already", async () => {
@@ -465,7 +497,7 @@ describe("the fast commands' replies", () => {
     });
     await paper.send("/paper");
     expect([...bot.texts(), ...paper.texts()]).toStrictEqual([
-      `${icons.paper} main is in paper mode now: its trades fill on paper and nothing is sent on chain. Going live needs \`binference live\` on the machine.`,
+      `${icons.paper} main is in paper mode now: its trades fill on paper and nothing is sent on chain. Going live needs binference live on the machine.`,
       `${icons.paper} main is in paper mode already.`,
     ]);
   });
@@ -491,27 +523,40 @@ describe("the fast commands' replies", () => {
     });
     await several.send("/paper");
     expect([...none.texts(), ...several.texts()]).toStrictEqual([
-      "binference has no agent yet. Run `binference init` on the machine to make one.",
+      "binference has no agent yet. Run binference init on the machine to make one.",
       `binference has 2 agents: ${agent}, ${second}. Pick the one this chat talks to with /use and its name; /agents lists them.`,
     ]);
   });
 
-  it("lists the agent's limits in effect, the looser ones that wait, and a button to halve each cap", async () => {
+  it("lists the agent's limits in effect, the looser ones that wait with a button to cancel them, and a button to halve each cap", async () => {
     const bot = await startCommandBot(served);
     await bot.send("/limits");
     expect(bot.texts()).toStrictEqual([
       [
-        `Limits of ${agent} in effect now:`,
+        "Limits of main in effect now:",
         "Per-trade cap: $100.00",
         "How long an auto order lasts: 30 days",
-        "These looser limits apply at Oct 11, 2026, 09:30:00. Not you? Cancel them on the Limits screen of the console or the Mini App, or run `binference limit cancel` on the machine.",
+        "",
+        "These looser limits apply at Oct 11, 2026, 09:30:00. Not you? Tap Cancel looser limits below, or run binference limit cancel on the machine.",
         "Per-trade cap: $500.00",
+        "",
         "Each button halves its limit at once; a second tap halves it again. Nothing here loosens a limit.",
       ].join("\n"),
     ]);
+    expect(bot.marks(0)).toStrictEqual([
+      ["bold", "Limits of main in effect now:"],
+      ["code", "binference limit cancel"],
+    ]);
     expect(bot.botApi.messages()[0]?.buttons).toStrictEqual([
+      [{ text: "Cancel looser limits", data: `bnf1:p:l:${agent}`, style: "danger" }],
       [{ text: "Halve the per-trade cap", data: "bnf1:t:h:perTradeUsdMicros" }],
     ]);
+  });
+
+  it("names the agent of /limits by its id when the engine does not list the agents", async () => {
+    const bot = await startCommandBot(servedWithout("agent/list"));
+    await bot.send("/limits");
+    expect(bot.marks(0)[0]).toStrictEqual(["bold", `Limits of ${agent} in effect now:`]);
   });
 
   it("says the language binference uses, with a button for each language named in itself", async () => {

@@ -70,12 +70,13 @@ async function cancelNow(context: PressContext, waiting: WaitingChange): Promise
 }
 
 /**
- * A press of a notice's cancel button: cancels the change that waits through the engine, as the
- * owner on Telegram, which journals the cancel and announces it with its own notice. A rescue
- * cancel runs only while the address its notice named still waits. The press is answered with no
- * words once it is done, or with the error message of a refusal, `telegram.notice.nothingWaits`
- * when that change no longer waits, or `telegram.notice.otherWaits` when a newer rescue address
- * waits, which this button never cancels; then the notice's buttons go. Cancelling is braking: it
+ * A press of a cancel button, a notice's or one under `/status` or `/limits`: cancels the change
+ * that waits through the engine, as the owner on Telegram, which journals the cancel and announces
+ * it with its own notice. A rescue cancel runs only while the address its notice named still
+ * waits. The press is answered with no words once it is done, or with the error message of a
+ * refusal, `telegram.notice.nothingWaits` when that change no longer waits, or
+ * `telegram.notice.otherWaits` when a newer rescue address waits, which this button never cancels;
+ * then the button's row goes, and the message keeps its other rows. Cancelling is braking: it
  * never loosens anything.
  */
 export async function runCancelWaiting(
@@ -91,5 +92,5 @@ export async function runCancelWaiting(
   } else {
     await context.answer(context.words(unchanged[standing.value]));
   }
-  await context.dropButtons();
+  await context.dropPressedRow();
 }

@@ -23,10 +23,20 @@ const limits = {
   slippageOtherBps: bpsSchema.parse(1),
 } as unknown as LimitsView;
 
-/** An engine that keeps one agent's limits and takes every change `limit/set` asks for. */
-function limitKeeper(refusal?: "auth.scope") {
+/** How a test's engine answers: its limits at the start, and a refusal of every `limit/set`. */
+interface KeeperOptions {
+  readonly refusal?: "auth.scope";
+  readonly start?: LimitsView;
+}
+
+/**
+ * An engine that keeps one agent's limits, takes every change `limit/set` asks for, and drops the
+ * looser ones that wait at `limit/cancelPending`.
+ */
+function limitKeeper({ refusal, start = limits }: KeeperOptions) {
   const sets: unknown[] = [];
-  let current = limits;
+  const cancels: unknown[] = [];
+  let current = start;
   const handlers: OwnerChatHandlers = {
     "engine/status": async () => Promise.resolve(ok(status)),
     "limit/get": async () => Promise.resolve(ok(current)),
@@ -35,12 +45,18 @@ function limitKeeper(refusal?: "auth.scope") {
       current = { ...current, ...args.changes };
       return Promise.resolve(refusal === undefined ? ok(current) : err(refusal));
     },
+    "limit/cancelPending": async ({ args }) => {
+      cancels.push(args);
+      const { pending: _pending, ...kept } = current;
+      current = kept;
+      return Promise.resolve(ok(current));
+    },
   };
-  return { handlers, sets };
+  return { handlers, sets, cancels };
 }
 
-async function shownLimits(refusal?: "auth.scope") {
-  const keeper = limitKeeper(refusal);
+async function shownLimits(options: KeeperOptions = {}) {
+  const keeper = limitKeeper(options);
   const bot = await startCommandBot(keeper.handlers);
   await bot.send("/limits");
   const [message] = bot.botApi.messages();
@@ -81,6 +97,37 @@ describe("the /limits buttons", () => {
     expect(message?.buttons).toHaveLength(3);
   });
 
+  it("keep the bold heading, the command in code and the cancel of looser limits after a halving", async () => {
+    const pending = { changes: { perTradeUsdMicros: 500_000_000n }, effectiveAt: 86_400_000 };
+    const { bot, press } = await shownLimits({ start: { ...limits, pending } });
+    await press("bnf1:t:h:slippageOtherBps");
+    const [message] = bot.botApi.messages();
+    expect(bot.marks(0)).toStrictEqual([
+      ["bold", `Limits of ${agent} in effect now:`],
+      ["code", "binference limit cancel"],
+    ]);
+    expect(message?.buttons.map(([button]) => button)).toStrictEqual([
+      { text: "Cancel looser limits", data: `bnf1:p:l:${agent}`, style: "danger" },
+      { text: "Halve the per-trade cap", data: "bnf1:t:h:perTradeUsdMicros" },
+      {
+        text: "Halve the slippage limit on verified tokens",
+        data: "bnf1:t:h:slippageRegistryBps",
+      },
+    ]);
+  });
+
+  it("cancel the looser limits that wait and keep the halving buttons", async () => {
+    const pending = { changes: { perTradeUsdMicros: 500_000_000n }, effectiveAt: 86_400_000 };
+    const { bot, keeper, press } = await shownLimits({ start: { ...limits, pending } });
+    await press(`bnf1:p:l:${agent}`);
+    expect(keeper.cancels).toStrictEqual([{ agent }]);
+    expect(bot.botApi.messages()[0]?.buttons.map(([button]) => button?.data)).toStrictEqual([
+      "bnf1:t:h:perTradeUsdMicros",
+      "bnf1:t:h:slippageRegistryBps",
+      "bnf1:t:h:slippageOtherBps",
+    ]);
+  });
+
   it("halve a rate down to zero, rounding down, and then take its button away", async () => {
     const { bot, keeper, press } = await shownLimits();
     await press("bnf1:t:h:slippageOtherBps");
@@ -108,7 +155,7 @@ describe("the /limits buttons", () => {
   });
 
   it("say a refusal in the chat and stop the button's spinner", async () => {
-    const { bot, press } = await shownLimits("auth.scope");
+    const { bot, press } = await shownLimits({ refusal: "auth.scope" });
     await press("bnf1:t:h:perTradeUsdMicros");
     expect(bot.texts().at(-1)).toBe(
       "This client may not do that. Use the console or the CLI on the machine.",

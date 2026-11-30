@@ -2,6 +2,7 @@ import { bpsSchema } from "@binference/core";
 import { limitLines } from "@binference/i18n";
 import type { LimitChanges, LimitsView, ResultOf } from "@binference/protocol";
 import type { ButtonRows } from "../ingress/bot-calls.js";
+import { agentNames } from "./agent-names.js";
 import {
   commandCallbackData,
   type HalvableLimit,
@@ -13,6 +14,8 @@ import {
   type CommandContext,
   type PressContext,
 } from "./command-context.js";
+import { cancelButton } from "./press-buttons.js";
+import { blankLine, type ReplyLine } from "./reply-lines.js";
 
 type AgentStatus = ResultOf<"engine/status">["agents"][number];
 
@@ -34,11 +37,11 @@ export async function chooseAgent(context: CallContext): Promise<AgentStatus | u
     return chosen ?? only;
   }
   const ids = agents.map((agent) => agent.id).join(", ");
-  await context.say(
+  await context.sayLines([
     only === undefined
-      ? context.words("cmd.agent.none")
-      : context.words("cmd.agent.several", { count: agents.length, agents: ids }),
-  );
+      ? context.line("cmd.agent.none")
+      : context.line("cmd.agent.several", { count: agents.length, agents: ids }),
+  ]);
   return undefined;
 }
 
@@ -51,14 +54,14 @@ export async function runPaper(context: CommandContext): Promise<void> {
   const view = await callOrSay(context, "agent/goPaper", { agent: agent.id });
   if (view !== undefined) {
     const key = agent.mode === "paper" ? "cmd.paper.already" : "cmd.paper.done";
-    await context.say(context.words(key, { name: view.name }));
+    await context.sayLines([context.line(key, { name: view.name })]);
   }
 }
 
-function limitsText(context: CommandContext, changes: LimitChanges): readonly string[] {
+function limitsText(context: CommandContext, changes: LimitChanges): readonly ReplyLine[] {
   const display = { formatter: context.formatter, chains: context.chains };
   return limitLines(changes, display).map(({ name, value }) =>
-    context.words("cmd.limits.item", { name, value }),
+    context.line("cmd.limits.item", { name, value }),
   );
 }
 
@@ -78,8 +81,13 @@ function isAboveZero(limits: LimitsView, limit: HalvableLimit): boolean {
   return limits[limit] > 0;
 }
 
+// The red button that cancels the looser limits that wait, as their notice carries it (decision
+// 0474), above a button for each limit to halve.
 function buttonsOf(context: CommandContext, limits: LimitsView): ButtonRows {
-  return halvableLimits
+  const waiting = { change: "limits", agent: limits.agent } as const;
+  const label = context.words("telegram.notice.cancelLimits");
+  const cancel = limits.pending === undefined ? undefined : cancelButton(waiting, label);
+  const halving = halvableLimits
     .filter((limit) => isAboveZero(limits, limit))
     .map((limit) => [
       {
@@ -87,27 +95,39 @@ function buttonsOf(context: CommandContext, limits: LimitsView): ButtonRows {
         data: commandCallbackData({ kind: "halve", limit }),
       },
     ]);
+  return [...(cancel === undefined ? [] : [[cancel]]), ...halving];
 }
 
-function limitsReply(context: CommandContext, limits: LimitsView): string {
+// The agent's name, as `/status` names it; its id when the engine does not list the agents.
+async function agentNameOf(context: CommandContext, limits: LimitsView): Promise<string> {
+  return (await agentNames(context)).get(limits.agent) ?? limits.agent;
+}
+
+function limitsReply(
+  context: CommandContext,
+  limits: LimitsView,
+  agentName: string,
+): readonly ReplyLine[] {
   const { pending } = limits;
   const waiting =
     pending === undefined
       ? []
       : [
-          context.words("cmd.limits.pendingHeading", {
+          blankLine,
+          context.line("cmd.limits.pendingHeading", {
             when: context.formatter.dateTime(pending.effectiveAt),
           }),
           ...limitsText(context, pending.changes),
         ];
-  const heading = context.words("cmd.limits.heading", { agent: limits.agent });
+  const heading = context.heading("cmd.limits.heading", { agent: agentName });
   const lines = [heading, ...limitsText(context, limits), ...waiting];
-  return [...lines, context.words("cmd.limits.tapToHalve")].join("\n");
+  return [...lines, blankLine, context.line("cmd.limits.tapToHalve")];
 }
 
 /**
- * `/limits`: the agent's limits in effect, the looser ones that wait with their time, and a
- * button for each cap and slippage limit above zero that halves it.
+ * `/limits`: the agent's limits in effect under its name, the looser ones that wait with their
+ * time and a red button that cancels them, and a button for each cap and slippage limit above zero
+ * that halves it.
  */
 export async function runLimits(context: CommandContext): Promise<void> {
   const agent = await chooseAgent(context);
@@ -116,7 +136,8 @@ export async function runLimits(context: CommandContext): Promise<void> {
   }
   const view = await callOrSay(context, "limit/get", { agent: agent.id });
   if (view !== undefined) {
-    await context.say(limitsReply(context, view), { buttons: buttonsOf(context, view) });
+    const lines = limitsReply(context, view, await agentNameOf(context, view));
+    await context.sayLines(lines, { buttons: buttonsOf(context, view) });
   }
 }
 
@@ -147,6 +168,7 @@ export async function runHalve(context: PressContext, limit: HalvableLimit): Pro
     await context.answer();
     return;
   }
-  await context.edit(limitsReply(context, after), buttonsOf(context, after));
+  const lines = limitsReply(context, after, await agentNameOf(context, after));
+  await context.editLines(lines, buttonsOf(context, after));
   await context.answer(context.words("cmd.limits.halved", limitText(context, after, limit)));
 }

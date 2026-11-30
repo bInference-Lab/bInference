@@ -3,11 +3,10 @@ import { BinferenceError, type Clock, type Logger } from "@binference/core";
 import type { OwnerStore } from "@binference/engine/surfaces";
 import type { MessageLocale, MessageValues } from "@binference/i18n";
 import type { Api } from "grammy";
-import { type CardCalls, createCardCalls } from "../cards/card-calls.js";
 import type { CardShowing, TelegramCards } from "../cards/create-telegram-cards.js";
 import type { ReplySettings } from "../chat/chat-replies-options.js";
 import { createOwnerFormatters, type OwnerFormatters } from "../format/owner-formatters.js";
-import { type BotCalls, createBotCalls } from "../ingress/bot-calls.js";
+import { type BotCalls, type ButtonRows, createBotCalls } from "../ingress/bot-calls.js";
 import type { ReplyTarget } from "../ingress/decide-update.js";
 import type { OwnerCalls } from "../ports.js";
 import type { ButtonPress, ChatPost } from "../updates/chat-update.schema.js";
@@ -17,10 +16,11 @@ import { runCancelWaiting } from "./cancel-waiting.js";
 import { runAgents, runClear, runSchedules, runStop, runUse } from "./chat-commands.js";
 import { type CommandCallback, commandCallbackSchema } from "./command-callback.schema.js";
 import type { CommandContext, CommandRun, PressContext } from "./command-context.js";
-import { commandArgs, commandOf, type FastCommandName, fastCommandNames } from "./command-of.js";
+import { commandArgs, commandOf, type FastCommandName } from "./command-of.js";
 import { runConfig, runRestart } from "./config-command.js";
 import { runConsole } from "./console-command.js";
 import { runGoal } from "./goal-command.js";
+import { runHelp } from "./help-command.js";
 import { runLang, runLanguage } from "./lang-command.js";
 import type { GoPress } from "./notice-callback.js";
 import { runOrders } from "./orders-command.js";
@@ -28,6 +28,7 @@ import { runBalance } from "./portfolio-commands.js";
 import { runPositions } from "./positions-command.js";
 import { registerCommands } from "./register-commands.js";
 import { runReplies, runReplyChoice } from "./replies-command.js";
+import { replyRichLines } from "./reply-lines.js";
 import { runCancel, runFreeze, runRescue } from "./safety-commands.js";
 import { runSkillChoice, runSkills } from "./skills-command.js";
 import { runSpend } from "./spend-command.js";
@@ -87,13 +88,6 @@ export interface FastCommandsOptions {
   readonly replies?: () => ReplySettings;
 }
 
-async function runHelp(context: CommandContext): Promise<void> {
-  const lines = fastCommandNames.map((command) =>
-    context.words("cmd.help.item", { command, description: context.words(`cmd.menu.${command}`) }),
-  );
-  await context.say([context.words("cmd.help.heading"), ...lines].join("\n"));
-}
-
 const runs: Readonly<Record<FastCommandName, CommandRun>> = {
   balance: runBalance,
   wallet: runWallet,
@@ -141,7 +135,7 @@ async function runCaught(run: CommandRun, context: CommandContext, logger: Logge
     }
     const errorCode = error instanceof BinferenceError ? error.code : "unexpected";
     logger.error("telegram.command_failed", { errorCode });
-    await context.say(context.words("error.internal.error"));
+    await context.sayLines([context.line("error.internal.error")]);
   }
 }
 
@@ -157,9 +151,15 @@ interface Asker {
 interface Parts {
   readonly options: FastCommandsOptions;
   readonly bot: BotCalls;
-  /** Removes a message's buttons, as a card's do. */
-  readonly markup: Pick<CardCalls, "dropButtons">;
   readonly formatters: OwnerFormatters;
+}
+
+// The rows a press leaves on its message: every row but the one holding the pressed button, or none
+// when the press did not carry the message's buttons.
+function rowsLeftAfter(press: ButtonPress): ButtonRows {
+  const isPressed = (button: ButtonRows[number][number]) =>
+    "data" in button && button.data === press.data;
+  return (press.keyboard ?? []).filter((row) => !row.some(isPressed));
 }
 
 function contextOf(parts: Parts, asker: Asker): CommandContext {
@@ -179,6 +179,8 @@ function contextOf(parts: Parts, asker: Asker): CommandContext {
     formatter,
     // oxlint-disable-next-line eslint/no-restricted-properties -- the formatter's message method picks i18n text by key; no error message is read
     words: (key: string, values?: MessageValues) => formatter.message(key, values),
+    line: (key, values) => ({ pieces: formatter.pieces(key, values) }),
+    heading: (key, values) => ({ pieces: formatter.pieces(key, values), isHeading: true }),
     senderId,
     args: asker.args ?? "",
     pickedAgent: async () => (await owners.get({ signal }))?.agentId,
@@ -189,6 +191,8 @@ function contextOf(parts: Parts, asker: Asker): CommandContext {
     signal,
     say: async (text, sayOptions) => bot.say(target, text, { signal, ...sayOptions }),
     sayRich: async (lines) => bot.sayRich(target, lines, { signal }),
+    sayLines: async (lines, sayOptions) =>
+      bot.sayRich(target, replyRichLines(lines, formatter), { signal, ...sayOptions }),
     sayPhoto: async (png, caption) => bot.sayPhoto(target, { png, caption }, { signal }),
   };
 }
@@ -201,10 +205,17 @@ function pressContextOf(
   const { bot } = parts;
   const { press, chatId, messageId } = pressed;
   const asker = { target: { chatId }, senderId: press.sender.id, signal };
+  const context = contextOf(parts, asker);
   return {
-    ...contextOf(parts, asker),
+    ...context,
     edit: async (text, buttons) => bot.edit({ chatId, messageId }, text, { signal, buttons }),
-    dropButtons: async () => parts.markup.dropButtons({ chatId, messageId }, { signal }),
+    editLines: async (lines, buttons) =>
+      bot.editRich({ chatId, messageId }, replyRichLines(lines, context.formatter), {
+        signal,
+        buttons,
+      }),
+    dropPressedRow: async () =>
+      bot.editButtons({ chatId, messageId }, rowsLeftAfter(press), { signal }),
     answer: async (notice) => bot.answer(press.callbackId, notice, { signal }),
     wordsIn: (locale) => {
       const formatter = parts.formatters({ ...parts.options.display(), locale });
@@ -251,7 +262,7 @@ async function runPress(context: PressContext, data: CommandCallback): Promise<v
 export function createFastCommands(options: FastCommandsOptions): FastCommands {
   const { logger, api } = options;
   const formatters = createOwnerFormatters();
-  const parts = { options, bot: createBotCalls(api), markup: createCardCalls(api), formatters };
+  const parts = { options, bot: createBotCalls(api), formatters };
   return {
     async answer(post, { signal }) {
       const command = commandOf(post);

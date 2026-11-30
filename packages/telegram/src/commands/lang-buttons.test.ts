@@ -53,7 +53,7 @@ describe("the /lang buttons", () => {
     const { bot, press } = await shownLanguages("config.invalid");
     await press("bnf1:l:s:zh");
     expect(bot.texts().at(-1)).toBe(
-      "The config has an error. Run `binference check` to see where and how to fix it.",
+      "The config has an error. Run binference check to see where and how to fix it.",
     );
     expect(bot.botApi.answers().map((answer) => answer.text)).toStrictEqual([undefined]);
   });

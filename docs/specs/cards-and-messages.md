@@ -61,8 +61,8 @@ names the keys and fixes the wording.
   long answer splits into messages of at most 4,000 characters, at a paragraph break where it can,
   a style or block closing at the end of one message and opening again in the next. When Telegram cannot parse a message, it goes again
   as plain text with no tags. Cards and receipts are drawn from the same tags as section 3.1 says
-  ([decision 0473](../DECISIONS.md#d0473)), and so are notices, as section 4 says; fast-command
-  replies keep their own rendering.
+  ([decision 0473](../DECISIONS.md#d0473)), and so are notices, as section 4 says, and fast-command
+  replies, as section 5 says ([decision 0475](../DECISIONS.md#d0475)).
 - **Status icons** are allowed only where this spec names them
   ([ENGINEERING.md section 16](../ENGINEERING.md#section-16)): 🟡 waiting, ✅ done or passed, ❌
   refused or failed, ⚠️ warning, 🧪 paper, 🔴 live. Telegram shows them as emoji; the console
@@ -130,6 +130,10 @@ names the keys and fixes the wording.
   command's reply goes as new messages and the
   notice keeps its button; after a cancel, a refusal or a change that no longer waits, the press is
   answered and the notice's buttons go ([decision 0474](../DECISIONS.md#d0474)).
+- The same buttons sit under fast-command replies ([section 5](#section-5)): `bnf1:g:<command>`
+  under `/status`, `/balance`, `/positions` and `/orders` opens a view they relate to, and
+  `/status` and `/limits` carry `bnf1:p:r:<address>` and `bnf1:p:l:<agent>` while a change waits;
+  a press acts as on a notice ([decision 0475](../DECISIONS.md#d0475)).
 - The engine checks that the presser is the owner's numeric Telegram id, writes the decision
   durably, then answers `answerCallbackQuery`.
 - First answer wins: the other surfaces' buttons are removed, and every copy becomes the receipt.
@@ -1163,7 +1167,7 @@ is never verified, so its short address always follows its symbol.
 | `/paper`     | `cmd.paper`     | Switches the agent to paper (braking); going live needs the CLI                                                                      |
 | `/agents`    | `cmd.agents`    | Agents with mode and state; `/use <agent>` picks one                                                                                 |
 | `/use`       | `cmd.use`       | Picks the agent the chat talks to, by name or id                                                                                     |
-| `/limits`    | `cmd.limits`    | The agent's limits; a button halves a cap or a slippage limit                                                                        |
+| `/limits`    | `cmd.limits`    | The agent's limits; a button halves a cap or a slippage limit, and one cancels looser limits that wait                               |
 | `/status`    | `cmd.status`    | Engine state, mode, frozen or not, health; while bInference's breaker holds the install, `cmd.status.breaker` and every agent frozen |
 | `/spend`     | `cmd.spend`     | Model spend today and this month against the budget                                                                                  |
 | `/ai`        | `cmd.ai`        | The agent's models, with buttons to pick another configured one                                                                      |
@@ -1177,9 +1181,66 @@ is never verified, so its short address always follows its symbol.
 | `/restart`   | `cmd.restart`   | Restarts binference; it says here when it serves again                                                                               |
 | `/lang`      | `cmd.lang`      | Buttons: English, 中文                                                                                                               |
 | `/skills`    | `cmd.skills`    | Skill proposals and waiting skills, with buttons to act on each                                                                      |
-| `/help`      | `cmd.help`      | The commands, one line each                                                                                                          |
+| `/help`      | `cmd.help`      | The commands under four headings, one line each                                                                                      |
 
 Command descriptions are registered with `setMyCommands` in both languages (`language_code`).
+
+A reply that holds a heading, a command in backticks or an address goes as Telegram HTML drawn
+from its messages' pieces, as a notice is ([decision 0475](../DECISIONS.md#d0475)): words between
+backticks and a full address in `code` (a shortened account stays plain), a value never markup, a
+heading in bold. The headings are
+`cmd.help.heading` and the `/help` groups, `cmd.limits.heading`, `cmd.agents.heading`,
+`cmd.schedules.heading`, `cmd.positions.section`, `cmd.positions.staking`,
+`cmd.positions.inTransit`, a P&L card's header, `cmd.status.summary` and each wallet's
+`cmd.balance.wallet`; an error reply goes the same way. A command such as `/positions` stays plain
+in the words, so Telegram keeps it tappable. A reply Telegram cannot parse goes again as plain
+text. `/status` sets the engine, safety, the agents and health apart with a blank line, `/balance`
+each wallet and the totals, `/limits` the limits in effect, the looser ones that wait, and how its
+buttons work. `/limits` names its agent by name, as `/status` does, and by its id only when
+`agent/list` cannot be read. `/status`'s health line, `cmd.status.unhealthy`, names only the
+counts above zero: "1 needs a look" alone, "2 signals failing" alone, "1 signal failing, 2 need a
+look" when both.
+
+`/help` lists each command under one of four bold headings, with its menu line:
+
+| Group    | Key                 | English  | 中文  | Commands                                              |
+| -------- | ------------------- | -------- | ----- | ----------------------------------------------------- |
+| Money    | `cmd.help.money`    | Money    | 资金  | balance, wallet, positions, orders, spend             |
+| Safety   | `cmd.help.safety`   | Safety   | 安全  | status, limits, freeze, rescue, cancel, paper         |
+| Agent    | `cmd.help.agent`    | Agent    | Agent | agents, use, stop, clear, goal, skills, schedules, ai |
+| Settings | `cmd.help.settings` | Settings | 设置  | lang, replies, config, console, restart, help         |
+
+A reply links the views it relates to with buttons that run each view's command as if the owner
+typed it ([section 2](#section-2)); its messages go as new ones and the buttons stay:
+
+| Reply        | Buttons                                                           |
+| ------------ | ----------------------------------------------------------------- |
+| `/status`    | Balance, Positions, Auto orders; then Wallet, Limits, Model spend |
+| `/balance`   | Positions, Wallet                                                 |
+| `/positions` | Balance, Auto orders                                              |
+| `/orders`    | Positions, Balance                                                |
+
+| Button      | Key                | English     | 中文     |
+| ----------- | ------------------ | ----------- | -------- |
+| Balance     | `cmd.go.balance`   | Balance     | 余额     |
+| Wallet      | `cmd.go.wallet`    | Wallet      | 钱包     |
+| Positions   | `cmd.go.positions` | Positions   | 持仓     |
+| Auto orders | `cmd.go.orders`    | Auto orders | 自动订单 |
+| Limits      | `cmd.go.limits`    | Limits      | 限额     |
+| Model spend | `cmd.go.spend`     | Model spend | 模型花费 |
+| Status      | `cmd.go.status`    | Status      | 状态     |
+| Skills      | `cmd.go.skills`    | Skills      | 技能     |
+| Help        | `cmd.go.help`      | Help        | 帮助     |
+
+While a new rescue address waits, `/status` carries `telegram.notice.cancelChange` in red above
+its views, and while looser limits wait, `/limits` carries `telegram.notice.cancelLimits` in red
+above its halving buttons, as their notices do ([section 4](#section-4)). Their lines say to tap
+it, with the machine's command as the second way: "Not you? Tap Cancel the change below, or run
+`binference rescue cancel` on the machine." / 「不是你操作？请点按下方的「取消此更改」，或在本机运行
+`binference rescue cancel`。」 A rescue address whose data no button carries gets none, and its
+line names the machine's command alone. A cancel press removes only its own row, read from the
+keyboard Telegram sends with the press, so the views and halving buttons stay; a press that comes
+without the keyboard removes every button of its message.
 
 `/orders` writes a copy order, which trades every token its leader trades, as its leader and its
 dollars per buy, `cmd.orders.copyItem` with `cmd.orders.copy`: "Copy trade · copying {leader} at up
@@ -1199,8 +1260,8 @@ explorer's `addressUrl` page template. An extra launch or bridge wallet, which n
 gets no code: its quote says `cmd.wallet.extraFunds` instead. When Telegram refuses the photo, its
 caption goes as a message, so the address still arrives. The agent's `deposit_address` tool shows
 the same messages in the turn's chat, from the engine's `chat/deposit` push
-([decision 0380](../DECISIONS.md#d0380)), and they count as the turn's answer. It is the one fast
-command that goes as Telegram HTML, drawn from the fixed tags of the agent's chat text
+([decision 0380](../DECISIONS.md#d0380)), and they count as the turn's answer. Its messages go as
+Telegram HTML, drawn from the fixed tags of the agent's chat text
 ([decision 0370](../DECISIONS.md#d0370)), so the address shows as code. The console's chat shows
 the same push as a card per wallet with the same lines: the label in bold and the role, the QR code
 drawn from the same module grid, ink on white in both themes, the address as code with

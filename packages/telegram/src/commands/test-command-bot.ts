@@ -30,6 +30,7 @@ import { createTelegramIngress } from "../ingress/create-telegram-ingress.js";
 import type { OwnerUpdate } from "../ingress/decide-update.js";
 import { assetsWith, cardIntent, swapFacts } from "../testing/card-fixtures.js";
 import { createFakeBotApi, type FakeBotApi, fakeBotToken } from "../testing/fake-bot-api.js";
+import { marksOf } from "../testing/fake-html.js";
 import { ownerId, textUpdate } from "../testing/update-fixtures.js";
 import { createFastCommands, type FastCommands } from "./create-fast-commands.js";
 
@@ -81,6 +82,8 @@ export interface CommandBot {
   receive(update: JsonValue): Promise<void>;
   /** The texts the bot sent to the owner, in order. */
   texts(): readonly string[];
+  /** What each entity of the bot's message at a place marks, as a reader sees it now. */
+  marks(at: number): readonly (readonly [string, string])[];
 }
 
 // The bot's parts around its commands: the fake Bot API, the owner, the cards and their answers.
@@ -167,5 +170,9 @@ export async function startCommandBot(
       await receive(textUpdate({ updateId, from: ownerId, text, ...fixture }));
     },
     texts: () => botApi.sent().map((sent) => sent.text),
+    marks: (at) => {
+      const message = botApi.messages()[at];
+      return message === undefined ? [] : marksOf(message);
+    },
   };
 }

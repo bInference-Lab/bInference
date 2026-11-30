@@ -311,7 +311,7 @@ describe("the owner's fast commands on the engine", () => {
 
   it.each([
     ["/status", "binference 2026.10.0 is running."],
-    ["/limits", `Limits of ${testAgent} in effect now:`],
+    ["/limits", "Limits of main in effect now:"],
     ["/paper", `${String.fromCodePoint(0x1f9ea)} `],
     ["/balance", "No agent wallet holds anything yet."],
     ["/orders", "No active auto orders."],

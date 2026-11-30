@@ -1,9 +1,10 @@
 import { BinferenceError, type Clock, type Logger } from "@binference/core";
 import type { OwnerStore } from "@binference/engine/surfaces";
-import type { MessageLocale, MessageValues } from "@binference/i18n";
+import type { Formatter, MessageLocale, MessageValues } from "@binference/i18n";
 import type { Api } from "grammy";
 import { chooseAgent } from "../commands/agent-commands.js";
 import { type CallContext, callOrSay } from "../commands/command-context.js";
+import { replyRichLines } from "../commands/reply-lines.js";
 import { createOwnerFormatters } from "../format/owner-formatters.js";
 import { type BotCalls, createBotCalls } from "../ingress/bot-calls.js";
 import type { OwnerCalls } from "../ports.js";
@@ -71,17 +72,23 @@ interface Parts {
   readonly options: ChatIntakeOptions;
   readonly bot: BotCalls;
   readonly words: (key: string, values?: MessageValues) => string;
+  /** The owner's formatter, as the owner's language and timezone are now. */
+  readonly formatter: () => Formatter;
   readonly stop: AbortSignal;
 }
 
 function contextOf(parts: Parts, batch: PostBatch): CallContext {
   const { bot, words, stop: signal } = parts;
+  const formatter = parts.formatter();
+  const target = { chatId: batch.chatId };
   return {
     calls: parts.options.calls,
     senderId: batch.senderId,
     signal,
-    say: async (text) => bot.say({ chatId: batch.chatId }, text, { signal }),
+    say: async (text) => bot.say(target, text, { signal }),
+    sayLines: async (lines) => bot.sayRich(target, replyRichLines(lines, formatter), { signal }),
     words,
+    line: (key, values) => ({ pieces: formatter.pieces(key, values) }),
     pickedAgent: async () => (await parts.options.owners.get({ signal }))?.agentId,
   };
 }
@@ -144,11 +151,9 @@ function createPostLine(parts: Parts): PostLine {
   };
 }
 
-function wordsOf(options: ChatIntakeOptions) {
+function formatterOf(options: ChatIntakeOptions): () => Formatter {
   const formatters = createOwnerFormatters();
-  return (key: string, values?: MessageValues): string =>
-    // oxlint-disable-next-line eslint/no-restricted-properties -- the formatter's message method picks i18n text by key; no error message is read
-    formatters(options.display()).message(key, values);
+  return () => formatters(options.display());
 }
 
 /**
@@ -163,10 +168,13 @@ function wordsOf(options: ChatIntakeOptions) {
  */
 export function createChatIntake(options: ChatIntakeOptions): ChatIntake {
   const stopping = new AbortController();
+  const formatter = formatterOf(options);
   const parts: Parts = {
     options,
     bot: createBotCalls(options.api),
-    words: wordsOf(options),
+    // oxlint-disable-next-line eslint/no-restricted-properties -- the formatter's message method picks i18n text by key; no error message is read
+    words: (key, values) => formatter().message(key, values),
+    formatter,
     stop: stopping.signal,
   };
   const line = createPostLine(parts);

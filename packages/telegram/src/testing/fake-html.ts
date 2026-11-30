@@ -160,3 +160,11 @@ export function parseFakeHtml(html: string): Result<FormattedText, string> {
   }
   return ok({ text, entities: entities.toSorted((left, right) => left.offset - right.offset) });
 }
+
+/** Each entity of a message as its type and the text it marks, in order. */
+export function marksOf(message: FormattedText): readonly (readonly [string, string])[] {
+  return message.entities.map(({ type, offset, length }) => [
+    type,
+    message.text.slice(offset, offset + length),
+  ]);
+}
