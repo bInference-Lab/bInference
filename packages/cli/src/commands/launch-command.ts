@@ -98,7 +98,8 @@ async function uploadedPicture(
     bodyBytes: new Uint8Array(bytes),
     signal: AbortSignal.any([signal, AbortSignal.timeout(uploadTimeoutMs)]),
   });
-  const upload = posted.status === 200 ? uploadOf(posted.body) : undefined;
+  // The listener answers 201 with the upload's id (protocol spec, section 2.1).
+  const upload = posted.status === 201 ? uploadOf(posted.body) : undefined;
   return upload === undefined
     ? refused(run, "launch.noUpload", { file })
     : { ok: true, value: upload };

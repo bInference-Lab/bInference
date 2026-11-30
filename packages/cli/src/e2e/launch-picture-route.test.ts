@@ -45,7 +45,8 @@ function routedHttp(): {
         throw new BinferenceError({ code: "http.no_route", message: "No route is in force." });
       }
       sent.push(request);
-      return Promise.resolve({ status: 200, headers: {}, body: '{"upload":"upl_test"}' });
+      // The engine's listener answers an upload 201 with its id (protocol spec, section 2.1).
+      return Promise.resolve({ status: 201, headers: {}, body: '{"upload":"upl_test"}' });
     },
   };
   const outbound: OutboundSwitch = {
@@ -102,6 +103,8 @@ it(
     });
     await runCli(host);
     expect(host.stderr()).not.toContain("http.no_route");
+    // The engine took the picture, so the command never answers that it did not.
+    expect(host.stdout()).not.toContain("cli.bad_value");
     const posted = parts.sent.map((request) => [request.method, new URL(request.url).hostname]);
     expect(posted).toStrictEqual([["POST", "127.0.0.1"]]);
   },
