@@ -72,6 +72,13 @@ export type LimitLine = SettingLine | GasReserveLine;
 
 type LimitValue = LimitChanges[LimitField];
 
+// A wait of whole minutes reads in minutes: "10 minutes", not "600 seconds".
+function timeText(unit: "seconds" | "days", count: number, formatter: Formatter): string {
+  return unit === "seconds" && count >= 60 && count % 60 === 0
+    ? formatter.message("limit.minutes", { count: count / 60 })
+    : formatter.message(`limit.${unit}`, { count });
+}
+
 function valueText(entry: LimitUnitOf, value: NonNullable<LimitValue>, display: LimitDisplay) {
   const { formatter } = display;
   if (typeof value === "bigint") {
@@ -82,7 +89,7 @@ function valueText(entry: LimitUnitOf, value: NonNullable<LimitValue>, display: 
     return value.length === 0 ? formatter.message(empty) : value.join(", ");
   }
   if (entry.unit === "seconds" || entry.unit === "days") {
-    return formatter.message(`limit.${entry.unit}`, { count: value });
+    return timeText(entry.unit, value, formatter);
   }
   return isBps(value) ? formatter.percent(value) : String(value);
 }

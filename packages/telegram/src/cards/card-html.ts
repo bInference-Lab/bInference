@@ -1,8 +1,9 @@
 import { type Card, type CardClosing, type CardLine, receiptLine } from "@binference/engine";
 import type { ReceiptAfter } from "@binference/engine/surfaces";
 import { type CardDisplay, cardLinePieces } from "@binference/i18n";
-import type { RichBlock, RichLine, RichMark } from "@binference/rich-text";
-import { pieceRuns, withMark } from "../format/piece-runs.js";
+import type { RichBlock, RichLine } from "@binference/rich-text";
+import { type LineLook, lookedLine } from "../format/looked-line.js";
+import { pieceRuns } from "../format/piece-runs.js";
 import { richHtmlOf } from "../format/rich-html.js";
 
 export type { CardDisplay } from "@binference/i18n";
@@ -32,23 +33,21 @@ const headerKeys: ReadonlySet<string> = new Set(["card.header", "card.header.don
 // The lines a card writes in italics: the agent's own words and when the card expires.
 const asideKeys: ReadonlySet<string> = new Set(["card.reason", "card.expiry"]);
 const textBlock: RichBlock = { kind: "text" };
-// Every quoted line shares one block number, so quoted lines in a row show in one quote.
-const quoteBlock: RichBlock = { kind: "quote", block: 1 };
-const bold: RichMark = { kind: "bold" };
-const italic: RichMark = { kind: "italic" };
 
-// One card line as Telegram shows it, drawn from its pieces: the header in bold, a warning, a
-// token that arrives as another or what becomes public in a quote, the agent's words and the
-// expiry in italics, and every other line as it is.
+// How a card line shows: the header in bold, a warning, a token that arrives as another or what
+// becomes public in a quote, the agent's words and the expiry in italics, every other line plain.
+function lookOf(key: string): LineLook | undefined {
+  if (headerKeys.has(key)) {
+    return "heading";
+  }
+  if (key.startsWith("card.warn.") || quotedKeys.has(key)) {
+    return "quote";
+  }
+  return asideKeys.has(key) ? "note" : undefined;
+}
+
 function cardLineOf(line: CardLine, display: CardDisplay): RichLine {
-  const runs = pieceRuns(cardLinePieces(line, display), display.formatter);
-  if (headerKeys.has(line.key)) {
-    return { block: textBlock, runs: withMark(runs, bold) };
-  }
-  if (line.key.startsWith("card.warn.") || quotedKeys.has(line.key)) {
-    return { block: quoteBlock, runs };
-  }
-  return { block: textBlock, runs: asideKeys.has(line.key) ? withMark(runs, italic) : runs };
+  return lookedLine(cardLinePieces(line, display), display.formatter, lookOf(line.key));
 }
 
 /**

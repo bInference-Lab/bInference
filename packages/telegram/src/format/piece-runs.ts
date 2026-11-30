@@ -52,14 +52,20 @@ function linkRun(piece: ValuePiece, formatter: Formatter): RichRun | undefined {
   };
 }
 
+/** How a line's values show beside its words: in bold, such as a limit's amount. */
+export interface RunOptions {
+  readonly valueMark?: RichMark;
+}
+
 // A value is never read as markup: it shows as its text, in `code` when it is a full address, or
-// as a link when it is a page to open.
-function valueRun(piece: ValuePiece, formatter: Formatter): RichRun {
+// as a link when it is a page to open; else with the line's value mark, if it has one.
+function valueRun(piece: ValuePiece, formatter: Formatter, options: RunOptions): RichRun {
   const isCode = typeOf(piece) === "text" && codeArguments.has(piece.name);
+  const plain = options.valueMark === undefined ? [] : [options.valueMark];
   return (
     linkRun(piece, formatter) ?? {
       text: piece.text,
-      marks: isCode ? [codeMark] : [],
+      marks: isCode ? [codeMark] : plain,
     }
   );
 }
@@ -90,7 +96,11 @@ function inCode(run: RichRun): RichRun {
  * link labelled with the page's host when it is an `https:` or `http:` address. A shortened
  * account or hash stays plain. Every value of a plain message's pieces is text.
  */
-export function pieceRuns(pieces: readonly RunPiece[], formatter: Formatter): readonly RichRun[] {
+export function pieceRuns(
+  pieces: readonly RunPiece[],
+  formatter: Formatter,
+  options: RunOptions = {},
+): readonly RichRun[] {
   const tokens = tokensOf(pieces);
   const ticks = tokens.filter((token) => token.kind === "tick").length;
   const paired = ticks - (ticks % 2);
@@ -105,7 +115,9 @@ export function pieceRuns(pieces: readonly RunPiece[], formatter: Formatter): re
       continue;
     }
     const run =
-      token.kind === "words" ? { text: token.text, marks: [] } : valueRun(token, formatter);
+      token.kind === "words"
+        ? { text: token.text, marks: [] }
+        : valueRun(token, formatter, options);
     // Each tick before this one that pairs opened or closed `code`: an odd count is inside it.
     runs.push(Math.min(seen, paired) % 2 === 1 ? inCode(run) : run);
   }

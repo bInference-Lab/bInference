@@ -98,7 +98,7 @@ function balancePartLines(on: PartDisplay, part: WalletPart<BalanceView>): reado
   });
   const named = holdings.slice(0, topHoldings).map((balance) => holdingLine(on.display, balance));
   const rest = more > 0 ? [on.context.line("cmd.balance.more", { count: more })] : [];
-  return [{ ...heading, isHeading: true }, ...[...named, ...rest].map(indented), blankLine];
+  return [{ ...heading, look: "heading" }, ...[...named, ...rest].map(indented), blankLine];
 }
 
 // The live total and the paper total, each on its own line and never added together.

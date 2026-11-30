@@ -406,7 +406,7 @@ describe("the limits screen", () => {
         .getAllByRole("cell", { name: "Per-trade cap" })
         .map((cell) => cell.nextSibling?.textContent),
     ).toStrictEqual(["$50.00", "$100.00"]);
-    expect(screen.getByText("60 seconds")).toBeDefined();
+    expect(screen.getByText("1 minute")).toBeDefined();
     expect(screen.getByText("every token that passes the risk check")).toBeDefined();
     expect(screen.getByText(/^Looser limits that apply at/u)).toBeDefined();
   });

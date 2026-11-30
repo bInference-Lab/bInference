@@ -58,7 +58,7 @@ async function everyCard(context: CommandContext): Promise<readonly AgentCards[]
 function cardBlock(card: PnlCardView, display: CardDisplay): Block {
   return card.lines.map((line) => ({
     pieces: cardLinePieces(line, display),
-    isHeading: headerKeys.has(line.key),
+    ...(headerKeys.has(line.key) ? { look: "heading" as const } : {}),
   }));
 }
 

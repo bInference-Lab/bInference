@@ -49,7 +49,7 @@ describe("an agent's limits as people read them", () => {
       "Per-trade cap: $250.00",
       "Slippage limit on verified tokens: 0.50%",
       "How long a trade card waits: 1 second",
-      "How long other cards wait: 600 seconds",
+      "How long other cards wait: 10 minutes",
       "How long an auto order lasts: 30 days",
     ]);
   });

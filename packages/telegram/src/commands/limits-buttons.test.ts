@@ -22,12 +22,18 @@ const limits = {
   slippageRegistryBps: bpsSchema.parse(50),
   slippageOtherBps: bpsSchema.parse(1),
 } as unknown as LimitsView;
+const warn = String.fromCodePoint(0x26a0, 0xfe0f);
 // Looser limits that wait a day, and the cancel under `/limits` bound to that moment.
 const pending = { changes: { perTradeUsdMicros: 500_000_000n }, effectiveAt: 86_400_000 };
 const cancelLimits = `bnf1:p:L:${agent}:1ffuo0`;
 
 function halve(code: "p" | "d" | "v" | "o", of: string = agent): string {
   return `bnf1:t:h:${code}:${of}`;
+}
+
+// Every button's data, row by row.
+function dataOf(buttons: readonly (readonly { readonly data?: string }[])[] | undefined) {
+  return buttons?.map((row) => row.map((button) => button.data));
 }
 
 /** How a test's engine answers: its limits at the start, and a refusal of every `limit/set`. */
@@ -78,9 +84,11 @@ describe("the /limits buttons", () => {
   it("show a button for each cap and slippage limit above zero", async () => {
     const { bot } = await shownLimits();
     expect(bot.botApi.messages()[0]?.buttons).toStrictEqual([
-      [{ text: "Halve the per-trade cap", data: halve("p") }],
-      [{ text: "Halve the slippage limit on verified tokens", data: halve("v") }],
-      [{ text: "Halve the slippage limit on other tokens", data: halve("o") }],
+      [
+        { text: "½ Per trade", data: halve("p") },
+        { text: "½ Slippage, verified", data: halve("v") },
+      ],
+      [{ text: "½ Slippage, other", data: halve("o") }],
     ]);
   });
 
@@ -97,8 +105,8 @@ describe("the /limits buttons", () => {
       "Per-trade cap is $25.00 now.",
     ]);
     const [message] = bot.botApi.messages();
-    expect(message?.text.split("\n")[1]).toBe("Per-trade cap: $25.00");
-    expect(message?.buttons).toHaveLength(3);
+    expect(message?.text.split("\n").slice(2, 4)).toStrictEqual(["Trades", "Per trade: $25.00"]);
+    expect(dataOf(message?.buttons)).toStrictEqual([[halve("p"), halve("v")], [halve("o")]]);
   });
 
   it("halve the limit of the agent the reply names, not the one the chat talks to now", async () => {
@@ -117,36 +125,58 @@ describe("the /limits buttons", () => {
     ]);
   });
 
-  it("keep the bold heading, the command in code and the cancel of looser limits after a halving", async () => {
+  it("keep the bold heading, the change that waits and its cancel after a halving", async () => {
     const { bot, press } = await shownLimits({ start: { ...limits, pending } });
     await press(halve("o"));
     const [message] = bot.botApi.messages();
-    expect(bot.marks(0)).toStrictEqual([
-      ["bold", `Limits of ${agent} in effect now:`],
-      ["code", "binference limit cancel"],
+    expect(message?.text.split("\n").slice(-5)).toStrictEqual([
+      `${warn} Looser limits from Jan 2, 1970, 00:00:00`,
+      "Per-trade cap: $100.00 → $500.00",
+      "Not you? Tap Cancel looser limits, or run binference limit cancel on the machine.",
+      "",
+      "½ halves that limit at once. Nothing here loosens a limit.",
     ]);
-    expect(message?.buttons.map(([button]) => button)).toStrictEqual([
-      { text: "Cancel looser limits", data: cancelLimits, style: "danger" },
-      { text: "Halve the per-trade cap", data: halve("p") },
-      { text: "Halve the slippage limit on verified tokens", data: halve("v") },
+    expect(bot.marks(0).slice(0, 2)).toStrictEqual([
+      ["bold", `Limits of ${agent}`],
+      ["bold", "Trades"],
+    ]);
+    expect(bot.marks(0).slice(-3)).toStrictEqual([
+      [
+        "blockquote",
+        "Not you? Tap Cancel looser limits, or run binference limit cancel on the machine.",
+      ],
+      ["code", "binference limit cancel"],
+      ["italic", "½ halves that limit at once. Nothing here loosens a limit."],
+    ]);
+    expect(dataOf(message?.buttons)).toStrictEqual([[cancelLimits], [halve("p"), halve("v")]]);
+  });
+
+  it("show a list that waits by what it adds and drops", async () => {
+    const venues = { venues: ["kyberswap", "flap"] };
+    const adds = {
+      changes: { venues: ["kyberswap", "flap", "fourmeme"] },
+      effectiveAt: 86_400_000,
+    };
+    const swaps = { changes: { venues: ["kyberswap", "relay"] }, effectiveAt: 86_400_000 };
+    const added = await shownLimits({ start: { ...limits, ...venues, pending: adds } });
+    const swapped = await shownLimits({ start: { ...limits, ...venues, pending: swaps } });
+    expect([added.bot.texts()[0], swapped.bot.texts()[0]]).toStrictEqual([
+      expect.stringContaining("\nVenues it may use: adds fourmeme\n"),
+      expect.stringContaining("\nVenues it may use: adds relay, drops flap\n"),
     ]);
   });
 
   it("cancel the looser limits that wait, then show the limits again without them", async () => {
     const { bot, keeper, press } = await shownLimits({ start: { ...limits, pending } });
-    expect(bot.texts()[0]).toContain("These looser limits apply at");
+    expect(bot.texts()[0]).toContain("Looser limits from");
     await press(cancelLimits);
     expect(keeper.cancels).toStrictEqual([{ agent }]);
     const [message] = bot.botApi.messages();
-    expect(message?.text).not.toContain("These looser limits apply at");
+    expect(message?.text).not.toContain("Looser limits from");
     expect(message?.text.split("\n").at(-1)).toBe(
-      "Each Halve button halves its limit at once; a second tap halves it again. Nothing here loosens a limit.",
+      "½ halves that limit at once. Nothing here loosens a limit.",
     );
-    expect(message?.buttons.map(([button]) => button?.data)).toStrictEqual([
-      halve("p"),
-      halve("v"),
-      halve("o"),
-    ]);
+    expect(dataOf(message?.buttons)).toStrictEqual([[halve("p"), halve("v")], [halve("o")]]);
   });
 
   it("cancel nothing when other looser limits wait than the ones the reply showed", async () => {
@@ -168,23 +198,16 @@ describe("the /limits buttons", () => {
     bot.botApi.failNext("editMessageText", unparsed);
     await press(halve("p"));
     const [message] = bot.botApi.messages();
-    expect(message?.text.split("\n")[1]).toBe("Per-trade cap: $50.00");
+    expect(message?.text.split("\n")[3]).toBe("Per trade: $50.00");
     expect(message?.entities).toStrictEqual([]);
-    expect(message?.buttons.map(([button]) => button?.data)).toStrictEqual([
-      halve("p"),
-      halve("v"),
-      halve("o"),
-    ]);
+    expect(dataOf(message?.buttons)).toStrictEqual([[halve("p"), halve("v")], [halve("o")]]);
   });
 
   it("halve a rate down to zero, rounding down, and then take its button away", async () => {
     const { bot, keeper, press } = await shownLimits();
     await press(halve("o"));
     expect(keeper.sets).toStrictEqual([{ slippageOtherBps: 0 }]);
-    expect(bot.botApi.messages()[0]?.buttons.map(([button]) => button?.data)).toStrictEqual([
-      halve("p"),
-      halve("v"),
-    ]);
+    expect(dataOf(bot.botApi.messages()[0]?.buttons)).toStrictEqual([[halve("p"), halve("v")]]);
   });
 
   it("say a limit at zero is at its lowest, and set nothing", async () => {

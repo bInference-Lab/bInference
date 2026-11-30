@@ -67,7 +67,9 @@ Rules for this package:
   and any other message goes on to the agent's chat. A reply that holds a heading, a command in
   backticks or an address goes through `sayLines` (decision 0475): lines of `ReplyLine`s, a
   message's pieces from `formatter.pieces` or `cardLinePieces`, which `src/commands/reply-lines.ts`
-  draws through `piece-runs.ts`, a heading in bold, as HTML from `rich-html.ts` split by
+  draws through `src/format/looked-line.ts` as a card's lines are drawn, each by its look: a
+  heading in bold, a line whose values stand out in bold (`/limits`' amounts), a quote, a note in
+  italics, as HTML from `rich-html.ts` split by
   `split-rich-lines.ts`, the last message carrying the buttons; a message Telegram cannot parse
   goes again as plain text, and a press's edit of such a reply goes through `editLines`. An error
   reply goes so too (`sayRefusal`). Every other reply goes as plain text, with no parse mode,

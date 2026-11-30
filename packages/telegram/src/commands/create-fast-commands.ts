@@ -183,7 +183,7 @@ function contextOf(parts: Parts, asker: Asker): CommandContext {
     // oxlint-disable-next-line eslint/no-restricted-properties -- the formatter's message method picks i18n text by key; no error message is read
     words: (key: string, values?: MessageValues) => formatter.message(key, values),
     line: (key, values) => ({ pieces: formatter.pieces(key, values) }),
-    heading: (key, values) => ({ pieces: formatter.pieces(key, values), isHeading: true }),
+    heading: (key, values) => ({ pieces: formatter.pieces(key, values), look: "heading" }),
     senderId,
     args: asker.args ?? "",
     pickedAgent: async () => (await owners.get({ signal }))?.agentId,

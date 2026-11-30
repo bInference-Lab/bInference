@@ -543,30 +543,45 @@ describe("the fast commands' replies", () => {
     await bot.send("/limits");
     expect(bot.texts()).toStrictEqual([
       [
-        "Limits of main in effect now:",
-        "Per-trade cap: $100.00",
-        "How long an auto order lasts: 30 days",
+        "Limits of main",
         "",
-        "These looser limits apply at Oct 11, 2026, 09:30:00. Not you? Tap Cancel looser limits below, or run binference limit cancel on the machine.",
-        "Per-trade cap: $500.00",
+        "Trades",
+        "Per trade: $100.00",
         "",
-        "Each Halve button halves its limit at once; a second tap halves it again. Nothing here loosens a limit.",
+        "Auto orders",
+        "Orders last 30 days",
+        "",
+        `${String.fromCodePoint(0x26a0, 0xfe0f)} Looser limits from Oct 11, 2026, 09:30:00`,
+        "Per-trade cap: $100.00 → $500.00",
+        "Not you? Tap Cancel looser limits, or run binference limit cancel on the machine.",
+        "",
+        "½ halves that limit at once. Nothing here loosens a limit.",
       ].join("\n"),
     ]);
     expect(bot.marks(0)).toStrictEqual([
-      ["bold", "Limits of main in effect now:"],
+      ["bold", "Limits of main"],
+      ["bold", "Trades"],
+      ["bold", "$100.00"],
+      ["bold", "Auto orders"],
+      ["bold", "30 days"],
+      ["bold", `${String.fromCodePoint(0x26a0, 0xfe0f)} Looser limits from Oct 11, 2026, 09:30:00`],
+      [
+        "blockquote",
+        "Not you? Tap Cancel looser limits, or run binference limit cancel on the machine.",
+      ],
       ["code", "binference limit cancel"],
+      ["italic", "½ halves that limit at once. Nothing here loosens a limit."],
     ]);
     expect(bot.botApi.messages()[0]?.buttons).toStrictEqual([
       [{ text: "Cancel looser limits", data: `bnf1:p:L:${agent}:mv3mgvk0`, style: "danger" }],
-      [{ text: "Halve the per-trade cap", data: `bnf1:t:h:p:${agent}` }],
+      [{ text: "½ Per trade", data: `bnf1:t:h:p:${agent}` }],
     ]);
   });
 
   it("names the agent of /limits by its id when the engine does not list the agents", async () => {
     const bot = await startCommandBot(servedWithout("agent/list"));
     await bot.send("/limits");
-    expect(bot.marks(0)[0]).toStrictEqual(["bold", `Limits of ${agent} in effect now:`]);
+    expect(bot.marks(0)[0]).toStrictEqual(["bold", `Limits of ${agent}`]);
   });
 
   it("says the language binference uses, with a button for each language named in itself", async () => {

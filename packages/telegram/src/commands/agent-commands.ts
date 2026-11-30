@@ -15,8 +15,8 @@ import {
   type CommandContext,
   type PressContext,
 } from "./command-context.js";
+import { limitsReply } from "./limits-reply.js";
 import { cancelButton } from "./press-buttons.js";
-import { blankLine, type ReplyLine } from "./reply-lines.js";
 
 type AgentStatus = ResultOf<"engine/status">["agents"][number];
 
@@ -59,13 +59,6 @@ export async function runPaper(context: CommandContext): Promise<void> {
   }
 }
 
-function limitsText(context: CommandContext, changes: LimitChanges): readonly ReplyLine[] {
-  const display = { formatter: context.formatter, chains: context.chains };
-  return limitLines(changes, display).map(({ name, value }) =>
-    context.line("cmd.limits.item", { name, value }),
-  );
-}
-
 const halves: { readonly [L in HalvableLimit]: (limits: LimitsView) => LimitChanges } = {
   perTradeUsdMicros: (limits) => ({ perTradeUsdMicros: limits.perTradeUsdMicros / 2n }),
   rollingDayUsdMicros: (limits) => ({ rollingDayUsdMicros: limits.rollingDayUsdMicros / 2n }),
@@ -83,7 +76,7 @@ function isAboveZero(limits: LimitsView, limit: HalvableLimit): boolean {
 }
 
 // The red button that cancels the looser limits that wait, bound to the moment they take effect
-// (decision 0474), above a button for each limit to halve; each names the agent the reply shows.
+// (decision 0474), above the buttons that halve each limit; each names the agent the reply shows.
 function buttonsOf(context: CommandContext, limits: LimitsView): ButtonRows {
   const { agent, pending } = limits;
   const label = context.words("telegram.notice.cancelLimits");
@@ -96,39 +89,18 @@ function buttonsOf(context: CommandContext, limits: LimitsView): ButtonRows {
         );
   const halving = halvableLimits
     .filter((limit) => isAboveZero(limits, limit))
-    .map((limit) => [
-      {
-        text: context.words("cmd.limits.halve", { limit }),
-        data: commandCallbackData({ kind: "halve", limit, agent }),
-      },
-    ]);
-  return [...(cancel === undefined ? [] : [[cancel]]), ...halving];
+    .map((limit) => ({
+      text: context.words("cmd.limits.halve", { limit }),
+      data: commandCallbackData({ kind: "halve", limit, agent }),
+    }));
+  // Two halving buttons a row, so their short labels sit side by side.
+  const pairs = halving.flatMap((button, at) => (at % 2 === 0 ? [halving.slice(at, at + 2)] : []));
+  return [...(cancel === undefined ? [] : [[cancel]]), ...pairs];
 }
 
 // The agent's name, as `/status` names it; its id when the engine does not list the agents.
 async function agentNameOf(context: CommandContext, limits: LimitsView): Promise<string> {
   return (await agentNames(context)).get(limits.agent) ?? limits.agent;
-}
-
-function limitsReply(
-  context: CommandContext,
-  limits: LimitsView,
-  agentName: string,
-): readonly ReplyLine[] {
-  const { pending } = limits;
-  const waiting =
-    pending === undefined
-      ? []
-      : [
-          blankLine,
-          context.line("cmd.limits.pendingHeading", {
-            when: context.formatter.dateTime(pending.effectiveAt),
-          }),
-          ...limitsText(context, pending.changes),
-        ];
-  const heading = context.heading("cmd.limits.heading", { agent: agentName });
-  const lines = [heading, ...limitsText(context, limits), ...waiting];
-  return [...lines, blankLine, context.line("cmd.limits.tapToHalve")];
 }
 
 /**

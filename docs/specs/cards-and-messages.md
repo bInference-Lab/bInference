@@ -141,8 +141,8 @@ names the keys and fixes the wording.
   answered and the notice's buttons go ([decision 0474](../DECISIONS.md#d0474)).
 - The same buttons sit under fast-command replies ([section 5](#section-5)): `bnf1:g:<command>`
   under `/status`, `/balance`, `/positions` and `/orders` opens a view they relate to, and
-  `/status` and `/limits` carry `bnf1:p:r:<address>` and `bnf1:p:l:<agent>` while a change waits;
-  a press acts as on a notice ([decision 0475](../DECISIONS.md#d0475)).
+  `/status` and `/limits` carry `bnf1:p:R:<address>` and `bnf1:p:L:<agent>:<at>` while a change
+  waits; a press acts as on a notice ([decision 0475](../DECISIONS.md#d0475)).
 - The engine checks that the presser is the owner's numeric Telegram id, writes the decision
   durably, then answers `answerCallbackQuery`.
 - First answer wins: the other surfaces' buttons are removed, and every copy becomes the receipt.
@@ -1238,9 +1238,15 @@ heading in bold. The headings are
 `cmd.balance.wallet`; an error reply goes the same way. A command such as `/positions` stays plain
 in the words, so Telegram keeps it tappable. A reply Telegram cannot parse goes again as plain
 text. `/status` sets the engine, safety, the agents and health apart with a blank line, `/balance`
-each wallet and the totals, `/limits` the limits in effect, the looser ones that wait, and how its
-buttons work. `/limits` names its agent by name, as `/status` does, and by its id only when
-`agent/list` cannot be read. `/status`'s health line, `cmd.status.unhealthy`, names only the
+each wallet and the totals. `/limits` names its agent in bold, by name as `/status` does and by
+its id only when `agent/list` cannot be read, then sets its limits in five parts under bold
+headings: trades (per trade, 24 hours, slippage, price impact and tax, lowest liquidity), venues
+and tokens, cards (how long they wait, when they quote again), auto orders (how long they last,
+copy trade caps), and the model and gas (model budget, gas reserve). Each amount, rate and time
+is in bold; a list stays plain; a wait of whole minutes reads in minutes. Looser limits that wait
+follow under "⚠️ Looser limits from {when}", each as it changes: a value as "$10.00 → $50.00", a
+list by what it adds and drops ("Venues it may use: adds fourmeme"), then what to do about them in
+a quote, and last a note in italics on the halving buttons. `/status`'s health line, `cmd.status.unhealthy`, names only the
 counts above zero: "1 needs a look" alone, "2 signals failing" alone, "1 signal failing, 2 need a
 look" when both.
 
@@ -1345,7 +1351,8 @@ After them, each mode's staking and its bridges in transit, from `portfolio/get`
 `{validator}` on Lista is "Lista" / 「Lista」.
 
 A `/limits` button halves the per-trade cap, the 24-hour cap, or the slippage limit on verified or
-other tokens, rounding down: "Halve the per-trade cap" / 「单笔上限减半」. Half is always stricter,
+other tokens, rounding down, two buttons a row: "½ Per trade", "½ 24-hour cap", "½ Slippage,
+verified", "½ Slippage, other" / 「½ 每笔交易上限」「½ 24 小时上限」「½ 已验证代币滑点」「½ 其他代币滑点」. Half is always stricter,
 so it applies at once through `limit/set` and is announced like any limit change
 ([decision 0111](../DECISIONS.md#d0111)); a second tap halves it again, and a limit at zero has no
 button. Nothing in Telegram loosens a limit.
