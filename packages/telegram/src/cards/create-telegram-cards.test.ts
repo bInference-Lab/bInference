@@ -65,11 +65,13 @@ const display = () => ({ locale: "en", timeZone: "UTC" }) as const;
 const ref = "q3Zr_x9-AbCdEfGh";
 const nextRef = "Zz9_Yy8-XxWwVvUu";
 const icons = { done: String.fromCodePoint(0x2705), refused: String.fromCodePoint(0x274c) };
+// The swap card's header, from its icons' code points: tests carry no emojis.
+const headerText = `${String.fromCodePoint(0x1f7e1)} Confirm swap · main · ${String.fromCodePoint(0x1f534)} Live`;
 const confirmData = `bnf1:c:y:${ref}`;
 const buttons = [
   [
-    { text: `${icons.done} Confirm`, data: confirmData },
-    { text: `${icons.refused} Cancel`, data: `bnf1:c:n:${ref}` },
+    { text: `${icons.done} Confirm`, data: confirmData, style: "success" },
+    { text: `${icons.refused} Cancel`, data: `bnf1:c:n:${ref}`, style: "danger" },
   ],
 ];
 
@@ -139,7 +141,7 @@ async function pressCard(context: Context, data: string, from = ownerId): Promis
 }
 
 describe("the Telegram cards", () => {
-  it("show a card in the owner's chat with Confirm and Cancel, and keep the copy", async () => {
+  it("show a card in the owner's chat with a green Confirm and a red Cancel, and keep the copy", async () => {
     const context = await setUp();
     context.engine.open(ref);
     const shown = await context.cards.show(showing(), live);
@@ -147,9 +149,11 @@ describe("the Telegram cards", () => {
     const copy = { ref, intent: cardIntent, cardVersion: 1, chatId: ownerId, messageId: 1001 };
     expect(shown).toStrictEqual({ ok: true, value: { ...copy, sentAtMs } });
     const kept = { ...copy, sentAtMs };
+    const header = { type: "bold", offset: 0, length: headerText.length };
     expect(context.botApi.messages()).toMatchObject([
-      { chatId: ownerId, messageId: 1001, threadId: 4, entities: [], buttons },
+      { chatId: ownerId, messageId: 1001, threadId: 4, buttons },
     ]);
+    expect(context.botApi.messages()[0]?.entities[0]).toStrictEqual(header);
     expect(context.botApi.messages()[0]?.text.split("\n")[1]).toBe(
       "Sell 0.5 BNB → at least 312.4 USDT",
     );
@@ -163,7 +167,10 @@ describe("the Telegram cards", () => {
     const context = await setUp();
     await context.cards.show(showing(pepeBuyFacts, ref, assetsWith({ symbol: "<b>" })), live);
     const [message] = context.botApi.messages();
-    expect(message?.entities).toStrictEqual([]);
+    // The header alone is bold.
+    expect(message?.entities.filter((entity) => entity.type === "bold")).toMatchObject([
+      { offset: 0, length: message?.text.indexOf("\n") },
+    ]);
     expect(message?.text).toContain("at least 1,000,000 <b> (0x6982…1933)");
   });
 
@@ -191,7 +198,9 @@ describe("the Telegram cards", () => {
     const context = await setUp();
     await context.cards.show(showing(), live);
     const offered = await context.cards.offerCancel(showing(), live);
-    const cancelOnly = [[{ text: `${icons.refused} Cancel`, data: `bnf1:c:n:${ref}` }]];
+    const cancelOnly = [
+      [{ text: `${icons.refused} Cancel`, data: `bnf1:c:n:${ref}`, style: "danger" }],
+    ];
     expect(context.botApi.messages().map((message) => message.buttons)).toStrictEqual([
       buttons,
       cancelOnly,
@@ -504,6 +513,25 @@ describe("the Telegram cards", () => {
     expect(context.botApi.calls().map((call) => call.method)).toStrictEqual([
       "sendMessage",
       "sendMessage",
+    ]);
+  });
+
+  it("send a card and its receipt again as plain text when Telegram cannot parse their HTML", async () => {
+    const context = await setUp();
+    const unparsed = { status: 400, description: "Bad Request: can't parse entities: at 3" };
+    context.botApi.failNext("sendMessage", unparsed);
+    await context.cards.show(showing(), live);
+    const [card] = context.botApi.messages();
+    expect(card).toMatchObject({ entities: [], buttons });
+    expect(card?.text.split("\n")[0]).toBe(headerText);
+    context.botApi.failNext("editMessageText", unparsed);
+    const explorerLink = `https://bscscan.com/tx/0x${"ab".repeat(32)}`;
+    const answeredBy = { surface: "console", by: "dev_1" } as const;
+    const closing = { outcome: "confirmed", answeredBy, atMs: cardExpiresAtMs - 20_000 } as const;
+    const outcome = { kind: "landed", tx: { explorerLink } } as const;
+    await context.cards.settle({ ref, closing, live: { outcome, assets: {} } }, live);
+    expect(context.botApi.messages()).toMatchObject([
+      { text: `${icons.done} Done on chain · View on bscscan.com (${explorerLink})`, entities: [] },
     ]);
   });
 });

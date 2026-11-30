@@ -1887,6 +1887,10 @@
     "0472": {
       "status": "Accepted",
       "sha256": "219f111e801ec972b9bee433f2e433011a82005b761fcddf74fdff912153d9a5"
+    },
+    "0473": {
+      "status": "Accepted",
+      "sha256": "dd1b5d0318562d3e9f01cc13d3f1811edc9d38be859ac2fb246b50d9be2c0c13"
     }
   }
 }

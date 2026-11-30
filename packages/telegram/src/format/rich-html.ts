@@ -6,7 +6,7 @@ import {
   type RichMark,
   type RichRun,
 } from "@binference/rich-text";
-import { escapeHtml } from "./escape-html.js";
+import { escapeHtml, escapeHtmlAttribute } from "./escape-html.js";
 
 // The only tags the agent's text ever shows in, each with its fixed opening and closing.
 const simpleTags = {
@@ -18,7 +18,9 @@ const simpleTags = {
 } as const satisfies Record<string, readonly [string, string]>;
 
 function openTag(mark: RichMark): string {
-  return mark.kind === "link" ? `<a href="${escapeHtml(mark.href)}">` : simpleTags[mark.kind][0];
+  return mark.kind === "link"
+    ? `<a href="${escapeHtmlAttribute(mark.href)}">`
+    : simpleTags[mark.kind][0];
 }
 
 function closeTag(mark: RichMark): string {

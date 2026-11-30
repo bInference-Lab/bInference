@@ -1,6 +1,7 @@
 import { accountRefSchema } from "@binference/chain";
 import { bpsSchema } from "@binference/core";
-import { type CardAction, type CardFacts, drawCard } from "@binference/engine";
+import { type CardAction, type CardClosing, type CardFacts, drawCard } from "@binference/engine";
+import type { ReceiptAfter } from "@binference/engine/surfaces";
 import { createFormatter, displayOutsideText } from "@binference/i18n";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -14,7 +15,7 @@ import {
   swapFacts,
   takeProfitAction,
 } from "../testing/card-fixtures.js";
-import { parseFakeHtml } from "../testing/fake-html.js";
+import { type FakeEntity, parseFakeHtml } from "../testing/fake-html.js";
 import { type CardDisplay, cardHtml, receiptHtml } from "./card-html.js";
 
 // The status icons of spec 4, from their code points: code and tests carry no emojis.
@@ -24,6 +25,7 @@ const icons = {
   refused: String.fromCodePoint(0x274c),
   live: String.fromCodePoint(0x1f534),
   paper: String.fromCodePoint(0x1f9ea),
+  warning: `${String.fromCodePoint(0x26a0)}${String.fromCodePoint(0xfe0f)}`,
 };
 const english = createFormatter({ locale: "en", timeZone: "UTC" });
 const display: CardDisplay = { formatter: english, assets: assetsWith() };
@@ -52,22 +54,50 @@ function actionLineOf(action: CardAction): string {
   return linesOf({ ...swapFacts, action })[1] ?? "";
 }
 
+// The entity Telegram makes over a part of a message's text, at its first place in the text.
+function entityOn(text: string, type: string, part: string): FakeEntity {
+  return { type, offset: text.indexOf(part), length: part.length };
+}
+
+// A closed card's receipt alone, with what followed its confirmation when given.
+function receiptOf(closing: CardClosing, after?: ReceiptAfter): string {
+  return receiptHtml({ closing, after }, display);
+}
+
 describe("a card in Telegram HTML", () => {
-  it("draws the swap card of spec 4 in English, escaped", () => {
+  it("draws the swap card of spec 4 in English: its header bold, the agent's words in italics", () => {
     const html = cardHtml(drawCard(swapFacts), display);
     expect(html).toContain("network ≈ &lt;$0.01");
+    const header = `${icons.waiting} Confirm swap · main · ${icons.live} Live`;
+    const reason = 'Agent says: "Taking profit as you asked at $625"';
+    const text = [
+      header,
+      "Sell 0.5 BNB → at least 312.4 USDT",
+      "Route: KyberSwap: PancakeSwap v3 92.00%, Infinity 8.00% · impact 0.08% · max slippage 0.50%",
+      "Fees: network ≈ <$0.01 · private send",
+      `Check: ${icons.done} you receive 313.95 USDT in the simulation · ${icons.done} USDT verified`,
+      reason,
+      "Expires at 14:32:05",
+    ].join("\n");
     expect(shown(html)).toStrictEqual({
-      text: [
-        `${icons.waiting} Confirm swap · main · ${icons.live} Live`,
-        "Sell 0.5 BNB → at least 312.4 USDT",
-        "Route  KyberSwap: PancakeSwap v3 92.00%, Infinity 8.00% · impact 0.08% · max slippage 0.50%",
-        "Fees   network ≈ <$0.01 · private send",
-        `Check  ${icons.done} simulation: you receive 313.95 USDT · ${icons.done} USDT verified`,
-        'Agent says  "Taking profit as you asked at $625"',
-        "Expires at 14:32:05",
-      ].join("\n"),
-      entities: [],
+      text,
+      entities: [
+        entityOn(text, "bold", header),
+        entityOn(text, "italic", reason),
+        entityOn(text, "italic", "Expires at 14:32:05"),
+      ],
     });
+  });
+
+  it("sets the warnings in a row apart in one quote", () => {
+    const facts: CardFacts = { ...pepeBuyFacts, isPaper: true };
+    const { text, entities } = shown(cardHtml(drawCard(facts), display));
+    const warnings = text.split("\n").filter((line) => line.startsWith(icons.warning));
+    const paper = `${icons.paper} Paper mode: nothing is sent on chain`;
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(entities.filter((entity) => entity.type === "blockquote")).toStrictEqual([
+      entityOn(text, "blockquote", [...warnings, paper].join("\n")),
+    ]);
   });
 
   it("shows a token named <b> as text, never as a tag", () => {
@@ -77,14 +107,14 @@ describe("a card in Telegram HTML", () => {
     });
     expect(html).toContain("&lt;b&gt; (0x6982…1933)");
     const { text, entities } = shown(html);
-    expect(entities).toStrictEqual([]);
+    expect(entities.map((entity) => entity.type)).not.toContain("text_link");
     expect(text).toContain("Sell 0.1 BNB → at least 1,000,000 <b> (0x6982…1933)");
   });
 
   it("follows an unverified token's symbol with its short address everywhere", () => {
     const lines = linesOf(pepeBuyFacts);
     expect(lines).toContain(
-      `Check  ${icons.done} simulation: you receive 1,000,000 PEPE (0x6982…1933) · ${icons.done} PEPE (0x6982…1933) passed the risk checks`,
+      `Check: ${icons.done} you receive 1,000,000 PEPE (0x6982…1933) in the simulation · ${icons.done} PEPE (0x6982…1933) passed the risk checks`,
     );
   });
 
@@ -101,7 +131,7 @@ describe("a card in Telegram HTML", () => {
     const facts = { ...pepeBuyFacts, reason: "x".repeat(201) };
     const lines = linesOf(facts, { ...display, assets });
     expect(lines[1]).toBe(`Sell 0.1 BNB → at least 1,000,000 ${"A".repeat(15)}… (0x6982…1933)`);
-    expect(lines).toContain(`Agent says  "${"x".repeat(199)}…"`);
+    expect(lines).toContain(`Agent says: "${"x".repeat(199)}…"`);
   });
 
   it("shows any outside text as text, made visible and cut, in a card Telegram parses", () => {
@@ -124,7 +154,7 @@ describe("a card in Telegram HTML", () => {
         const { text, entities } = shown(cardHtml(drawCard(facts), { ...display, assets }));
         const timesShown = (length: number): number =>
           text.split(displayOutsideText(outside, length)).length - 1;
-        expect(entities).toStrictEqual([]);
+        expect(entities.map((entity) => entity.type)).not.toContain("text_link");
         expect(timesShown(16)).toBeGreaterThanOrEqual(4);
         expect(timesShown(40)).toBeGreaterThanOrEqual(3);
         expect(timesShown(200)).toBeGreaterThanOrEqual(1);
@@ -259,7 +289,7 @@ describe("a card in Telegram HTML", () => {
     ],
     ["the card timer", { outcome: "expired", atMs: 0 }, `${icons.refused} Expired with no answer`],
   ] as const)("draws the receipt of %s", (_name, closing, receipt) => {
-    expect(shown(receiptHtml(closing, display)).text).toBe(receipt);
+    expect(shown(receiptOf(closing)).text).toBe(receipt);
   });
 
   it("draws the receipt of a paper fill with what it sold and bought", () => {
@@ -269,12 +299,12 @@ describe("a card in Telegram HTML", () => {
       amountIn: { asset: refs.bnb, base: 5n * 10n ** 17n },
       amountOut: { asset: refs.usdt, base: 31_395n * 10n ** 16n },
     };
-    expect(shown(receiptHtml(closing, display, { kind: "paper", fill })).text).toBe(
+    expect(shown(receiptOf(closing, { kind: "paper", fill })).text).toBe(
       `${icons.paper} Paper fill: 0.5 BNB → 313.95 USDT`,
     );
   });
 
-  it("draws how a confirmed live trade or launch ended on chain, its explorer link whole", () => {
+  it("links how a confirmed live trade or launch ended on chain to its explorer page", () => {
     const answeredBy = { surface: "telegram", by: "tg:1" } as const;
     const closing = { outcome: "confirmed", answeredBy, atMs: 0 } as const;
     const explorerLink = `https://bscscan.com/tx/0x${"ab".repeat(32)}`;
@@ -284,19 +314,35 @@ describe("a card in Telegram HTML", () => {
     };
     const token = refs.pepe;
     const receipts = [
-      receiptHtml(closing, display, { kind: "filled", fill, tx: { explorerLink } }),
-      receiptHtml(closing, display, { kind: "launched", token, fill, tx: { explorerLink } }),
-      receiptHtml(closing, display, { kind: "launched", token, tx: { explorerLink } }),
-      receiptHtml(closing, display, { kind: "landed", tx: { explorerLink } }),
-      receiptHtml(closing, display, { kind: "failed", reason: "reverted", tx: { explorerLink } }),
-    ];
-    expect(receipts.map((html) => shown(html).text)).toStrictEqual([
-      `${icons.done} Done: 0.01 BNB → 31,395 PEPE (0x6982…1933) · ${explorerLink}`,
-      `${icons.done} Launched PEPE (0x6982…1933): first buy 0.01 BNB → 31,395 PEPE (0x6982…1933) · ${explorerLink}`,
-      `${icons.done} Launched PEPE (0x6982…1933) · ${explorerLink}`,
-      `${icons.done} Done on chain · ${explorerLink}`,
-      `${icons.refused} Failed on chain: the transaction reverted; only the network fee was spent · ${explorerLink}`,
+      receiptOf(closing, { kind: "filled", fill, tx: { explorerLink } }),
+      receiptOf(closing, { kind: "launched", token, fill, tx: { explorerLink } }),
+      receiptOf(closing, { kind: "launched", token, tx: { explorerLink } }),
+      receiptOf(closing, { kind: "landed", tx: { explorerLink } }),
+      receiptOf(closing, { kind: "failed", reason: "reverted", tx: { explorerLink } }),
+    ].map(shown);
+    const link = "View on bscscan.com";
+    expect(receipts.map(({ text }) => text)).toStrictEqual([
+      `${icons.done} Done: 0.01 BNB → 31,395 PEPE (0x6982…1933) · ${link}`,
+      `${icons.done} Launched PEPE (0x6982…1933): first buy 0.01 BNB → 31,395 PEPE (0x6982…1933) · ${link}`,
+      `${icons.done} Launched PEPE (0x6982…1933) · ${link}`,
+      `${icons.done} Done on chain · ${link}`,
+      `${icons.refused} Failed on chain: the transaction reverted; only the network fee was spent · ${link}`,
     ]);
+    expect(receipts.map(({ entities }) => entities)).toStrictEqual(
+      receipts.map(({ text }) => [{ ...entityOn(text, "text_link", link), url: explorerLink }]),
+    );
+  });
+
+  it("keeps an explorer page that is no web address as its text, never a link", () => {
+    const answeredBy = { surface: "telegram", by: "tg:1" } as const;
+    const closing = { outcome: "confirmed", answeredBy, atMs: 0 } as const;
+    const pages = ["javascript:alert(1)", "bscscan.com/tx/0x01", '<a href="https://x.io">x</a>'];
+    const receipts = pages.map((explorerLink) =>
+      shown(receiptOf(closing, { kind: "landed", tx: { explorerLink } })),
+    );
+    expect(receipts).toStrictEqual(
+      pages.map((page) => ({ text: `${icons.done} Done on chain · ${page}`, entities: [] })),
+    );
   });
 
   it("names what a rescue moved and where, the first five and how many more", () => {
@@ -309,13 +355,16 @@ describe("a card in Telegram HTML", () => {
     const rescue = accountRefSchema.parse("fake:1:0x71D8a1b2c3d4e5f60718293a4b5c6d7e8f901234");
     const bnb = { asset: refs.bnb, base: 5n * 10n ** 17n };
     const usdt = { asset: refs.usdt, base: 12n * 10n ** 18n };
-    const two = receiptHtml(closing, display, { kind: "rescued", moved: [bnb, usdt], rescue, tx });
+    const two = receiptOf(closing, { kind: "rescued", moved: [bnb, usdt], rescue, tx });
     const seven = [bnb, usdt, usdt, usdt, usdt, usdt, usdt] as const;
-    const many = receiptHtml(closing, display, { kind: "rescued", moved: seven, rescue, tx });
+    const many = receiptOf(closing, { kind: "rescued", moved: seven, rescue, tx });
+    const link = "View on scan.example.invalid";
     expect([shown(two).text, shown(many).text]).toStrictEqual([
-      `${icons.done} Moved to your rescue address 0x71D8…1234: 0.5 BNB, 12 USDT · ${tx.explorerLink}`,
-      `${icons.done} Moved to your rescue address 0x71D8…1234: 0.5 BNB, 12 USDT, 12 USDT, 12 USDT, 12 USDT and 2 other tokens · ${tx.explorerLink}`,
+      `${icons.done} Moved to your rescue address 0x71D8…1234: 0.5 BNB, 12 USDT · ${link}`,
+      `${icons.done} Moved to your rescue address 0x71D8…1234: 0.5 BNB, 12 USDT, 12 USDT, 12 USDT, 12 USDT and 2 other tokens · ${link}`,
     ]);
+    // The rescue address shows shortened, so it stays plain: a copy of it is of no use.
+    expect(shown(two).entities.map((entity) => entity.type)).toStrictEqual(["text_link"]);
   });
 
   it("names the transaction by its short hash on a chain with no block explorer", () => {
@@ -327,25 +376,28 @@ describe("a card in Telegram HTML", () => {
       amountOut: { asset: refs.usdt, base: 6n * 10n ** 18n },
     };
     const receipts = [
-      receiptHtml(closing, display, { kind: "landed", tx }),
-      receiptHtml(closing, display, { kind: "filled", fill, tx }),
-      receiptHtml(closing, display, { kind: "failed", reason: "reverted", tx }),
+      receiptOf(closing, { kind: "landed", tx }),
+      receiptOf(closing, { kind: "filled", fill, tx }),
+      receiptOf(closing, { kind: "failed", reason: "reverted", tx }),
     ];
-    expect(receipts.map((html) => shown(html).text)).toStrictEqual([
+    const shownReceipts = receipts.map(shown);
+    expect(shownReceipts.map(({ text }) => text)).toStrictEqual([
       `${icons.done} Done on chain · transaction 0xcdcd…cdcd`,
       `${icons.done} Done: 0.01 BNB → 6 USDT · transaction 0xcdcd…cdcd`,
       `${icons.refused} Failed on chain: the transaction reverted; only the network fee was spent · transaction 0xcdcd…cdcd`,
     ]);
+    // The short hash stays plain: a copy of it is of no use.
+    expect(shownReceipts.map(({ entities }) => entities)).toStrictEqual([[], [], []]);
   });
 
   it("draws a confirmed card that ended without sending, or whose send is not known yet", () => {
     const answeredBy = { surface: "telegram", by: "tg:1" } as const;
     const closing = { outcome: "confirmed", answeredBy, atMs: 0 } as const;
     const receipts = [
-      receiptHtml(closing, display, { kind: "refused", reason: "launch_unread" }),
-      receiptHtml(closing, display, { kind: "unsent" }),
-      receiptHtml(closing, display, { kind: "done" }),
-      receiptHtml(closing, display, { kind: "unknown" }),
+      receiptOf(closing, { kind: "refused", reason: "launch_unread" }),
+      receiptOf(closing, { kind: "unsent" }),
+      receiptOf(closing, { kind: "done" }),
+      receiptOf(closing, { kind: "unknown" }),
     ];
     expect(receipts.map((html) => shown(html).text)).toStrictEqual([
       expect.stringMatching(new RegExp(`^${icons.refused} Not sent: .+`, "u")),
@@ -360,12 +412,12 @@ describe("a card in Telegram HTML", () => {
     const closing = { outcome: "confirmed", answeredBy, atMs: 0 } as const;
     const order = takeProfitAction;
     const receipts = [
-      receiptHtml(closing, display, { kind: "unfrozen", scope: "agent", agent: "<b>main</b>" }),
-      receiptHtml(closing, display, { kind: "unfrozen", scope: "install", agentCount: 2 }),
-      receiptHtml(closing, display, { kind: "orderActive", order, isPaper: false }),
-      receiptHtml(closing, display, { kind: "orderActive", order, isPaper: true }),
-      receiptHtml(closing, display, { kind: "orderUnstarted", why: "expired" }),
-      receiptHtml(closing, display, { kind: "orderUnstarted", why: "cancelled" }),
+      receiptOf(closing, { kind: "unfrozen", scope: "agent", agent: "<b>main</b>" }),
+      receiptOf(closing, { kind: "unfrozen", scope: "install", agentCount: 2 }),
+      receiptOf(closing, { kind: "orderActive", order, isPaper: false }),
+      receiptOf(closing, { kind: "orderActive", order, isPaper: true }),
+      receiptOf(closing, { kind: "orderUnstarted", why: "expired" }),
+      receiptOf(closing, { kind: "orderUnstarted", why: "cancelled" }),
     ];
     const summary = "Take-profit, sell all your PEPE (0x6982…1933) when the price reaches $3.10";
     const until = english.dateTime(order.expiresAtMs);

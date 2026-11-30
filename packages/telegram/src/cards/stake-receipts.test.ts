@@ -39,7 +39,7 @@ describe("the receipt of a staking move a venue refused, in the owner's chat (de
     ],
     [
       "stake_over_ceiling",
-      `this wallet's ceiling caps a stake below this, so nothing was staked; with your owner key, run \`binference ceiling set --wallet ${stakeWalletId} --venues VENUES\` with every venue \`binference ceiling --wallet ${stakeWalletId}\` lists, then stake again, or stake less`,
+      `this wallet's ceiling caps a stake below this, so nothing was staked; with your owner key, run binference ceiling set --wallet ${stakeWalletId} --venues VENUES with every venue binference ceiling --wallet ${stakeWalletId} lists, then stake again, or stake less`,
     ],
     [
       "decode_mismatch",
@@ -68,8 +68,9 @@ describe("the receipt of a staking move a venue refused, in the owner's chat (de
   });
 
   it("turns a landed unstake's card into its receipt, with its explorer link", async () => {
-    await expect(settleTransferCard("en", unstakeFacts, unstakedOutcome)).resolves.toBe(
-      `${done} Unstaked 2 BNB: claim it from Oct 13, 2026, 14:31:05 · https://bscscan.com/tx/${receiptTxHash}`,
-    );
+    await expect(settleTransferCard("en", unstakeFacts, unstakedOutcome)).resolves.toStrictEqual({
+      text: `${done} Unstaked 2 BNB: claim it from Oct 13, 2026, 14:31:05 · View on bscscan.com`,
+      links: [`https://bscscan.com/tx/${receiptTxHash}`],
+    });
   });
 });

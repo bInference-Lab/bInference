@@ -16,7 +16,7 @@ import {
   confirm,
   live,
   liveAgent as agent,
-  messageText,
+  receiptText,
   never,
   newestIntent,
   until,
@@ -90,7 +90,7 @@ async function stakesOne(chat: Chat, validator: AccountRef): Promise<IntentView>
     ),
     expect.stringMatching(/^Yearly rate \d+\.\d{2}%, from its last day of rewards$/u),
     "Unstaking later takes 7 days before you can claim it",
-    'Agent says  "You asked to stake 1 BNB."',
+    'Agent says: "You asked to stake 1 BNB."',
   ]);
   await confirm(machine);
   await expect(until(machine, step.intent, "reconciled")).resolves.toBe("reconciled");
@@ -101,9 +101,9 @@ async function stakesOne(chat: Chat, validator: AccountRef): Promise<IntentView>
   const sent = await fork.client.getTransaction({ hash: hash as Hex });
   expect([sent.to, sent.value]).toStrictEqual([hub.toLowerCase(), bnb]);
   const units = shortOf(receiptUnitsOf(view));
-  expect(messageText(machine, step.card)).toMatch(
+  expect(receiptText(machine, step.card)).toMatch(
     new RegExp(
-      `^${done} Done: 1 BNB → [\\d.]+ \\S+ \\(${units}\\) · https://bscscan\\.com/tx/${hash}$`,
+      `^${done} Done: 1 BNB → [\\d.]+ \\S+ \\(${units}\\) · View on bscscan\\.com \\(https://bscscan\\.com/tx/${hash}\\)$`,
       "u",
     ),
   );

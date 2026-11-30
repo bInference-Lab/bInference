@@ -69,10 +69,26 @@ export async function newestIntent(machine: OwnerChatMachine): Promise<Id<"int">
   return ids.at(-1) ?? never();
 }
 
-/** The text the card's message holds now. */
-export function messageText(machine: OwnerChatMachine, card: FakeMessage): string {
+/**
+ * The receipt a card's message became: its last line, below the header and action line the
+ * receipt keeps, each link followed by its address in brackets.
+ */
+export function receiptLineOf(message: FakeMessage | undefined): string {
+  const text = message?.text ?? "";
+  const start = text.lastIndexOf("\n") + 1;
+  const links = (message?.entities ?? []).filter(
+    (entity) => entity.url !== undefined && entity.offset >= start,
+  );
+  return links.toReversed().reduce((line, link) => {
+    const end = link.offset + link.length - start;
+    return `${line.slice(0, end)} (${link.url ?? ""})${line.slice(end)}`;
+  }, text.slice(start));
+}
+
+/** The receipt the card's message holds now, as {@link receiptLineOf} reads it. */
+export function receiptText(machine: OwnerChatMachine, card: FakeMessage): string {
   const now = machine.botApi.messages().find(({ messageId }) => messageId === card.messageId);
-  return now?.text ?? "";
+  return receiptLineOf(now);
 }
 
 /** The chat a step runs in: the machine, the watch on the agent's turns, and the fork. */

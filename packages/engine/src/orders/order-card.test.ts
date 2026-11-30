@@ -49,7 +49,7 @@ describe("an auto order's card in English", () => {
       `${waiting} Confirm auto order · main · ${paper} Paper`,
       `Approve Stop-loss: sell all your TKN when the price falls to $0.80 · up to 1 fill until ${formatter.dateTime(testNowMs + 2_592_000_000)}`,
       `${paper} Paper mode: nothing is sent on chain`,
-      'Agent says  "Protect the position as you asked"',
+      'Agent says: "Protect the position as you asked"',
       `Expires at ${formatter.time(testNowMs + 600_000)}`,
     ]);
     expect(second).toContain(

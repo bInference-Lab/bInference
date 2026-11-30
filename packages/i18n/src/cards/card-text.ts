@@ -149,17 +149,77 @@ function valueText<T extends ValueType>(value: ValueOf<T>, context: ValueContext
 }
 
 /**
- * One card line as plain text in the owner's language (spec 4, section 3): its message with every
- * value formatted by the one formatter, and every outside text cut and made visible. A surface
- * escapes the whole line for its own markup. Throws `engine.card_asset_unknown` when the line names
- * an asset `display.assets` lacks.
+ * A piece of a card line: the message's own words, or the text one of the line's values fills in,
+ * with the value's type and the argument it fills. A value that is a line of its own shows as that
+ * line's pieces, in its place.
  */
-export function cardLineText(line: CardLineView, display: CardDisplay): string {
-  const values = Object.entries(line.values).map(
-    ([argument, value]: readonly [string, CardValueView]): readonly [string, string | number] => [
+export type CardLinePiece =
+  | { readonly kind: "words"; readonly text: string }
+  | {
+      readonly kind: "value";
+      readonly name: string;
+      readonly type: ValueType;
+      readonly text: string;
+    };
+
+/** A value as it fills in its argument, and the pieces it shows as. */
+interface WrittenValue {
+  readonly filled: string | number;
+  readonly pieces: readonly CardLinePiece[];
+}
+
+function joined(pieces: readonly CardLinePiece[]): string {
+  return pieces.map((piece) => piece.text).join("");
+}
+
+function writtenValue(value: CardValueView, context: ValueContext): WrittenValue {
+  if (value.type === "line") {
+    const pieces = cardLinePieces(value.line, context.display);
+    return { filled: joined(pieces), pieces };
+  }
+  const filled = valueText(value, context);
+  const piece: CardLinePiece = {
+    kind: "value",
+    name: context.argument,
+    type: value.type,
+    text: String(filled),
+  };
+  return { filled, pieces: [piece] };
+}
+
+/**
+ * One card line in the owner's language as its pieces (spec 4, section 3): the message's words
+ * apart from every value, each formatted by the one formatter, and every outside text cut and made
+ * visible, so a surface marks up what a value shows without reading its text as markup. Throws
+ * `engine.card_asset_unknown` when the line names an asset `display.assets` lacks.
+ */
+export function cardLinePieces(line: CardLineView, display: CardDisplay): readonly CardLinePiece[] {
+  const written = Object.entries(line.values).map(
+    ([argument, value]: readonly [string, CardValueView]): readonly [string, WrittenValue] => [
       argument,
-      valueText(value, { display, argument }),
+      writtenValue(value, { display, argument }),
     ],
   );
-  return say(display.formatter, line.key, Object.fromEntries(values));
+  const byName = new Map(written);
+  const filled = written.map(([argument, value]): readonly [string, string | number] => [
+    argument,
+    value.filled,
+  ]);
+  return display.formatter
+    .pieces(line.key, Object.fromEntries(filled))
+    .flatMap((piece) =>
+      piece.kind === "words"
+        ? [piece]
+        : (byName.get(piece.name)?.pieces ?? [{ ...piece, type: "text" }]),
+    );
+}
+
+/**
+ * One card line as plain text in the owner's language (spec 4, section 3): the text of its
+ * pieces, every value formatted by the one formatter and every outside text cut and made visible.
+ * A surface escapes the whole line for its own markup. Throws `engine.card_asset_unknown` when the
+ * line names an asset `display.assets` lacks.
+ */
+export function cardLineText(line: CardLineView, display: CardDisplay): string {
+  return joined(cardLinePieces(line, display));
 }

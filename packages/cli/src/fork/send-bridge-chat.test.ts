@@ -28,7 +28,7 @@ import {
   confirm,
   live,
   liveAgent as agent,
-  messageText,
+  receiptText,
   never,
   type Step,
   until,
@@ -231,7 +231,7 @@ async function delivered(chat: Chat, step: Step, turn: number): Promise<string> 
   await expect(until(machine, step.intent, "reconciled")).resolves.toBe("reconciled");
   await chat.turns.turnsEnded(turn);
   await machine.bot.idle();
-  return messageText(machine, step.card);
+  return receiptText(machine, step.card);
 }
 
 // "send 20 USDT to alice.bnb": the card names the name and the address it points to, the send
@@ -252,8 +252,11 @@ async function sendsByName(chat: Chat): Promise<void> {
   await machine.bot.idle();
   const after = await heldOn(fork, { address: alice, token: usdt });
   expect(after.token - before.token).toBe(20n * 10n ** 18n);
-  expect(messageText(machine, step.card)).toMatch(
-    new RegExp(`^${done} Done on chain · https://bscscan\\.com/tx/0x[0-9a-f]{64}$`, "u"),
+  expect(receiptText(machine, step.card)).toMatch(
+    new RegExp(
+      `^${done} Done on chain · View on bscscan\\.com \\(https://bscscan\\.com/tx/0x[0-9a-f]{64}\\)$`,
+      "u",
+    ),
   );
 }
 
@@ -316,7 +319,7 @@ async function bridgesToSolana(chat: Chat): Promise<void> {
   const receipt = await delivered(chat, step, 6);
   expect(receipt).toMatch(
     new RegExp(
-      `^${done} Delivered on Solana: my Solana address \\(${solanaPerson}\\) received [\\d.]+ USDC · https://explorer\\.solana\\.com/tx/${fill}$`,
+      `^${done} Delivered on Solana: my Solana address \\(${solanaPerson}\\) received [\\d.]+ USDC · View on explorer\\.solana\\.com \\(https://explorer\\.solana\\.com/tx/${fill}\\)$`,
       "u",
     ),
   );

@@ -24,8 +24,9 @@ Rules for this package:
   in their family's canonical form (`canonicalAsset` of `@binference/chain`): a request's assets
   and the token lists take it where they enter, and the facts read a stored list in it.
 - A card is data: each line a key of `cardKeys` with typed values, never English text. Every key
-  has an English and Chinese message, and each surface renders the lines as `cardLineText`
-  (`src/surfaces/card-text.ts`) writes them in plain text, escaping them for its own markup.
+  has an English and Chinese message, and each surface renders the lines as `cardLineText` of
+  `@binference/i18n` writes them in plain text, escaping them for its own markup; Telegram draws
+  them from `cardLinePieces`, the same text with its values apart (decision 0473).
 - The confirmation step (`src/confirmations/`) picks the trigger an answer or the card timer is,
   and writes only through the `ConfirmationStore`, under the row version it read; the state machine
   decides each move.

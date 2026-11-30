@@ -40,7 +40,7 @@ describe("send, revoke and bridge cards in the owner's chat, in Chinese", () => 
       "Solana 地址没有校验码：请逐字核对",
       "从你的跨链钱包 Bridge 发起",
       `${warning} USDT 在 Solana 以另一种代币 USDC 到账`,
-      "Agent 说明  “Moving profits to my Solana wallet”",
+      "Agent 说明：“Moving profits to my Solana wallet”",
       expiry,
     ]);
   });
@@ -53,7 +53,7 @@ describe("send, revoke and bridge cards in the owner's chat, in Chinese", () => 
       `${payee} 在 Base 至少收到 19.97 USDT`,
       "跨链费用 0.03 USDT · 通过 Across",
       "binference 会读取 Base 确认到账，延迟时会通知你",
-      "Agent 说明  “Rescue the profits to Base”",
+      "Agent 说明：“Rescue the profits to Base”",
       expiry,
     ]);
   });
@@ -66,7 +66,7 @@ describe("send, revoke and bridge cards in the owner's chat, in Chinese", () => 
       "alice.bnb 是智能账户钱包",
       `${warning} 你从未向此地址转账`,
       `${warning} 此地址的反向记录指向 bob.bnb，而不是 alice.bnb`,
-      "Agent 说明  “Paying Alice as you asked”",
+      "Agent 说明：“Paying Alice as you asked”",
       expiry,
     ]);
   });
@@ -114,12 +114,12 @@ describe("a bridge card's receipts in the owner's chat, in Chinese", () => {
     [
       "on its way, with the deposit's link",
       bridgeOutcomes.sent,
-      `${done} 已从 BNB Smart Chain 发出 · 约 2 分钟后在 Solana 到账 · https://bscscan.com/tx/${receiptTxHash}`,
+      `${done} 已从 BNB Smart Chain 发出 · 约 2 分钟后在 Solana 到账 · 在 bscscan.com 查看`,
     ],
     [
       "delivered, with the fill's link on the destination",
       bridgeOutcomes.delivered,
-      `${done} 已在 Solana 到账：Cold wallet（${base58Recipient}） 收到 19.95 USDC · https://solscan.io/tx/${solanaSignature}`,
+      `${done} 已在 Solana 到账：Cold wallet（${base58Recipient}） 收到 19.95 USDC · 在 solscan.io 查看`,
     ],
     [
       "paid back, with the refund's hash on a chain with no explorer",
@@ -128,7 +128,19 @@ describe("a bridge card's receipts in the owner's chat, in Chinese", () => {
     ],
   ])("turns the card into its receipt %s", async (_name, outcome, text) => {
     const receipt = await settleTransferCard("zh", solanaBridgeFacts, outcome);
-    expect(receipt).toBe(text);
-    expect(receipt.length).toBeLessThanOrEqual(maxMessageLength);
+    expect(receipt.text).toBe(text);
+    expect(receipt.text.length).toBeLessThanOrEqual(maxMessageLength);
+  });
+
+  it("links each receipt to its transaction's page on its chain's explorer", async () => {
+    const receipts = await Promise.all(
+      [bridgeOutcomes.sent, bridgeOutcomes.delivered].map(async (outcome) =>
+        settleTransferCard("zh", solanaBridgeFacts, outcome),
+      ),
+    );
+    expect(receipts.map((receipt) => receipt.links)).toStrictEqual([
+      [`https://bscscan.com/tx/${receiptTxHash}`],
+      [`https://solscan.io/tx/${solanaSignature}`],
+    ]);
   });
 });

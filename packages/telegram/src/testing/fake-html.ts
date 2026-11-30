@@ -63,7 +63,8 @@ function refusal(reason: string, at: number): Result<never, string> {
   return err(`Bad Request: can't parse entities: ${reason} at offset ${String(at)}`);
 }
 
-function decodeEntity(match: RegExpExecArray): string | undefined {
+// An entity's text from its match's groups: its name, or its decimal or hexadecimal code point.
+function decodeEntity(match: readonly (string | undefined)[]): string | undefined {
   const [, name, decimal, hex] = match;
   if (name !== undefined) {
     return namedEntities[name];
@@ -79,8 +80,8 @@ function openedTag(name: string, tag: RegExpExecArray, offset: number): OpenTag 
     return { name, offset };
   }
   const url = href.replaceAll(
-    /&(lt|gt|quot|amp);/g,
-    (_whole, entity: string) => namedEntities[entity] ?? "",
+    /&(?:([a-z]+)|#(\d{1,7})|#x([\da-fA-F]{1,6}));/g,
+    (...groups: readonly (string | undefined)[]) => decodeEntity(groups) ?? "",
   );
   return { name, offset, url };
 }

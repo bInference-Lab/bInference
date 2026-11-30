@@ -8,8 +8,8 @@ import { startCommandBot, waitingSwap } from "./test-command-bot.js";
 const ref = waitingSwap.callbackRef;
 const icons = { confirm: String.fromCodePoint(0x2705), cancel: String.fromCodePoint(0x274c) };
 const both = [
-  { text: `${icons.confirm} Confirm`, data: `bnf1:c:y:${ref}` },
-  { text: `${icons.cancel} Cancel`, data: `bnf1:c:n:${ref}` },
+  { text: `${icons.confirm} Confirm`, data: `bnf1:c:y:${ref}`, style: "success" },
+  { text: `${icons.cancel} Cancel`, data: `bnf1:c:n:${ref}`, style: "danger" },
 ];
 const waitingText =
   "The rescue card waits for your tap. Check the rescue address on it, then tap Confirm.";
@@ -82,7 +82,7 @@ describe("the cancel from Telegram", () => {
       "1 action waits for your confirmation. Tap Cancel on it to stop it.",
     );
     expect(bot.botApi.messages()[1]?.buttons).toStrictEqual([
-      [{ text: `${icons.cancel} Cancel`, data: `bnf1:c:n:${ref}` }],
+      [{ text: `${icons.cancel} Cancel`, data: `bnf1:c:n:${ref}`, style: "danger" }],
     ]);
   });
 

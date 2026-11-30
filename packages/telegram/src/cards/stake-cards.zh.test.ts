@@ -21,7 +21,7 @@ const live = String.fromCodePoint(0x1f534);
 const header = (kind: string) => `${waiting} 确认${kind} · main · ${live} 实盘`;
 const validator = "Legend（0x71C7…976F）";
 const longValidator = "A validator whose moniker is fa…（0x71C7…976F）";
-const reason = "Agent 说明  “Earn on idle BNB”";
+const reason = "Agent 说明：“Earn on idle BNB”";
 const expiry = "过期时间 14:32:05";
 
 // Telegram's most characters in the answer to a press (Bot API `answerCallbackQuery`).

@@ -151,10 +151,10 @@ describe("drawing a card", () => {
     expect(rendered(swap)).toStrictEqual([
       `${icons.waiting} Confirm swap · main · ${icons.live} Live`,
       "Sell 0.5 BNB → at least 312.4 USDT",
-      "Route  KyberSwap: PancakeSwap v3 92%, Infinity 8% · impact 0.08% · max slippage 0.50%",
-      "Fees   network ≈ <$0.01 · private send",
-      `Check  ${icons.done} simulation: you receive 313.95 USDT · ${icons.done} USDT verified`,
-      'Agent says  "Taking profit as you asked at $625"',
+      "Route: KyberSwap: PancakeSwap v3 92%, Infinity 8% · impact 0.08% · max slippage 0.50%",
+      "Fees: network ≈ <$0.01 · private send",
+      `Check: ${icons.done} you receive 313.95 USDT in the simulation · ${icons.done} USDT verified`,
+      'Agent says: "Taking profit as you asked at $625"',
       "Expires at 14:32:05",
     ]);
   });
@@ -174,8 +174,8 @@ describe("drawing a card", () => {
     const plain = { ...flagged, fees: { networkFeeUsdMicros: 30_000n, isPrivateSend: false } };
     expect(rendered(plain)).toStrictEqual(
       expect.arrayContaining([
-        "Fees   network ≈ $0.03",
-        `Check  ${icons.done} simulation: you receive 1 PEPE · ${icons.done} PEPE passed the risk checks`,
+        "Fees: network ≈ $0.03",
+        `Check: ${icons.done} you receive 1 PEPE in the simulation · ${icons.done} PEPE passed the risk checks`,
       ]),
     );
   });

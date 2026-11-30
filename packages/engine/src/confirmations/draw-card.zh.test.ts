@@ -120,10 +120,10 @@ describe("drawing a card in Chinese", () => {
     expect(lines).toStrictEqual([
       `${icons.waiting} 确认兑换 · main · ${icons.live} 实盘`,
       "卖出 0.5 BNB → 至少收到 312.4 USDT",
-      "路由  KyberSwap: PancakeSwap v3 92%, Infinity 8% · 价格影响 0.08% · 滑点上限 0.50%",
-      "费用  网络费约 <$0.01 · 私密发送",
-      `检查  ${icons.done} 模拟：你将收到 313.95 USDT · ${icons.done} USDT 已验证`,
-      "Agent 说明  “Taking profit as you asked at $625”",
+      "路由：KyberSwap: PancakeSwap v3 92%, Infinity 8% · 价格影响 0.08% · 滑点上限 0.50%",
+      "费用：网络费约 <$0.01 · 私密发送",
+      `检查：${icons.done} 模拟中你将收到 313.95 USDT · ${icons.done} USDT 已验证`,
+      "Agent 说明：“Taking profit as you asked at $625”",
       "过期时间 14:32:05",
     ]);
   });

@@ -3,6 +3,9 @@ import { z } from "zod";
 
 // The inline keyboards of the synthetic Bot API, checked as Telegram checks them.
 
+/** The colours Telegram gives a button: red, green or blue. */
+type ButtonStyle = "danger" | "success" | "primary";
+
 /** One inline button of a message: its label, and its callback data or Mini App URL. */
 export interface FakeButton {
   readonly text: string;
@@ -10,6 +13,8 @@ export interface FakeButton {
   readonly data?: string;
   /** The HTTPS URL of the Mini App the button opens. */
   readonly webApp?: string;
+  /** The button's colour, when the call set one. */
+  readonly style?: ButtonStyle;
 }
 
 /** A message's inline keyboard, row by row. */
@@ -21,16 +26,19 @@ export interface Markup {
     readonly text: string;
     readonly callback_data?: string | undefined;
     readonly web_app?: { readonly url: string } | undefined;
+    readonly style?: ButtonStyle | undefined;
   }[])[];
 }
 
 const maxDataBytes = 64;
 const encoder = new TextEncoder();
 
+// Telegram refuses any other style than its three.
 const buttonSchema = z.looseObject({
   text: z.string().min(1),
   callback_data: z.string().optional(),
   web_app: z.looseObject({ url: z.string() }).optional(),
+  style: z.enum(["danger", "success", "primary"]).optional(),
 });
 /** Parses a call's `reply_markup`. */
 export const markupSchema: z.ZodType<Markup | undefined> = z
@@ -59,6 +67,7 @@ export function keyboardOf(markup: Markup | undefined, chatId: number): Result<K
       text: button.text,
       ...(button.callback_data === undefined ? {} : { data: button.callback_data }),
       ...(button.web_app === undefined ? {} : { webApp: button.web_app.url }),
+      ...(button.style === undefined ? {} : { style: button.style }),
     })),
   );
   const problem = rows

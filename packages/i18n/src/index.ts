@@ -1,7 +1,7 @@
 export { amountValue, assetValue } from "./cards/asset-values.js";
 export { stakeLines, transitLine } from "./cards/held-elsewhere-lines.js";
-export { assetText, cardLineText } from "./cards/card-text.js";
-export type { CardDisplay } from "./cards/card-text.js";
+export { assetText, cardLinePieces, cardLineText } from "./cards/card-text.js";
+export type { CardDisplay, CardLinePiece } from "./cards/card-text.js";
 export { addressPartOf, shortAddress } from "./cards/short-address.js";
 export { reasonText } from "./cards/reason-text.js";
 export { reasonNamesOf, type ReasonNames, unsentReceiptText } from "./cards/unsent-receipt-text.js";
@@ -27,6 +27,7 @@ export { wallClockOf } from "./format/wall-clock.js";
 export type { WallClock } from "./format/wall-clock.js";
 export type { DecimalText } from "./format/decimal-text.js";
 export type { MessageValues } from "./format/format-message.js";
+export type { MessagePiece } from "./format/message-pieces.js";
 export { messageLocales } from "./locales.js";
 export type { MessageLocale } from "./locales.js";
 export { messages } from "./messages.js";

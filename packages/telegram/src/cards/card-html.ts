@@ -1,28 +1,87 @@
-import { type Card, type CardClosing, receiptLine } from "@binference/engine";
+import { type Card, type CardClosing, type CardLine, receiptLine } from "@binference/engine";
 import type { ReceiptAfter } from "@binference/engine/surfaces";
-import { type CardDisplay, cardLineText } from "@binference/i18n";
-import { escapeHtml } from "../format/escape-html.js";
+import { type CardDisplay, cardLinePieces } from "@binference/i18n";
+import type { RichBlock, RichLine, RichMark, RichRun } from "@binference/rich-text";
+import { pieceRuns } from "../format/piece-runs.js";
+import { richHtmlOf } from "../format/rich-html.js";
 
 export type { CardDisplay } from "@binference/i18n";
 
-/**
- * A card version as Telegram HTML, one line per card line (spec 4, section 3). Each line is
- * filled in as plain text, then escaped whole: a token named `<b>` shows as `<b>`, never as bold.
- * Throws `engine.card_asset_unknown` when the card names an asset `display.assets` lacks.
- */
-export function cardHtml(card: Card, display: CardDisplay): string {
-  return card.lines.map((line) => escapeHtml(cardLineText(line, display))).join("\n");
+/** A closed card's receipt: how it closed, and what followed. */
+export interface CardReceipt {
+  readonly closing: CardClosing;
+  /**
+   * What followed a confirmation: a paper fill, or how the live intent ended on chain. Its assets
+   * must be in the display's assets.
+   */
+  readonly after?: ReceiptAfter | undefined;
+}
+
+// The lines a card sets apart as a quote beside its warnings: what arrives as another token and
+// what becomes public for good.
+const quotedKeys: ReadonlySet<string> = new Set([
+  "card.bridge.otherToken",
+  "card.identity.public",
+  "card.launch.pinned",
+  "card.launch.startPublishes",
+]);
+// The lines a card writes in italics: the agent's own words and when the card expires.
+const asideKeys: ReadonlySet<string> = new Set(["card.reason", "card.expiry"]);
+const textBlock: RichBlock = { kind: "text" };
+// Every quoted line shares one block number, so quoted lines in a row show in one quote.
+const quoteBlock: RichBlock = { kind: "quote", block: 1 };
+const bold: RichMark = { kind: "bold" };
+const italic: RichMark = { kind: "italic" };
+
+// Telegram shows no `code` inside bold or italics, so a run in `code` keeps that mark alone.
+function styled(runs: readonly RichRun[], mark: RichMark): readonly RichRun[] {
+  return runs.map((run) =>
+    run.marks.some((each) => each.kind === "code")
+      ? run
+      : { text: run.text, marks: [mark, ...run.marks] },
+  );
+}
+
+// One card line as Telegram shows it, drawn from its pieces: the header in bold, a warning, a
+// token that arrives as another or what becomes public in a quote, the agent's words and the
+// expiry in italics, and every other line as it is.
+function cardLineOf(line: CardLine, display: CardDisplay): RichLine {
+  const runs = pieceRuns(cardLinePieces(line, display), display.formatter);
+  if (line.key === "card.header") {
+    return { block: textBlock, runs: styled(runs, bold) };
+  }
+  if (line.key.startsWith("card.warn.") || quotedKeys.has(line.key)) {
+    return { block: quoteBlock, runs };
+  }
+  return { block: textBlock, runs: asideKeys.has(line.key) ? styled(runs, italic) : runs };
 }
 
 /**
- * The receipt a card becomes when it closes (spec 4, section 3.5), as Telegram HTML. A confirmed
- * intent passes what followed, a paper fill or how the live intent ended on chain, whose assets
- * must be in `display.assets`.
+ * A card version's lines for Telegram, one per card line (spec 4, section 3). Throws
+ * `engine.card_asset_unknown` when the card names an asset `display.assets` lacks.
  */
-export function receiptHtml(
-  closing: CardClosing,
-  display: CardDisplay,
-  after?: ReceiptAfter,
-): string {
-  return escapeHtml(cardLineText(receiptLine(closing, after), display));
+export function cardLines(card: Card, display: CardDisplay): readonly RichLine[] {
+  return card.lines.map((line) => cardLineOf(line, display));
+}
+
+/**
+ * A card version as Telegram HTML from the fixed tags of `rich-html.ts`: every value is escaped
+ * as text, so a token named `<b>` shows as `<b>`, never as bold.
+ */
+export function cardHtml(card: Card, display: CardDisplay): string {
+  return richHtmlOf(cardLines(card, display));
+}
+
+/**
+ * The line a card becomes when it closes (spec 4, section 3.5), its explorer page a link. Every
+ * asset what followed names must be in `display.assets`.
+ */
+export function receiptLines(receipt: CardReceipt, display: CardDisplay): readonly RichLine[] {
+  const line = receiptLine(receipt.closing, receipt.after);
+  return [{ block: textBlock, runs: pieceRuns(cardLinePieces(line, display), display.formatter) }];
+}
+
+/** A card's receipt as Telegram HTML, as {@link receiptLines} draws it. */
+export function receiptHtml(receipt: CardReceipt, display: CardDisplay): string {
+  return richHtmlOf(receiptLines(receipt, display));
 }

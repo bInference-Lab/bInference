@@ -380,7 +380,7 @@ describe("terminal chat", () => {
     expect(chat.rows().slice(-5)).toStrictEqual([
       "",
       `${waiting} Confirm swap · main · ${paper} Paper`,
-      'Agent says  "You asked for it."',
+      'Agent says: "You asked for it."',
       `${waiting} Confirm swap · main · ${paper} Paper · 60 seconds left · Ctrl+Y Confirm · Ctrl+N Cancel`,
       "› ",
     ]);

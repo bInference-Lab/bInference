@@ -38,16 +38,22 @@ Rules for this package:
   commands' `cmd.*`, and the card, receipt and reason messages the engine's card lines name. Cards follow the owner's language;
   ingress replies follow it too, or else the language of the sender's Telegram app. The owner's
   language and timezone are read for each message, so a change in config.json5 applies at once.
-- Messages go out in Telegram's HTML only as `src/cards/card-html.ts` builds them: each card line
-  is filled in as plain text by the engine's `cardLineText`, where every value from outside (token
-  symbols and names, the agent's reason, venue and client names) goes through `displayOutsideText`
-  of `@binference/i18n`, and then escaped whole with `escapeHtml`.
-  Never build HTML from a value. The one other source of HTML is the agent's chat text (decision
-  0370): `src/format/rich-html.ts` writes it from the fixed tags of `RichMark` and `RichBlock`
-  (`b`, `i`, `s`, `code`, `tg-spoiler`, `pre` with a letters-and-digits `language-` class, `a` with an `http:`
-  or `https:` address, `blockquote`) around text it escapes itself. The Markdown reader,
-  `@binference/rich-text`, which the console and terminal chat share, makes runs and lines, never
-  HTML; a tag the model writes stays text.
+- Telegram's HTML comes only from `src/format/rich-html.ts`, which writes lines of `RichRun`s from
+  the fixed tags of `RichMark` and `RichBlock` (`b`, `i`, `s`, `code`, `tg-spoiler`, `pre` with a
+  letters-and-digits `language-` class, `a` with an `http:` or `https:` address, `blockquote`)
+  around text it escapes itself. Never build HTML from a value. A card's and a receipt's lines come
+  from `src/cards/card-html.ts` (decision 0473): each card line is written by `cardLinePieces` of
+  `@binference/i18n` as its message's words and its values apart, every value from outside (token
+  symbols and names, the agent's reason, venue and client names) through `displayOutsideText`;
+  `src/format/piece-runs.ts` turns the pieces into runs, backtick-paired words into `code`, the
+  full addresses of `address` and `recipient` into `code` (a shortened account or hash stays
+  plain), and a receipt's `explorerLink` into a link labelled with its host only when it is a web
+  address, its `href` escaped for the attribute, never markup from a value's text.
+  The header is bold, the warnings a quote, the agent's reason and the expiry in italics. A card or
+  receipt Telegram cannot parse goes again as its plain text. Card buttons carry their
+  style, Confirm `success` and Cancel `danger`. The agent's chat text (decision 0370) is read by
+  `@binference/rich-text`, which the console and terminal chat share and which makes runs and
+  lines, never HTML; a tag the model writes stays text.
 - A fast command (`src/commands/`) runs the engine's operations only through the `OwnerCalls`
   port, never a store or a model: the engine runs each for the owner's numeric Telegram id, as the
   owner on Telegram. A command is a message the owner typed: an edit or a forward runs nothing,

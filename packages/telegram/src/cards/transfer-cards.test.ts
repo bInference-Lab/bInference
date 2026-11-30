@@ -42,7 +42,7 @@ describe("send, revoke and bridge cards in the owner's chat, in English", () => 
       "A Solana address has no checksum: check every character",
       "From your bridge wallet Bridge",
       `${warning} USDT arrives on Solana as USDC, a different token`,
-      'Agent says  "Moving profits to my Solana wallet"',
+      'Agent says: "Moving profits to my Solana wallet"',
       expiry,
     ]);
   });
@@ -55,7 +55,7 @@ describe("send, revoke and bridge cards in the owner's chat, in English", () => 
       `${payee} receives at least 19.97 USDT on Base`,
       "Bridge fees 0.03 USDT · through Across",
       "binference reads Base to see it arrive, and tells you if it is late",
-      'Agent says  "Rescue the profits to Base"',
+      'Agent says: "Rescue the profits to Base"',
       expiry,
     ]);
   });
@@ -68,7 +68,7 @@ describe("send, revoke and bridge cards in the owner's chat, in English", () => 
       "alice.bnb is a smart-account wallet",
       `${warning} You have never sent to this address`,
       `${warning} This address's reverse record names bob.bnb, not alice.bnb`,
-      'Agent says  "Paying Alice as you asked"',
+      'Agent says: "Paying Alice as you asked"',
       expiry,
     ]);
   });
@@ -116,12 +116,12 @@ describe("a bridge card's receipts in the owner's chat, in English", () => {
     [
       "on its way, with the deposit's link",
       bridgeOutcomes.sent,
-      `${done} Left BNB Smart Chain · arrives on Solana in about 2 min · https://bscscan.com/tx/${receiptTxHash}`,
+      `${done} Left BNB Smart Chain · arrives on Solana in about 2 min · View on bscscan.com`,
     ],
     [
       "delivered, with the fill's link on the destination",
       bridgeOutcomes.delivered,
-      `${done} Delivered on Solana: Cold wallet (${base58Recipient}) received 19.95 USDC · https://solscan.io/tx/${solanaSignature}`,
+      `${done} Delivered on Solana: Cold wallet (${base58Recipient}) received 19.95 USDC · View on solscan.io`,
     ],
     [
       "paid back, with the refund's hash on a chain with no explorer",
@@ -130,7 +130,20 @@ describe("a bridge card's receipts in the owner's chat, in English", () => {
     ],
   ])("turns the card into its receipt %s", async (_name, outcome, text) => {
     const receipt = await settleTransferCard("en", solanaBridgeFacts, outcome);
-    expect(receipt).toBe(text);
-    expect(receipt.length).toBeLessThanOrEqual(maxMessageLength);
+    expect(receipt.text).toBe(text);
+    expect(receipt.text.length).toBeLessThanOrEqual(maxMessageLength);
+  });
+
+  it("links each receipt to its transaction's page on its chain's explorer", async () => {
+    const receipts = await Promise.all(
+      [bridgeOutcomes.sent, bridgeOutcomes.delivered, bridgeOutcomes.refunded].map(
+        async (outcome) => settleTransferCard("en", solanaBridgeFacts, outcome),
+      ),
+    );
+    expect(receipts.map((receipt) => receipt.links)).toStrictEqual([
+      [`https://bscscan.com/tx/${receiptTxHash}`],
+      [`https://solscan.io/tx/${solanaSignature}`],
+      [],
+    ]);
   });
 });

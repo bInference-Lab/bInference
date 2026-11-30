@@ -177,24 +177,40 @@ describe.each(skeletonCompositions)(
 
         await telegram.idle();
         const ref = await callbackRefOf(full, intent);
+        const header = `${icons.waiting} Confirm swap · main · ${icons.paper} Paper`;
+        const action = "Sell 0.01 FAKE → at least 19,900,000,000 TKN";
+        const paperMode = `${icons.paper} Paper mode: nothing is sent on chain`;
+        const reason = 'Agent says: "The owner asked to swap 0.01 BNB to USDT"';
+        const expiry = "Expires at 08:01:00";
+        const text = [
+          header,
+          action,
+          "Route: fake-swap: fake-swap 100.00% · impact 0.10% · max slippage 0.50%",
+          `Check: ${icons.done} you receive 20,000,000,000 TKN in the simulation · ${icons.done} TKN verified`,
+          paperMode,
+          reason,
+          expiry,
+        ].join("\n");
+        const entity = (type: string, part: string) => ({
+          type,
+          offset: text.indexOf(part),
+          length: part.length,
+        });
         expect(botApi.messages()).toStrictEqual([
           {
             chatId: ownerId,
             messageId: 1001,
-            text: [
-              `${icons.waiting} Confirm swap · main · ${icons.paper} Paper`,
-              "Sell 0.01 FAKE → at least 19,900,000,000 TKN",
-              "Route  fake-swap: fake-swap 100.00% · impact 0.10% · max slippage 0.50%",
-              `Check  ${icons.done} simulation: you receive 20,000,000,000 TKN · ${icons.done} TKN verified`,
-              `${icons.paper} Paper mode: nothing is sent on chain`,
-              'Agent says  "The owner asked to swap 0.01 BNB to USDT"',
-              "Expires at 08:01:00",
-            ].join("\n"),
-            entities: [],
+            text,
+            entities: [
+              entity("bold", header),
+              entity("blockquote", paperMode),
+              entity("italic", reason),
+              entity("italic", expiry),
+            ],
             buttons: [
               [
-                { text: `${icons.done} Confirm`, data: `bnf1:c:y:${ref}` },
-                { text: `${icons.refused} Cancel`, data: `bnf1:c:n:${ref}` },
+                { text: `${icons.done} Confirm`, data: `bnf1:c:y:${ref}`, style: "success" },
+                { text: `${icons.refused} Cancel`, data: `bnf1:c:n:${ref}`, style: "danger" },
               ],
             ],
           },

@@ -1,6 +1,7 @@
 import { accountRefSchema } from "@binference/chain";
 import { bpsSchema } from "@binference/core";
-import { type CardAction, drawCard } from "@binference/engine";
+import { type CardAction, type CardClosing, drawCard } from "@binference/engine";
+import type { ReceiptAfter } from "@binference/engine/surfaces";
 import { createFormatter } from "@binference/i18n";
 import { describe, expect, it } from "vitest";
 import {
@@ -32,15 +33,20 @@ function textOf(html: string): string {
   return parsed.ok ? parsed.value.text : parsed.error;
 }
 
+// A closed card's receipt alone, with what followed its confirmation when given.
+function receiptOf(closing: CardClosing, after?: ReceiptAfter): string {
+  return receiptHtml({ closing, after }, display);
+}
+
 describe("a card in Telegram HTML, in Chinese", () => {
   it("draws the swap card of spec 4 in Chinese", () => {
     expect(textOf(cardHtml(drawCard(swapFacts), display)).split("\n")).toStrictEqual([
       `${icons.waiting} 确认兑换 · main · ${icons.live} 实盘`,
       "卖出 0.5 BNB → 至少收到 312.4 USDT",
-      "路由  KyberSwap：PancakeSwap v3 92.00%，Infinity 8.00% · 价格影响 0.08% · 滑点上限 0.50%",
-      "费用  网络费约 <$0.01 · 私密发送",
-      `检查  ${icons.done} 模拟：你将收到 313.95 USDT · ${icons.done} USDT 已验证`,
-      "Agent 说明  “Taking profit as you asked at $625”",
+      "路由：KyberSwap：PancakeSwap v3 92.00%，Infinity 8.00% · 价格影响 0.08% · 滑点上限 0.50%",
+      "费用：网络费约 <$0.01 · 私密发送",
+      `检查：${icons.done} 模拟中你将收到 313.95 USDT · ${icons.done} USDT 已验证`,
+      "Agent 说明：“Taking profit as you asked at $625”",
       "过期时间 14:32:05",
     ]);
   });
@@ -104,20 +110,21 @@ describe("a card in Telegram HTML, in Chinese", () => {
   it("draws the receipts in Chinese", () => {
     const answeredBy = { surface: "telegram", by: "tg:1" } as const;
     const confirmed = { outcome: "confirmed", answeredBy, atMs: cardExpiresAtMs } as const;
-    expect(textOf(receiptHtml(confirmed, display))).toBe(
+    expect(textOf(receiptOf(confirmed))).toBe(
       `${icons.done} 已于 14:32:05 在 Telegram 确认 · 发送中`,
     );
-    expect(textOf(receiptHtml({ outcome: "expired", atMs: 0 }, display))).toBe(
+    expect(textOf(receiptOf({ outcome: "expired", atMs: 0 }))).toBe(
       `${icons.refused} 未回复，已过期`,
     );
     const fill = {
       amountIn: { asset: refs.bnb, base: 5n * 10n ** 17n },
       amountOut: { asset: refs.usdt, base: 31_395n * 10n ** 16n },
     };
-    expect(textOf(receiptHtml(confirmed, display, { kind: "paper", fill }))).toBe(
+    expect(textOf(receiptOf(confirmed, { kind: "paper", fill }))).toBe(
       `${icons.paper} 模拟成交：0.5 BNB → 313.95 USDT`,
     );
     const explorerLink = `https://bscscan.com/tx/0x${"ab".repeat(32)}`;
+    const link = "在 bscscan.com 查看";
     const token = refs.usdt;
     expect(
       [
@@ -126,14 +133,14 @@ describe("a card in Telegram HTML, in Chinese", () => {
         { kind: "launched", token, tx: { explorerLink } } as const,
         { kind: "landed", tx: { explorerLink } } as const,
         { kind: "failed", reason: "reverted", tx: { explorerLink } } as const,
-      ].map((after) => textOf(receiptHtml(confirmed, display, after))),
+      ].map((after) => textOf(receiptOf(confirmed, after))),
     ).toStrictEqual([
-      `${icons.done} 已完成：0.5 BNB → 313.95 USDT · ${explorerLink}`,
-      `${icons.done} 已发射 USDT：首笔买入 0.5 BNB → 313.95 USDT · ${explorerLink}`,
-      `${icons.done} 已发射 USDT · ${explorerLink}`,
-      `${icons.done} 已在链上完成 · ${explorerLink}`,
+      `${icons.done} 已完成：0.5 BNB → 313.95 USDT · ${link}`,
+      `${icons.done} 已发射 USDT：首笔买入 0.5 BNB → 313.95 USDT · ${link}`,
+      `${icons.done} 已发射 USDT · ${link}`,
+      `${icons.done} 已在链上完成 · ${link}`,
       expect.stringMatching(
-        new RegExp(`^${icons.refused} 链上失败：.+ · ${explorerLink.replaceAll(".", "\\.")}$`, "u"),
+        new RegExp(`^${icons.refused} 链上失败：.+ · ${link.replaceAll(".", "\\.")}$`, "u"),
       ),
     ]);
   });
@@ -150,8 +157,8 @@ describe("a card in Telegram HTML, in Chinese", () => {
       { asset: refs.bnb, base: 5n * 10n ** 17n },
       { asset: refs.usdt, base: 12n * 10n ** 18n },
     ] as const;
-    expect(textOf(receiptHtml(closing, display, { kind: "rescued", moved, rescue, tx }))).toBe(
-      `${icons.done} 已转到你的紧急转出地址 0x71D8…1234：0.5 BNB、12 USDT · ${tx.explorerLink}`,
+    expect(textOf(receiptOf(closing, { kind: "rescued", moved, rescue, tx }))).toBe(
+      `${icons.done} 已转到你的紧急转出地址 0x71D8…1234：0.5 BNB、12 USDT · 在 scan.example.invalid 查看`,
     );
   });
 
@@ -159,7 +166,7 @@ describe("a card in Telegram HTML, in Chinese", () => {
     const answeredBy = { surface: "telegram", by: "tg:1" } as const;
     const confirmed = { outcome: "confirmed", answeredBy, atMs: 0 } as const;
     const tx = { hash: receiptTxHash };
-    expect(textOf(receiptHtml(confirmed, display, { kind: "landed", tx }))).toBe(
+    expect(textOf(receiptOf(confirmed, { kind: "landed", tx }))).toBe(
       `${icons.done} 已在链上完成 · 交易 0xcdcd…cdcd`,
     );
   });
@@ -169,7 +176,7 @@ describe("a card in Telegram HTML, in Chinese", () => {
     const confirmed = { outcome: "confirmed", answeredBy, atMs: 0 } as const;
     expect(
       [{ kind: "unsent" } as const, { kind: "done" } as const, { kind: "unknown" } as const].map(
-        (after) => textOf(receiptHtml(confirmed, display, after)),
+        (after) => textOf(receiptOf(confirmed, after)),
       ),
     ).toStrictEqual([
       `${icons.refused} 未发送：在签名之前已结束`,
@@ -192,7 +199,7 @@ describe("a card in Telegram HTML, in Chinese", () => {
         { kind: "orderActive", order, isPaper: true } as const,
         { kind: "orderUnstarted", why: "expired" } as const,
         { kind: "orderUnstarted", why: "cancelled" } as const,
-      ].map((after) => textOf(receiptHtml(confirmed, display, after))),
+      ].map((after) => textOf(receiptOf(confirmed, after))),
     ).toStrictEqual([
       `${icons.done} 已解除冻结：main 可以在交易限额内再次交易`,
       `${icons.done} 已对全部 Agent 解除冻结（2 个曾被冻结），新建的 Agent 也不再冻结`,

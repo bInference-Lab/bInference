@@ -260,7 +260,7 @@ function receiptText(after: ReceiptAfter, locale: "en" | "zh"): string {
     answeredBy: { surface: "telegram", by: "tg:1" },
     atMs: 0,
   } as const;
-  const parsed = parseFakeHtml(receiptHtml(closing, display, after));
+  const parsed = parseFakeHtml(receiptHtml({ closing, after }, display));
   if (!parsed.ok) {
     throw new Error(`Telegram refused the receipt's HTML: ${parsed.error}.`);
   }

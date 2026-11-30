@@ -60,7 +60,8 @@ names the keys and fixes the wording.
   never closes and HTML the model writes all show as text, and every message's tags balance. A
   long answer splits into messages of at most 4,000 characters, at a paragraph break where it can,
   a style or block closing at the end of one message and opening again in the next. When Telegram cannot parse a message, it goes again
-  as plain text with no tags. Cards, receipts, notices and fast-command replies keep their own
+  as plain text with no tags. Cards and receipts are drawn from the same tags as section 3.1 says
+  ([decision 0473](../DECISIONS.md#d0473)); notices and fast-command replies keep their own
   rendering.
 - **Status icons** are allowed only where this spec names them
   ([ENGINEERING.md section 16](../ENGINEERING.md#section-16)): 🟡 waiting, ✅ done or passed, ❌
@@ -79,6 +80,8 @@ names the keys and fixes the wording.
 | Details      | Details      | 详情       |
 | Open console | Open console | 打开控制台 |
 
+- In Telegram a card's Confirm shows green (`style: "success"`) and its Cancel red
+  (`style: "danger"`), also when Cancel stands alone ([decision 0473](../DECISIONS.md#d0473)).
 - Callback data: `bnf1:<kind>:<decision>:<ref>`, at most 64 bytes. `kind` is `c` (card); `decision`
   is `y` (confirm), `n` (cancel) or `d` (details); `ref` is a random 12-byte base64url reference
   stored with the card version, never an id the presser could guess.
@@ -138,6 +141,22 @@ Every card has these lines, in order; a line without data is left out.
 | Agent says       | `card.reason`         | The agent's reason, escaped                                                   |
 | Expiry           | `card.expiry`         | "Expires at 14:32:05"                                                         |
 
+In Telegram each line is drawn from its message's words and its values apart
+([decision 0473](../DECISIONS.md#d0473)), in the tags of section 1:
+
+- The header is bold. Every `card.warn.*` line, `card.bridge.otherToken`, `card.identity.public`,
+  `card.launch.pinned` and `card.launch.startPublishes` sit in a quote, lines in a row sharing one.
+  "Agent says" and the expiry are in italics. Every other line is as it is.
+- Text between a pair of backticks in the message's own words shows in `code` without them; a
+  backtick with no partner stays text.
+- A value never becomes markup from its text. The text values `address` and `recipient`, shown
+  whole, show in `code`, so the owner taps one to copy it; a shortened account or hash
+  (`0xAbCd…Ef12`) stays plain. A receipt's
+  `{explorerLink}` is the one link (section 3.5). A value in `code` inside a bold or italic line
+  shows in `code` alone.
+- A card or receipt Telegram cannot parse goes again as plain text, each link's address after its
+  label.
+
 <a id="section-3-2"></a>
 
 ### 3.2 The swap card, in full
@@ -147,10 +166,10 @@ English:
 ```text
 🟡 Confirm swap · main · 🔴 Live
 Sell 0.5 BNB → at least 312.4 USDT
-Route  KyberSwap: PancakeSwap v3 92%, Infinity 8% · impact 0.08% · max slippage 0.50%
-Fees   network <$0.01 · private send
-Check  ✅ simulation: you receive 313.95 USDT · ✅ USDT verified
-Agent says  "Taking profit as you asked at $625"
+Route: KyberSwap: PancakeSwap v3 92%, Infinity 8% · impact 0.08% · max slippage 0.50%
+Fees: network ≈ <$0.01 · private send
+Check: ✅ you receive 313.95 USDT in the simulation · ✅ USDT verified
+Agent says: "Taking profit as you asked at $625"
 Expires at 14:32:05
 [ ✅ Confirm ]  [ ❌ Cancel ]  [ Details ]
 ```
@@ -160,10 +179,10 @@ Expires at 14:32:05
 ```text
 🟡 确认兑换 · main · 🔴 实盘
 卖出 0.5 BNB → 至少收到 312.4 USDT
-路由  KyberSwap：PancakeSwap v3 92%，Infinity 8% · 价格影响 0.08% · 滑点上限 0.50%
-费用  网络费 <$0.01 · 私密发送
-检查  ✅ 模拟：你将收到 313.95 USDT · ✅ USDT 已验证
-Agent 说明  “按你的要求在 $625 止盈”
+路由：KyberSwap：PancakeSwap v3 92%，Infinity 8% · 价格影响 0.08% · 滑点上限 0.50%
+费用：网络费约 <$0.01 · 私密发送
+检查：✅ 模拟中你将收到 313.95 USDT · ✅ USDT 已验证
+Agent 说明：“按你的要求在 $625 止盈”
 过期时间 14:32:05
 [ ✅ 确认 ]  [ ❌ 取消 ]  [ 详情 ]
 ```
@@ -355,7 +374,10 @@ such as one the queue's policy check refused or whose authorization lapsed, or a
 paper holding no longer covers, says `receipt.refused` with its reason, or `receipt.unsent` when it
 stored none; one whose send's fate is not known yet
 says `receipt.unknown` until it ends. `{explorerLink}` is its last transaction's page on the first
-block explorer the chain registry lists, from that explorer's `txUrl` page template, shown whole.
+block explorer the chain registry lists, from that explorer's `txUrl` page template. Telegram shows
+it as a link labelled `telegram.link.explorer`, "View on {explorer}" / 「在 {explorer} 查看」,
+`{explorer}` the page's host without `www.`, and only for an `https:` or `http:` address; any
+other shows as its text. Every other surface shows it whole.
 On a chain the registry lists no explorer for, `{explorerLink}` is `receipt.tx` instead, its
 `{txHash}` the transaction's hash shortened as a card shortens an address (`0xcdcd…cdcd`).
 

@@ -2,8 +2,9 @@ import type { Bps } from "@binference/core";
 import type { MessageLocale } from "../locales.js";
 import { formatChartValue } from "./chart-value.js";
 import { formatPercent, formatTokenAmount, formatUsd, formatUsdChange } from "./format-amount.js";
-import { createMessageFormat, type MessageValues } from "./format-message.js";
+import { createMessageFormats, type MessageValues } from "./format-message.js";
 import { createTimeFormats } from "./format-time.js";
+import type { MessagePiece } from "./message-pieces.js";
 
 /** Whom a formatter writes for: the owner's language and IANA timezone. */
 export interface FormatterOptions {
@@ -20,6 +21,11 @@ export interface Formatter {
   readonly locale: MessageLocale;
   /** The message under a full key such as `reason.daily_cap`, with its values filled in. */
   readonly message: (key: string, values?: MessageValues) => string;
+  /**
+   * The same message as its own words and its values apart, for a surface that marks up what a
+   * value shows and never reads a value's text as markup. Its pieces' texts joined are `message`.
+   */
+  readonly pieces: (key: string, values?: MessageValues) => readonly MessagePiece[];
   /** A token amount from base units and the token's decimals, to 6 significant digits. */
   readonly tokenAmount: (amountBase: bigint, decimals: number) => string;
   /** A USD value from micro-dollars, with 2 decimals; `<$0.01` under a cent. */
@@ -46,7 +52,7 @@ export function createFormatter(options: FormatterOptions): Formatter {
   const times = createTimeFormats(options.locale, options.timeZone);
   return {
     locale: options.locale,
-    message: createMessageFormat(options.locale),
+    ...createMessageFormats(options.locale),
     tokenAmount: formatTokenAmount,
     usd: formatUsd,
     usdChange: formatUsdChange,

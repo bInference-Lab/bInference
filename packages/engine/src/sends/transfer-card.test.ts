@@ -19,7 +19,7 @@ describe("a send's and a revoke's card", () => {
       "alice.bnb is a smart-account wallet",
       newAddress,
       `${warning} This address's reverse record names mallory.bnb, not alice.bnb`,
-      'Agent says  "Pay the rent"',
+      'Agent says: "Pay the rent"',
       "Expires at 08:10:00",
     ]);
   });
@@ -46,7 +46,7 @@ describe("a send's and a revoke's card", () => {
     expect(lines.slice(1, 4)).toStrictEqual([
       "Send 0.001 FAKE to savings (0x000000f1)",
       newAddress,
-      'Agent says  "Pay the rent"',
+      'Agent says: "Pay the rent"',
     ]);
   });
 
@@ -63,7 +63,7 @@ describe("a send's and a revoke's card", () => {
     const lines = await transferCard(await aliceEngine(), testRevoke(testToken), "en");
     expect(lines.slice(1)).toStrictEqual([
       "Remove fake-swap router (0x0000000b)'s approval for TKN",
-      'Agent says  "Clear an old approval"',
+      'Agent says: "Clear an old approval"',
       "Expires at 08:10:00",
     ]);
   });

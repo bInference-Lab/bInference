@@ -13,6 +13,7 @@ import { startMining } from "./executor-rig.js";
 import { freshCid, onePixelPng } from "./flap-launch-parts.js";
 import { heldOn } from "./fork-holdings.js";
 import { type LaunchChatMachine, startLaunchChatMachine } from "./launch-chat-machine.js";
+import { receiptLineOf } from "./owner-chat-steps.js";
 
 // The launch skeleton (decisions 0285 and 0286): the owner sends a photo and asks in Telegram (the
 // synthetic Bot API) for a token named Fork Cat on Flap with a 0.01 BNB first buy. The scripted
@@ -207,13 +208,15 @@ describe("a token launch started from a Telegram chat on a BSC fork", () => {
           text: `${done} Launch started. Its card follows: confirm there before anything is signed.`,
           buttons: [],
         });
-        // Once the launch landed, the card's message is its receipt: the token, the first buy, the
-        // create call's link.
-        const receipt = messages.find(({ messageId }) => messageId === card.messageId)?.text;
+        // Once the launch landed, the card's message ends with its receipt: the token, the first
+        // buy, the create call's link.
+        const receipt = receiptLineOf(
+          messages.find(({ messageId }) => messageId === card.messageId),
+        );
         const short = `${token.slice(0, 6)}…${token.slice(-4)}`;
         expect(receipt).toMatch(
           new RegExp(
-            `^${done} Launched FCAT \\(${short}\\): first buy 0\\.01 BNB → [\\d.,]+[KMB]? FCAT \\(${short}\\) · https://bscscan\\.com/tx/0x[0-9a-f]{64}$`,
+            `^${done} Launched FCAT \\(${short}\\): first buy 0\\.01 BNB → [\\d.,]+[KMB]? FCAT \\(${short}\\) · View on bscscan\\.com \\(https://bscscan\\.com/tx/0x[0-9a-f]{64}\\)$`,
             "u",
           ),
         );

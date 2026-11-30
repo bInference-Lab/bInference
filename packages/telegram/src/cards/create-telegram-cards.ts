@@ -16,8 +16,8 @@ import { type BotCalls, createBotCalls } from "../ingress/bot-calls.js";
 import type { CardAnswers } from "../ports.js";
 import type { ButtonPress } from "../updates/chat-update.schema.js";
 import { cardCallbackData, cardCallbackSchema } from "./card-callback.schema.js";
-import { type CardCalls, createCardCalls, type MessageAt } from "./card-calls.js";
-import { type CardDisplay, cardHtml, receiptHtml } from "./card-html.js";
+import { type CardButton, type CardCalls, createCardCalls, type MessageAt } from "./card-calls.js";
+import { type CardDisplay, cardLines, receiptLines } from "./card-html.js";
 
 /** One card version to show in the owner's Telegram chat, as the engine draws it. */
 export interface CardShowing extends DrawnCard {
@@ -92,15 +92,23 @@ interface CardsContext {
 
 type Decision = "confirm" | "deny";
 
-const buttonWords: Readonly<Record<Decision, string>> = {
-  confirm: "telegram.button.confirm",
-  deny: "telegram.button.cancel",
+// Confirm shows green and Cancel red, the colours Telegram gives a button's style.
+const buttonFaces: Readonly<
+  Record<Decision, { readonly key: string; readonly style: CardButton["style"] }>
+> = {
+  confirm: { key: "telegram.button.confirm", style: "success" },
+  deny: { key: "telegram.button.cancel", style: "danger" },
 };
 
-function buttonsOf(context: CardsContext, ref: string, decisions: readonly Decision[]) {
+function buttonsOf(
+  context: CardsContext,
+  ref: string,
+  decisions: readonly Decision[],
+): readonly CardButton[] {
   return decisions.map((decision) => ({
-    text: context.words(buttonWords[decision]),
+    text: context.words(buttonFaces[decision].key),
     data: cardCallbackData({ ref, decision }),
+    style: buttonFaces[decision].style,
   }));
 }
 
@@ -121,7 +129,7 @@ async function send(
     {
       chatId: owner.userId,
       ...(showing.threadId === undefined ? {} : { threadId: showing.threadId }),
-      html: cardHtml(showing.card, context.displayOf(showing.assets)),
+      lines: cardLines(showing.card, context.displayOf(showing.assets)),
       buttons: buttonsOf(context, ref, sending.decisions),
     },
     call,
@@ -196,9 +204,9 @@ async function settle(context: CardsContext, settling: Settling, call: Call): Pr
   const isKept = pressed === undefined || kept.some((copy) => sameMessage(copy, pressed));
   const extra = isKept ? [] : [pressed];
   const { after, assets } = settledAfterOf(settling);
-  const html = receiptHtml(settling.closing, context.displayOf(assets), after);
+  const lines = receiptLines({ closing: settling.closing, after }, context.displayOf(assets));
   await Promise.all(
-    [...kept, ...extra].map(async (copy) => context.calls.receipt(copy, html, call)),
+    [...kept, ...extra].map(async (copy) => context.calls.receipt(copy, lines, call)),
   );
 }
 

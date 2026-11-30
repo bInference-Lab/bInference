@@ -89,20 +89,30 @@ export async function showTransferCard(
   return answer === undefined ? { lines } : { lines, answer };
 }
 
+/** A receipt as the owner's chat shows it: its text, and the address of each link in it. */
+export interface ShownReceipt {
+  readonly text: string;
+  readonly links: readonly string[];
+}
+
 /**
  * Shows a card drawn from `facts` in the owner's chat in `locale`, confirmed in the console, then
  * settles it with how the live intent ended, `outcome`, as the relay does once the engine pushes
- * the move: answers the text the chat's copy shows then.
+ * the move: answers what the chat's copy shows then.
  */
 export async function settleTransferCard(
   locale: MessageLocale,
   facts: CardFacts,
   outcome: LiveOutcome,
-): Promise<string> {
+): Promise<ShownReceipt> {
   const { botApi, clock, cards } = await shown(locale, facts);
   const answeredBy = { surface: "console", by: "dev_console" } as const;
   const closing = { outcome: "confirmed", answeredBy, atMs: clock.now() } as const;
   const receipt = { outcome, assets: transferAssets };
   await cards.settle({ ref, closing, live: receipt }, live);
-  return botApi.messages()[0]?.text ?? "";
+  const [message] = botApi.messages();
+  const links = (message?.entities ?? []).flatMap((entity) =>
+    entity.url === undefined ? [] : [entity.url],
+  );
+  return { text: message?.text ?? "", links };
 }

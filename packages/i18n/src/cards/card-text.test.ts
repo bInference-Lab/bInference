@@ -3,7 +3,7 @@ import { bpsSchema } from "@binference/core";
 import type { AssetInfos, CardLineView } from "@binference/protocol";
 import { describe, expect, it } from "vitest";
 import { createFormatter } from "../format/create-formatter.js";
-import { type CardDisplay, cardLineText } from "./card-text.js";
+import { type CardDisplay, cardLinePieces, cardLineText } from "./card-text.js";
 
 const usdt = assetRefSchema.parse("eip155:56/erc20:0x55d398326f99059fF775485246999027B3197955");
 const pepe = assetRefSchema.parse("eip155:56/erc20:0x6982508145454Ce325dDbE47a25d4ec3d2311933");
@@ -64,7 +64,7 @@ describe("a card line as plain text", () => {
     };
     expect([text(send), text(route)]).toStrictEqual([
       "Send 1 PEPE (0x6982…1933) to 1.5",
-      "Route  KyberSwap: pancakeswap 90.00%, uniswap 10.00% · impact 0.08% · max slippage 0.50%",
+      "Route: KyberSwap: pancakeswap 90.00%, uniswap 10.00% · impact 0.08% · max slippage 0.50%",
     ]);
   });
 
@@ -92,5 +92,59 @@ describe("a card line as plain text", () => {
     expect(() => text(unknown)).toThrow(
       expect.objectContaining({ code: "engine.card_asset_unknown" }),
     );
+  });
+});
+
+describe("a card line as its pieces", () => {
+  const recipient = accountRefSchema.parse("eip155:56:0xAbCdEf0123456789aBcDeF0123456789AbCdEf12");
+
+  it("keeps each value apart with its type and argument, its text as the line shows it", () => {
+    const send: CardLineView = {
+      key: "card.send.action",
+      values: {
+        amount: { type: "amount", amount: { asset: usdt, base: one } },
+        recipient: { type: "account", account: recipient },
+      },
+    };
+    expect(cardLinePieces(send, display)).toStrictEqual([
+      { kind: "words", text: "Send " },
+      { kind: "value", name: "amount", type: "amount", text: "1 USDT" },
+      { kind: "words", text: " to " },
+      { kind: "value", name: "recipient", type: "account", text: "0xAbCd…Ef12" },
+    ]);
+  });
+
+  it("shows a value that is a line of its own as that line's pieces, in its place", () => {
+    const landed: CardLineView = {
+      key: "receipt.failed",
+      values: {
+        reason: {
+          type: "line",
+          line: {
+            key: "reason.ceiling_lacks_payee",
+            values: {
+              chain: { type: "text", text: "Base" },
+              wallet: { type: "text", text: "main" },
+            },
+          },
+        },
+        explorerLink: {
+          type: "line",
+          line: {
+            key: "receipt.tx",
+            values: { txHash: { type: "text", text: `0x${"cd".repeat(32)}` } },
+          },
+        },
+      },
+    };
+    const pieces = cardLinePieces(landed, display);
+    expect(pieces.filter((piece) => piece.kind === "value")).toStrictEqual([
+      { kind: "value", name: "chain", type: "text", text: "Base" },
+      { kind: "value", name: "wallet", type: "text", text: "main" },
+      { kind: "value", name: "wallet", type: "text", text: "main" },
+      { kind: "value", name: "txHash", type: "text", text: "0xcdcd…cdcd" },
+    ]);
+    expect(pieces.map((piece) => piece.text).join("")).toBe(text(landed));
+    expect(pieces.at(-2)).toStrictEqual({ kind: "words", text: "transaction " });
   });
 });
