@@ -8,6 +8,7 @@ import {
   assetsWith,
   cardExpiresAtMs,
   pepeBuyFacts,
+  receiptSummaryOf,
   receiptTxHash,
   refs,
   swapFacts,
@@ -49,6 +50,41 @@ describe("a card in Telegram HTML, in Chinese", () => {
       "Agent 说明：“Taking profit as you asked at $625”",
       "过期时间 14:32:05",
     ]);
+  });
+
+  it("keeps what the card confirmed above its receipt in Chinese, no longer waiting", () => {
+    const answeredBy = { surface: "telegram", by: "tg:1" } as const;
+    const closing = { outcome: "confirmed", answeredBy, atMs: 0 } as const;
+    const explorerLink = `https://bscscan.com/tx/0x${"ab".repeat(32)}`;
+    const fill = {
+      amountIn: { asset: refs.bnb, base: 5n * 10n ** 17n },
+      amountOut: { asset: refs.usdt, base: 31_395n * 10n ** 16n },
+    };
+    const summary = receiptSummaryOf(swapFacts);
+    const after = { kind: "filled", fill, tx: { explorerLink } } as const;
+    const parsed = parseFakeHtml(receiptHtml({ closing, after, summary }, display));
+    const header = `兑换 · main · ${icons.live} 实盘`;
+    const text = [
+      header,
+      "卖出 0.5 BNB → 至少收到 312.4 USDT",
+      `${icons.done} 已完成：0.5 BNB → 313.95 USDT · 在 bscscan.com 查看`,
+    ].join("\n");
+    const link = "在 bscscan.com 查看";
+    expect(parsed).toStrictEqual({
+      ok: true,
+      value: {
+        text,
+        entities: [
+          { type: "bold", offset: 0, length: header.length },
+          {
+            type: "text_link",
+            offset: text.length - link.length,
+            length: link.length,
+            url: explorerLink,
+          },
+        ],
+      },
+    });
   });
 
   it("says in Chinese that a trade has no time limit", () => {

@@ -39,6 +39,14 @@ const runtime: EngineCaller = {
   scopes: ["read", "propose", "agent"],
 };
 
+// Each message's last line, a receipt's own below the card's header and action it keeps, and
+// its buttons.
+function receiptLinesOf(test: Bot) {
+  return test.botApi
+    .messages()
+    .map(({ text, buttons }) => ({ text: text.split("\n").at(-1), buttons }));
+}
+
 // The owner writes to the bot, and the message's batch closes.
 async function ownerWrites(test: Bot): Promise<void> {
   const message = {
@@ -115,8 +123,12 @@ describe("the bot joined to the engine", () => {
     const { intent } = await propose(test);
     await answerInCli(test, intent, "confirm");
     await test.telegram.idle();
-    expect(test.botApi.messages()).toMatchObject([
-      { text: `${icons.paper} Paper fill: 0.01 FAKE → 20,000,000,000 TKN`, buttons: [] },
+    const [receipt] = test.botApi.messages();
+    expect(receipt).toMatchObject({ buttons: [] });
+    expect(receipt?.text.split("\n")).toStrictEqual([
+      `Swap · main · ${icons.paper} Paper`,
+      expect.stringMatching(/^Sell 0\.01 FAKE → at least /u),
+      `${icons.paper} Paper fill: 0.01 FAKE → 20,000,000,000 TKN`,
     ]);
   });
 
@@ -125,7 +137,7 @@ describe("the bot joined to the engine", () => {
     const { intent } = await propose(test);
     await answerInCli(test, intent, "deny");
     await test.telegram.idle();
-    expect(test.botApi.messages()).toMatchObject([
+    expect(receiptLinesOf(test)).toStrictEqual([
       { text: `${icons.refused} Cancelled on the CLI`, buttons: [] },
     ]);
   });
@@ -284,20 +296,20 @@ describe("the bot joined to the engine", () => {
     const test = await bot({ knowsUnlisted: true });
     await createOrder(test, stopLossUnlisted);
     await tapConfirm(test);
-    const [receipt] = test.botApi.messages();
+    const [receipt] = receiptLinesOf(test);
     expect(receipt).toMatchObject({ buttons: [] });
     expect(receipt?.text).toMatch(
       /^.+ Paper auto order active: Stop-loss, sell all your XVS \(0x0000000f\) when the price falls to \$0\.80 · until .+$/u,
     );
-    expect(receipt?.text.startsWith(icons.paper)).toBe(true);
+    expect(receipt?.text?.startsWith(icons.paper)).toBe(true);
   });
 
   it("turns an unfreeze's card into the agent it unfroze once the owner taps Confirm", async () => {
     const test = await bot();
     await frozenThenUnfreezing(test);
     await tapConfirm(test);
-    const receipts = test.botApi.messages().filter(({ text }) => text.includes("Unfrozen"));
-    expect(receipts).toMatchObject([
+    const receipts = receiptLinesOf(test).filter(({ text }) => text?.includes("Unfrozen"));
+    expect(receipts).toStrictEqual([
       { text: `${icons.done} Unfrozen: main trades again within its limits`, buttons: [] },
     ]);
   });
@@ -317,7 +329,7 @@ describe("the bot joined to the engine", () => {
     await propose(test, spendMost);
     await answerInCli(test, first.intent, "confirm");
     await tapConfirm(test);
-    expect(test.botApi.messages().map(({ text }) => text)).toStrictEqual([
+    expect(receiptLinesOf(test).map(({ text }) => text)).toStrictEqual([
       expect.stringMatching(/ Paper fill: 0\.6 FAKE → /u),
       `${icons.refused} Not sent: the wallet holds too little of this token`,
     ]);
@@ -330,9 +342,10 @@ describe("the bot joined to the engine", () => {
     const [card] = test.botApi.messages().map(({ text }) => text);
     await answerInCli(test, intent, "confirm");
     await test.telegram.idle();
-    const [receipt] = test.botApi.messages().map(({ text }) => text);
+    const [receipt] = test.botApi.messages().map(({ text }) => text.split("\n"));
     expect(card).toContain("Buy XVS (0x0000000f) with 0.01 FAKE");
     expect(card).toContain("Not a verified token");
-    expect(receipt).toMatch(/^.+ Paper fill: 0\.01 FAKE → 0\.02 XVS \(0x0000000f\)$/u);
+    expect(receipt?.[1]).toMatch(/^Buy XVS \(0x0000000f\) with 0\.01 FAKE/u);
+    expect(receipt?.at(-1)).toMatch(/^.+ Paper fill: 0\.01 FAKE → 0\.02 XVS \(0x0000000f\)$/u);
   });
 });

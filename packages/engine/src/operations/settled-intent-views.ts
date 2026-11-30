@@ -10,7 +10,14 @@ import { receiptViewReads } from "./receipt-view-reads.js";
 export interface SettledIntentViewsOptions {
   readonly engine: Pick<
     EngineOptions,
-    "stores" | "chains" | "destinations" | "host" | "isLocked" | "ownerLocale" | "ownerTimeZone"
+    | "stores"
+    | "chains"
+    | "destinations"
+    | "host"
+    | "isLocked"
+    | "logger"
+    | "ownerLocale"
+    | "ownerTimeZone"
   >;
   /** The stored intents, once the engine attached them. */
   readonly late: { readonly stored?: StoredIntents };
@@ -23,8 +30,16 @@ export interface SettledIntentViewsOptions {
  * its destination chain, as every surface's view does.
  */
 export function settledIntentViewsOf(options: SettledIntentViewsOptions): IntentViewOf {
-  const { stores, chains, destinations, host, isLocked } = options.engine;
-  const showings = createCardShowings({ ...stores, chains, destinations, venues: host, isLocked });
+  const { stores, chains, destinations, host, isLocked, logger } = options.engine;
+  const venues = host;
+  const showings = createCardShowings({
+    ...stores,
+    chains,
+    destinations,
+    venues,
+    isLocked,
+    logger,
+  });
   return async (intent, signal) => {
     const snapshot = await options.late.stored?.snapshot(intent, { signal });
     if (snapshot === undefined) {

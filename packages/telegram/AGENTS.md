@@ -49,8 +49,10 @@ Rules for this package:
   full addresses of `address` and `recipient` into `code` (a shortened account or hash stays
   plain), and a receipt's `explorerLink` into a link labelled with its host only when it is a web
   address, its `href` escaped for the attribute, never markup from a value's text.
-  The header is bold, the warnings a quote, the agent's reason and the expiry in italics. A card or
-  receipt Telegram cannot parse goes again as its plain text. Card buttons carry their
+  The header is bold, the warnings a quote, the agent's reason and the expiry in italics; a receipt
+  keeps the header (`card.header.done`, bold) and action line its `CardSettling.summary` gives
+  above its own line. A
+  card or receipt Telegram cannot parse goes again as its plain text. Card buttons carry their
   style, Confirm `success` and Cancel `danger`. The agent's chat text (decision 0370) is read by
   `@binference/rich-text`, which the console and terminal chat share and which makes runs and
   lines, never HTML; a tag the model writes stays text.

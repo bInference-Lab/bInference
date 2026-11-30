@@ -10,6 +10,7 @@ import {
   assetsWith,
   cardExpiresAtMs,
   pepeBuyFacts,
+  receiptSummaryOf,
   receiptTxHash,
   refs,
   swapFacts,
@@ -343,6 +344,31 @@ describe("a card in Telegram HTML", () => {
     expect(receipts).toStrictEqual(
       pages.map((page) => ({ text: `${icons.done} Done on chain · ${page}`, entities: [] })),
     );
+  });
+
+  it("keeps what the card confirmed above the receipt, its header bold and no longer waiting", () => {
+    const answeredBy = { surface: "telegram", by: "tg:1" } as const;
+    const closing = { outcome: "confirmed", answeredBy, atMs: 0 } as const;
+    const explorerLink = `https://bscscan.com/tx/0x${"ab".repeat(32)}`;
+    const fill = {
+      amountIn: { asset: refs.bnb, base: 5n * 10n ** 17n },
+      amountOut: { asset: refs.usdt, base: 31_395n * 10n ** 16n },
+    };
+    const summary = receiptSummaryOf(swapFacts);
+    const after = { kind: "filled", fill, tx: { explorerLink } } as const;
+    const { text, entities } = shown(receiptHtml({ closing, after, summary }, display));
+    const header = `Swap · main · ${icons.live} Live`;
+    expect(text).toBe(
+      [
+        header,
+        "Sell 0.5 BNB → at least 312.4 USDT",
+        `${icons.done} Done: 0.5 BNB → 313.95 USDT · View on bscscan.com`,
+      ].join("\n"),
+    );
+    expect(entities).toStrictEqual([
+      entityOn(text, "bold", header),
+      { ...entityOn(text, "text_link", "View on bscscan.com"), url: explorerLink },
+    ]);
   });
 
   it("names what a rescue moved and where, the first five and how many more", () => {

@@ -22,7 +22,7 @@ import {
 import { setUpRescue } from "../safety/test-rescue.js";
 import type { CardPress } from "./card-press.js";
 import { type CardPresses, createCardPresses } from "./create-card-presses.js";
-import { createCardShowings } from "./create-card-showings.js";
+import { type CardShowings, createCardShowings } from "./create-card-showings.js";
 import { downAfterFirstQuote, worseAfterFirstQuote } from "./test-venues.js";
 
 const live = { signal: new AbortController().signal };
@@ -94,6 +94,12 @@ async function stateOf({ test, intent }: Pressing): Promise<string | undefined> 
 // The answer step of an engine that lost the intent between the lookup and the answer.
 const lost: AnswerCard = async () => Promise.resolve(err("not_found"));
 
+// The test swap card's header and action line, which its receipt keeps.
+const summaryLines = [
+  expect.objectContaining({ key: "card.header.done" }),
+  expect.objectContaining({ key: "card.swap.action" }),
+];
+
 describe("the card presses", () => {
   it("store the owner's Confirm through the confirmations, then fill the paper intent", async () => {
     const subject = await pressing();
@@ -103,16 +109,15 @@ describe("the card presses", () => {
       amountIn: { asset: testCoin, base: 1_000_000n },
       amountOut: { asset: testToken, base: 2_000_000n },
     };
+    const assets = {
+      [testCoin]: { symbol: "FAKE", name: "Fake", decimals: 18, verified: true },
+      [testToken]: { symbol: "TKN", name: "Token", decimals: 6, verified: true },
+    };
     expect(standing).toStrictEqual({
       status: "closed",
       closing: { outcome: "confirmed", answeredBy, atMs: testNowMs },
-      paper: {
-        fill,
-        assets: {
-          [testCoin]: { symbol: "FAKE", name: "Fake", decimals: 18, verified: true },
-          [testToken]: { symbol: "TKN", name: "Token", decimals: 6, verified: true },
-        },
-      },
+      paper: { fill, assets },
+      summary: { lines: summaryLines, assets },
     });
     const view = expectOk(
       await subject.test.engine.handlers["intent/get"](testCall({ intent: subject.intent })),
@@ -241,6 +246,25 @@ describe("the card presses", () => {
     expect(await forLost.answer(press(subject.ref, "confirm"), live)).toStrictEqual({
       status: "unknown",
     });
+  });
+
+  it("keep what the card confirmed when its paper fill has not landed yet", async () => {
+    const subject = await pressing();
+    const showings = showingsOf(subject.test);
+    const unsettled = { settled: async () => Promise.resolve(undefined) };
+    const answering = (summary: CardShowings["summary"]) =>
+      createCardPresses({
+        intents: subject.test.stores.intents,
+        answer: subject.test.engine.answer,
+        ownerId: async () => Promise.resolve(ownerId),
+        showings: { ...unsettled, summary },
+      });
+    const drawn: CardShowings["summary"] = async (intent, call) => showings.summary(intent, call);
+    const kept = await answering(drawn).answer(press(subject.ref, "confirm"), live);
+    const undrawn = answering(async () => Promise.resolve(undefined));
+    const bare = await undrawn.answer(press(subject.ref, "confirm"), live);
+    expect(kept).toMatchObject({ status: "closed", summary: { lines: summaryLines } });
+    expect(Object.keys(bare)).toStrictEqual(["status", "closing"]);
   });
 
   it("refuse a press on an aborted signal and answer nothing", async () => {

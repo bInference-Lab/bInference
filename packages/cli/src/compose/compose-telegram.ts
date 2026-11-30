@@ -312,11 +312,11 @@ function shellRequestsOf(
 }
 
 // The cards the bot shows and their receipts, as the engine draws them, a delivered bridge's linked
-// to the explorer of the chain it delivered on.
+// to the explorer of the chain it delivered on, each below what its card confirmed.
 function showingsOf(wiring: TelegramWiring): CardShowings {
-  const { stores, chains, destinations, venues, isLocked } = wiring;
+  const { stores, chains, destinations, venues, isLocked, logger } = wiring;
   const locked = isLocked === undefined ? {} : { isLocked };
-  return createCardShowings({ ...stores, chains, destinations, venues, ...locked });
+  return createCardShowings({ ...stores, chains, destinations, venues, logger, ...locked });
 }
 
 /**

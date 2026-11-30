@@ -36,7 +36,11 @@ describe.each(skeletonCompositions)(
       expect(await postAlert(world, url, tradingViewBuy)).toBe(202);
       await fillAfter(world, 5_000);
       expect(chatTexts(world)).toStrictEqual([
-        `${done} 提醒规则“BNB breakout”已生效：每次提醒时用价值 $20.00 的 FAKE 买入 TKN，截至 2027年2月14日 08:00:00`,
+        [
+          `提醒规则 · main · ${paper} 模拟`,
+          "批准提醒规则“BNB breakout”：每次提醒时用价值 $20.00 的 FAKE 买入 TKN · 每分钟最多 1 次",
+          `${done} 提醒规则“BNB breakout”已生效：每次提醒时用价值 $20.00 的 FAKE 买入 TKN，截至 2027年2月14日 08:00:00`,
+        ].join("\n"),
         `main · ${paper} ${done} 提醒规则“BNB breakout”已成交：以 $0.00000000029 用 $20.00 买入 66,666,666,666 TKN`,
       ]);
     });

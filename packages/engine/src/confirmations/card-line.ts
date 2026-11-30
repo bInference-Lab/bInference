@@ -10,6 +10,8 @@ export const cardKeys = [
   "card.header",
   // The console's header line: the same, without the mode, which the console marks with a label.
   "card.header.console",
+  // A receipt's header line: what its card confirmed, no longer waiting (decision 0473).
+  "card.header.done",
   "card.swap.action",
   "card.buy.action",
   "card.sell.action",

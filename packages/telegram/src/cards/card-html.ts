@@ -7,7 +7,7 @@ import { richHtmlOf } from "../format/rich-html.js";
 
 export type { CardDisplay } from "@binference/i18n";
 
-/** A closed card's receipt: how it closed, and what followed. */
+/** A closed card's receipt: how it closed, what followed, and what the card confirmed. */
 export interface CardReceipt {
   readonly closing: CardClosing;
   /**
@@ -15,6 +15,8 @@ export interface CardReceipt {
    * must be in the display's assets.
    */
   readonly after?: ReceiptAfter | undefined;
+  /** The card's header and action line, which the receipt keeps above its own line. */
+  readonly summary?: readonly CardLine[] | undefined;
 }
 
 // The lines a card sets apart as a quote beside its warnings: what arrives as another token and
@@ -25,6 +27,8 @@ const quotedKeys: ReadonlySet<string> = new Set([
   "card.launch.pinned",
   "card.launch.startPublishes",
 ]);
+// The lines in bold: a card's header, and the header a receipt keeps of what it confirmed.
+const headerKeys: ReadonlySet<string> = new Set(["card.header", "card.header.done"]);
 // The lines a card writes in italics: the agent's own words and when the card expires.
 const asideKeys: ReadonlySet<string> = new Set(["card.reason", "card.expiry"]);
 const textBlock: RichBlock = { kind: "text" };
@@ -47,7 +51,7 @@ function styled(runs: readonly RichRun[], mark: RichMark): readonly RichRun[] {
 // expiry in italics, and every other line as it is.
 function cardLineOf(line: CardLine, display: CardDisplay): RichLine {
   const runs = pieceRuns(cardLinePieces(line, display), display.formatter);
-  if (line.key === "card.header") {
+  if (headerKeys.has(line.key)) {
     return { block: textBlock, runs: styled(runs, bold) };
   }
   if (line.key.startsWith("card.warn.") || quotedKeys.has(line.key)) {
@@ -73,12 +77,15 @@ export function cardHtml(card: Card, display: CardDisplay): string {
 }
 
 /**
- * The line a card becomes when it closes (spec 4, section 3.5), its explorer page a link. Every
- * asset what followed names must be in `display.assets`.
+ * The lines a card becomes when it closes (spec 4, section 3.5): the card's header and action
+ * line, when the receipt has them, then the receipt's line, its explorer page a link. Every asset
+ * the summary and what followed name must be in `display.assets`.
  */
 export function receiptLines(receipt: CardReceipt, display: CardDisplay): readonly RichLine[] {
   const line = receiptLine(receipt.closing, receipt.after);
-  return [{ block: textBlock, runs: pieceRuns(cardLinePieces(line, display), display.formatter) }];
+  const runs = pieceRuns(cardLinePieces(line, display), display.formatter);
+  const summary = (receipt.summary ?? []).map((kept) => cardLineOf(kept, display));
+  return [...summary, { block: textBlock, runs }];
 }
 
 /** A card's receipt as Telegram HTML, as {@link receiptLines} draws it. */

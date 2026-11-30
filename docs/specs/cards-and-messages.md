@@ -133,6 +133,7 @@ Every card has these lines, in order; a line without data is left out.
 | ---------------- | --------------------- | ----------------------------------------------------------------------------- |
 | Header           | `card.header`         | Status icon, the action, the agent's name, 🧪 Paper or 🔴 Live                |
 | Header (console) | `card.header.console` | The same, without the mode: the Paper label marks a paper card, 🔴 Live stays |
+| Header (receipt) | `card.header.done`    | The action, the agent's name and the mode, with no 🟡 and no "Confirm"        |
 | Action           | `card.<kind>.action`  | The kind's main line (section 3.3)                                            |
 | Route            | `card.route`          | Venues with their shares, price impact, maximum slippage                      |
 | Fees             | `card.fees`           | Network fee in USD, and "private send"                                        |
@@ -332,7 +333,12 @@ proposed, or Telegram. A card of an agent in manual mode shows no such line.
 
 ### 3.5 Receipts
 
-The card's message is edited into its receipt; the buttons go away.
+The card's message is edited into its receipt; the buttons go away. In Telegram the receipt keeps
+what was confirmed ([decision 0473](../DECISIONS.md#d0473)): the card's header, bold, as
+`card.header.done` writes it with the header's values, "Swap · main · 🔴 Live" / 「兑换 · main ·
+🔴 实盘」 with no 🟡 and no "Confirm", then the line after it, its action, drawn from the stored
+intent as the open card was, then the receipt's line. A card the engine no longer draws becomes
+its receipt's line alone.
 
 | Outcome                | Key                      | English                                                                       | 中文                                                                      |
 | ---------------------- | ------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------- |

@@ -1,6 +1,12 @@
 import { isTxHash, type TxHash } from "@binference/chain";
 import { bpsSchema, BinferenceError, type Id, idSchema } from "@binference/core";
-import type { CardAction, CardFacts, CardValue } from "@binference/engine";
+import {
+  type CardAction,
+  type CardFacts,
+  type CardLine,
+  type CardValue,
+  drawCard,
+} from "@binference/engine";
 import { type AssetInfo, type AssetInfos, assetInfosSchema } from "@binference/protocol";
 
 type AssetRef = Extract<CardValue, { readonly type: "asset" }>["asset"];
@@ -132,4 +138,19 @@ function txHashOf(text: string): TxHash {
     throw new BinferenceError({ code: "test.bad_fixture", message: `${text} is no tx hash.` });
   }
   return text;
+}
+
+/**
+ * What a receipt keeps of the card drawn from `facts`, as the engine's summary gives it: its
+ * header as `card.header.done` writes it, and its action line.
+ */
+export function receiptSummaryOf(facts: CardFacts): readonly CardLine[] {
+  const [header, action] = drawCard(facts).lines;
+  if (header === undefined || action === undefined) {
+    throw new BinferenceError({
+      code: "test.bad_fixture",
+      message: "The card has no action line.",
+    });
+  }
+  return [{ key: "card.header.done", values: header.values }, action];
 }

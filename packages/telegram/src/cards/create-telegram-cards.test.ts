@@ -7,7 +7,7 @@ import {
   type QuoteFailure,
   type SimulationFailure,
 } from "@binference/engine";
-import type { PaperReceipt } from "@binference/engine/surfaces";
+import type { CardSummary, PaperReceipt } from "@binference/engine/surfaces";
 import {
   createMemoryAccessStore,
   createMemoryCardCopyStore,
@@ -25,6 +25,7 @@ import {
   cardExpiresAtMs,
   cardIntent,
   pepeBuyFacts,
+  receiptSummaryOf,
   refs,
   swapFacts,
 } from "../testing/card-fixtures.js";
@@ -67,6 +68,8 @@ const nextRef = "Zz9_Yy8-XxWwVvUu";
 const icons = { done: String.fromCodePoint(0x2705), refused: String.fromCodePoint(0x274c) };
 // The swap card's header, from its icons' code points: tests carry no emojis.
 const headerText = `${String.fromCodePoint(0x1f7e1)} Confirm swap · main · ${String.fromCodePoint(0x1f534)} Live`;
+// The header a receipt keeps of the swap card: no longer waiting.
+const doneHeaderText = `Swap · main · ${String.fromCodePoint(0x1f534)} Live`;
 const confirmData = `bnf1:c:y:${ref}`;
 const buttons = [
   [
@@ -131,6 +134,21 @@ function withPaperFill(answers: CardAnswers, paper: PaperReceipt): CardAnswers {
     answer: async (press, call) => {
       const standing = await answers.answer(press, call);
       return standing.status === "closed" ? { ...standing, paper } : standing;
+    },
+  };
+}
+
+// What a card confirmed, as the engine keeps it for the receipt: its header and action line.
+function summaryOf(facts: CardFacts): CardSummary {
+  return { lines: receiptSummaryOf(facts), assets: assetsWith() };
+}
+
+// The engine's side of a press as it answers with what the closed card confirmed.
+function withSummary(answers: CardAnswers, summary: CardSummary): CardAnswers {
+  return {
+    answer: async (press, call) => {
+      const standing = await answers.answer(press, call);
+      return standing.status === "closed" ? { ...standing, summary } : standing;
     },
   };
 }
@@ -513,6 +531,46 @@ describe("the Telegram cards", () => {
     expect(context.botApi.calls().map((call) => call.method)).toStrictEqual([
       "sendMessage",
       "sendMessage",
+    ]);
+  });
+
+  it("keep what the card confirmed above the receipt a press makes", async () => {
+    const context = await setUp();
+    context.engine.open(ref);
+    const { api, copies, clock, logger, botApi } = context;
+    const owners = createMemoryOwnerStore();
+    await owners.bind({ userId: ownerId, pairedAtMs: 1 }, live);
+    const answers = withSummary(context.engine, summaryOf(swapFacts));
+    const cards = createTelegramCards({ api, owners, copies, answers, clock, logger, display });
+    await cards.show(showing(), live);
+    await cards.press(
+      pressOf(botApi.press({ from: ownerId, data: confirmData, messageId: 1001 })),
+      live,
+    );
+    const text = [
+      doneHeaderText,
+      "Sell 0.5 BNB → at least 312.4 USDT",
+      `${icons.done} Confirmed on Telegram at 14:31:35 · sending`,
+    ].join("\n");
+    expect(botApi.messages()).toStrictEqual([
+      expect.objectContaining({
+        text,
+        entities: [{ type: "bold", offset: 0, length: doneHeaderText.length }],
+        buttons: [],
+      }),
+    ]);
+  });
+
+  it("keep what the card confirmed above the receipt another surface's answer makes", async () => {
+    const context = await setUp();
+    await context.cards.show(showing(), live);
+    const closing = { outcome: "expired", atMs: cardExpiresAtMs } as const;
+    await context.cards.settle({ ref, closing, summary: summaryOf(swapFacts) }, live);
+    expect(context.botApi.messages()).toMatchObject([
+      {
+        text: `${doneHeaderText}\nSell 0.5 BNB → at least 312.4 USDT\n${icons.refused} Expired with no answer`,
+        buttons: [],
+      },
     ]);
   });
 

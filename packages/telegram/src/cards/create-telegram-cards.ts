@@ -204,7 +204,9 @@ async function settle(context: CardsContext, settling: Settling, call: Call): Pr
   const isKept = pressed === undefined || kept.some((copy) => sameMessage(copy, pressed));
   const extra = isKept ? [] : [pressed];
   const { after, assets } = settledAfterOf(settling);
-  const lines = receiptLines({ closing: settling.closing, after }, context.displayOf(assets));
+  const { closing, summary } = settling;
+  const display = context.displayOf({ ...summary?.assets, ...assets });
+  const lines = receiptLines({ closing, after, summary: summary?.lines }, display);
   await Promise.all(
     [...kept, ...extra].map(async (copy) => context.calls.receipt(copy, lines, call)),
   );

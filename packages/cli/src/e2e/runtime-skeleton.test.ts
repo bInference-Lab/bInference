@@ -41,6 +41,7 @@ const reason = "You asked for some of the token.";
 const trades = [
   {
     kind: "swap",
+    receiptHead: ["Swap", "Sell 0.000000000001 FAKE → at least 1.99 TKN"],
     replies: [
       callsReply([
         {
@@ -53,6 +54,7 @@ const trades = [
   },
   {
     kind: "buy",
+    receiptHead: ["Buy", "Buy TKN with 0.000000000001 FAKE · on fake-swap"],
     replies: [
       callsReply([
         {
@@ -107,7 +109,7 @@ describe.each(skeletonCompositions)(
     it.each(trades)(
       "fills a $kind the agent proposes from a Telegram chat on paper, and reports it",
       slow,
-      async ({ kind, replies }) => {
+      async ({ kind, receiptHead, replies }) => {
         const { skeleton, botApi, chat, telegram } = await startMachine(composition, replies);
         await telegram.ingress.receive(ownerText("Buy some of the token"), live());
         await skeleton.clock.advance(300);
@@ -143,11 +145,18 @@ describe.each(skeletonCompositions)(
             report,
           ].toSorted(byText),
         );
-        // The line that the card waits goes with the status message once the card is answered.
-        expect(botApi.messages().map(({ text, buttons }) => ({ text, buttons }))).toStrictEqual([
-          { text: `${icons.paper} Paper fill: 0.000000000001 FAKE → 2 TKN`, buttons: [] },
-          { text: report, buttons: [] },
+        // The line that the card waits goes with the status message once the card is answered;
+        // the card keeps its header and action above its receipt.
+        const [receipt, last] = botApi.messages();
+        expect(receipt?.buttons).toStrictEqual([]);
+        const [action, actionLine] = receiptHead;
+        expect(receipt?.text.split("\n")).toStrictEqual([
+          `${action} · main · ${icons.paper} Paper`,
+          actionLine,
+          `${icons.paper} Paper fill: 0.000000000001 FAKE → 2 TKN`,
         ]);
+        expect(last).toMatchObject({ text: report, buttons: [] });
+        expect(botApi.messages()).toHaveLength(2);
         expect(botApi.deleted()).toHaveLength(2);
       },
     );

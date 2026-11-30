@@ -29,6 +29,7 @@ import type { AgentStore, IntentStore, RiskCheck } from "../ports.js";
 import { sha256Hex } from "../records/sha256-hex.js";
 import { createVenueHost } from "../venues/venue-host.js";
 import { cardFactsOf } from "./card-facts-of.js";
+import type { CardSummary } from "./card-summary.js";
 import { createCardShowings, maxWaitingCards } from "./create-card-showings.js";
 import { present, worseAfterFirstQuote } from "./test-venues.js";
 
@@ -78,6 +79,16 @@ async function answer(shown: Shown, decision: "confirm" | "deny"): Promise<void>
   const answeredBy = { surface: "telegram", by: "tg:1" } as const;
   const card = { intent: shown.intent, decision, cardVersion: shown.card.version, answeredBy };
   expectOk(await shown.test.engine.answer(card, live));
+}
+
+// What a receipt keeps of the open card: its header as a receipt names it and its action line,
+// with the assets they name.
+async function summaryOf(shown: Shown): Promise<CardSummary> {
+  const ref = { intent: shown.intent, card: shown.card.id };
+  const { card, assets } = present(await showingsOf(shown.test).opened(ref, live));
+  const [header, action] = card.lines;
+  const done = { key: "card.header.done", values: present(header).values } as const;
+  return { lines: [done, present(action)], assets };
 }
 
 async function recordOf(shown: Shown): Promise<IntentRecord> {
@@ -403,19 +414,50 @@ describe("the card showings", () => {
     expect(await showingsOf(shown.test).waiting(live)).toHaveLength(maxWaitingCards);
   });
 
-  it("fault when the intent's agent is not stored", async () => {
+  it("fault when the intent's agent is not stored, and settle with the receipt alone", async () => {
     const shown = await proposed();
     const { agents } = shown.test.stores;
     const lost: AgentStore = { ...agents, get: async () => Promise.resolve(undefined) };
     const ref = { intent: shown.intent, card: shown.card.id };
-    await expect(showingsOf(shown.test, { agents: lost }).opened(ref, live)).rejects.toMatchObject({
+    const showings = showingsOf(shown.test, { agents: lost });
+    await expect(showings.opened(ref, live)).rejects.toMatchObject({
       code: "engine.agent_missing",
     });
+    await answer(shown, "deny");
+    expect(await showings.settled(shown.intent, live)).toMatchObject({
+      closing: { outcome: "denied" },
+    });
+    expect(await showings.summary(shown.intent, live)).toBeUndefined();
+  });
+
+  it("settle without drawing the card, so a reader of receipts pays nothing for a summary", async () => {
+    const shown = await proposed();
+    const kept = await summaryOf(shown);
+    await answer(shown, "deny");
+    const { agents } = shown.test.stores;
+    const reads: string[] = [];
+    const counted: AgentStore = {
+      ...agents,
+      get: async (id, call) => {
+        reads.push("agents.get");
+        return agents.get(id, call);
+      },
+    };
+    const showings = showingsOf(shown.test, { agents: counted });
+    const settling = await showings.settled(shown.intent, live);
+    expect([settling?.closing.outcome, settling?.summary, reads]).toStrictEqual([
+      "denied",
+      undefined,
+      [],
+    ]);
+    expect(await showings.summary(shown.intent, live)).toStrictEqual(kept);
+    expect(reads).toContain("agents.get");
   });
 
   it("settle a confirmed paper intent with its fill, once it recorded the fill", async () => {
     const confirmed = await proposed();
     expect(await showingsOf(confirmed.test).settled(confirmed.intent, live)).toBe(undefined);
+    const summary = await summaryOf(confirmed);
     await answer(confirmed, "confirm");
     expect(await showingsOf(confirmed.test).settled(confirmed.intent, live)).toStrictEqual({
       ref: confirmed.card.callbackRef,
@@ -435,6 +477,7 @@ describe("the card showings", () => {
         },
       },
     });
+    expect(await showingsOf(confirmed.test).summary(confirmed.intent, live)).toStrictEqual(summary);
     const { intents } = confirmed.test.stores;
     const beforeFill: IntentStore = {
       ...intents,
@@ -443,6 +486,7 @@ describe("the card showings", () => {
     };
     const waiting = showingsOf(confirmed.test, { intents: beforeFill });
     expect(await waiting.settled(confirmed.intent, live)).toBe(undefined);
+    expect(await waiting.summary(confirmed.intent, live)).toStrictEqual(summary);
   });
 
   it("settle a confirmed paper sale its holding no longer covers with why, never sending", async () => {
@@ -477,6 +521,7 @@ describe("the card showings", () => {
 
   it("settle a denied or expired version, and a live one confirmed, with the closing", async () => {
     const denied = await proposed();
+    const summary = await summaryOf(denied);
     await answer(denied, "deny");
     expect(await showingsOf(denied.test).settled(denied.intent, live)).toStrictEqual({
       ref: denied.card.callbackRef,
@@ -486,6 +531,7 @@ describe("the card showings", () => {
         atMs: testNowMs,
       },
     });
+    expect(await showingsOf(denied.test).summary(denied.intent, live)).toStrictEqual(summary);
     const late = await proposed();
     await late.test.clock.advance(60_000);
     await answer(late, "deny");
@@ -505,6 +551,13 @@ describe("the card showings", () => {
     expect(await showingsOf(shown.test).settled(shown.intent, live)).toBe(undefined);
     const unknownIntent = "int_0190f1c2-3a4b-7c5d-8e6f-000000000009" as Id<"int">;
     expect(await showingsOf(shown.test).settled(unknownIntent, live)).toBe(undefined);
+    const open = await proposed();
+    const summaries = [
+      showingsOf(shown.test).summary(shown.intent, live),
+      showingsOf(shown.test).summary(unknownIntent, live),
+      showingsOf(open.test).summary(open.intent, live),
+    ];
+    expect(await Promise.all(summaries)).toStrictEqual([undefined, undefined, undefined]);
   });
 
   it("read no facts for another kind of intent, or one without a quote", async () => {

@@ -78,7 +78,11 @@ async function confirmsInTelegram(world: AlertRuleMachine): Promise<MadeRule> {
   ]);
   await confirmInTelegram(world);
   expect(chatTexts(world)).toStrictEqual([
-    `${done} Alert rule "BNB breakout" active: buy TKN with $20.00 of FAKE on each alert · until Feb 14, 2027, 08:00:00`,
+    [
+      `Alert rule · main · ${paper} Paper`,
+      'Approve alert rule "BNB breakout": buy TKN with $20.00 of FAKE on each alert · at most 1 a minute',
+      `${done} Alert rule "BNB breakout" active: buy TKN with $20.00 of FAKE on each alert · until Feb 14, 2027, 08:00:00`,
+    ].join("\n"),
   ]);
   expect(world.botApi.messages()[0]?.buttons).toStrictEqual([]);
   return rule;

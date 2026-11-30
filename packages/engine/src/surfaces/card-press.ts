@@ -16,7 +16,8 @@ export interface CardPress {
  * closed it; every copy becomes the receipt of `closing`, or of what followed a confirmation as
  * the press found it: `paper` once a paper intent recorded its fill, `written` once an unfreeze
  * or an auto order's card took effect, `live` once a live intent ended, or any intent ended
- * before it sent or filled. `open`: the card waits for another answer, with the reason when a
+ * before it sent or filled, below the `summary` of what the card confirmed when the engine still
+ * draws it. `open`: the card waits for another answer, with the reason when a
  * re-quote or its simulation failed and the values its words may name. `locked`: a Confirm of a live intent while the engine is
  * locked; the card waits, and the presser is told to run `binference unlock`. `braked`: a Confirm of
  * an unfreeze while bInference's breaker holds the install (decision 0441); the card waits, and the

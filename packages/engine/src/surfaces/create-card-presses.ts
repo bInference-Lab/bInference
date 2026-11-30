@@ -26,8 +26,11 @@ export interface CardPressesOptions {
   readonly answer: AnswerCard;
   /** The owner's numeric Telegram id, or `undefined` before the owner pairs. */
   readonly ownerId: OwnerIdOf;
-  /** What followed the card's closing, which the pressed copy's receipt shows. */
-  readonly showings: Pick<CardShowings, "settled">;
+  /**
+   * What followed the card's closing, and the summary of what it confirmed, which the pressed
+   * copy's receipt shows.
+   */
+  readonly showings: Pick<CardShowings, "settled" | "summary">;
 }
 
 const unknown: CardStanding = { status: "unknown" };
@@ -61,12 +64,18 @@ async function standingOf(
   if (closing === undefined) {
     return unknown;
   }
-  const settled = await options.showings.settled(intent.record.id, { signal });
+  // The pressed copy keeps what the card confirmed, also before a paper fill lands; `settled`
+  // draws no summary, so the press asks for it.
+  const [settled, summary] = await Promise.all([
+    options.showings.settled(intent.record.id, { signal }),
+    options.showings.summary(intent.record.id, { signal }),
+  ]);
+  const kept = summary === undefined ? {} : { summary };
   if (settled === undefined) {
-    return { status: "closed", closing };
+    return { status: "closed", closing, ...kept };
   }
   const { ref: _ref, ...after } = settled;
-  return { ...after, status: "closed" };
+  return { ...after, ...kept, status: "closed" };
 }
 
 /**

@@ -43,13 +43,15 @@ const answered = {
 } as const;
 
 // A relay whose cards, outbox and chat replies write what they were asked into `events`; the
-// intent's card settles as `settling` says.
+// intent's card settles as `settling` says, its summary drawn apart, as the engine draws it.
 function setUp(passes: OutboxPass[] = [], settling?: CardSettling) {
   const events: string[] = [];
   const clock = createManualClock(nowMs);
+  const { summary, ...read } = settling ?? sending;
   const showings = {
     opened: async (ref: CardVersionRef) => Promise.resolve(ref),
-    settled: async () => Promise.resolve(settling),
+    settled: async () => Promise.resolve(settling === undefined ? undefined : read),
+    summary: async () => Promise.resolve(summary),
   } as unknown as CardShowings;
   const cards = {
     show: async (showing: CardVersionRef) => {
@@ -57,7 +59,8 @@ function setUp(passes: OutboxPass[] = [], settling?: CardSettling) {
       return Promise.resolve(ok(undefined));
     },
     settle: async (settled: CardSettling) => {
-      events.push(`settle ${settled.live?.outcome.kind ?? settled.closing.outcome}`);
+      const kept = settled.summary === undefined ? "" : " below what it confirmed";
+      events.push(`settle ${settled.live?.outcome.kind ?? settled.closing.outcome}${kept}`);
       return Promise.resolve();
     },
   } as unknown as TelegramCards;
@@ -180,6 +183,27 @@ describe("the relay to the owner's chat", () => {
       "settle confirmed",
       `send ${notice(1)}`,
       "settle landed",
+      "chat closed",
+    ]);
+  });
+
+  it("keeps what a card confirmed above the receipt of its closing and of how it ended", async () => {
+    const landed = { kind: "landed", tx: { explorerLink: "https://scan.example.invalid/tx/0x01" } };
+    const summary = { lines: [], assets: {} };
+    const settling = { ...sending, summary, live: { outcome: landed, assets: {} } };
+    const test = setUp([], settling as CardSettling);
+    test.relay.relay({
+      topic: "intent",
+      kind: "card/closed",
+      data: { intent, reason: "confirmed" },
+    });
+    test.relay.relay(moved("reconciled"));
+    await test.relay.idle();
+    await test.relay.close();
+    expect(test.events).toStrictEqual([
+      `card closed ${intent}`,
+      "settle confirmed below what it confirmed",
+      "settle landed below what it confirmed",
       "chat closed",
     ]);
   });

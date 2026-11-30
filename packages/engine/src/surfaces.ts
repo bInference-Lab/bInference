@@ -26,6 +26,7 @@ export type { LiveOutcome, ReceiptAfter, WrittenOutcome } from "./confirmations/
 export type { PaperReceipt } from "./surfaces/paper-receipt.js";
 export { settledAfterOf } from "./surfaces/settling-receipt.js";
 export type { SettledAfter } from "./surfaces/settling-receipt.js";
+export type { CardSummary } from "./surfaces/card-summary.js";
 export type {
   CardSettling,
   CardShowing,

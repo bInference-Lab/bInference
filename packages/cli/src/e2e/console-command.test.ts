@@ -234,7 +234,11 @@ describe("binference console", () => {
       expect(botApi.messages()).toMatchObject([
         {
           chatId: ownerId,
-          text: `${paperIcon} Paper fill: 0.01 FAKE → 20,000,000,000 TKN`,
+          text: [
+            `Swap · main · ${paperIcon} Paper`,
+            "Sell 0.01 FAKE → at least 19,900,000,000 TKN",
+            `${paperIcon} Paper fill: 0.01 FAKE → 20,000,000,000 TKN`,
+          ].join("\n"),
           buttons: [],
         },
       ]);

@@ -192,9 +192,12 @@ async function settle(
   const read = await context.showings.settled(work.intent, call);
   const settling = work.atClosing === true ? closingOnly(read) : read;
   const isShown = work.onlyLive !== true || settling?.live !== undefined;
-  if (settling !== undefined && isShown && !isTelegramAnswer(settling)) {
-    await context.cards.settle(settling, call);
+  if (settling === undefined || !isShown || isTelegramAnswer(settling)) {
+    return;
   }
+  // Only Telegram keeps what the card confirmed above its receipt, so only the relay asks for it.
+  const summary = await context.showings.summary(work.intent, call);
+  await context.cards.settle(summary === undefined ? settling : { ...settling, summary }, call);
 }
 
 // The ids a work's log lines name, never the text of a notice.

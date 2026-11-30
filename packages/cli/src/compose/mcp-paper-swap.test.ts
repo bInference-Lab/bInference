@@ -221,8 +221,16 @@ describe.each(skeletonCompositions)(
         const tap = botApi.press({ from: ownerId, data: `bnf1:c:y:${ref}`, messageId: 1001 });
         await telegram.ingress.receive(tap, live());
         await telegram.idle();
+        // The receipt keeps what the owner confirmed, no longer waiting, above how it ended.
+        const doneHeader = `Swap · main · ${icons.paper} Paper`;
+        const receipt = [
+          doneHeader,
+          action,
+          `${icons.paper} Paper fill: 0.01 FAKE → 20,000,000,000 TKN`,
+        ];
+        const bold = { type: "bold", offset: 0, length: doneHeader.length };
         expect(botApi.messages()).toMatchObject([
-          { text: `${icons.paper} Paper fill: 0.01 FAKE → 20,000,000,000 TKN`, buttons: [] },
+          { text: receipt.join("\n"), entities: [bold], buttons: [] },
         ]);
         expect(botApi.answers()).toStrictEqual([{ callbackId: "press-9001" }]);
 
