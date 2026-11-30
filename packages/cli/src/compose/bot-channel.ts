@@ -27,16 +27,26 @@ function codeOf(error: ErrorOptions["cause"]): string {
   return error instanceof BinferenceError ? error.code : "unexpected";
 }
 
-// The menu, the outbox, the updates an earlier run stored, then long polling until the stop.
-async function runChannel(options: BotChannelOptions, signal: AbortSignal): Promise<void> {
-  const { telegram, host, logger } = options;
+// The menu and the bot's descriptions; a refusal is logged and the bot runs on without them.
+async function register(options: BotChannelOptions, signal: AbortSignal): Promise<void> {
   try {
-    await telegram.commands.register({ signal });
+    await options.telegram.commands.register({ signal });
   } catch (error) {
     if (!signal.aborted) {
-      logger.warn("telegram.menu_failed", { errorCode: codeOf(error) });
+      options.logger.warn("telegram.menu_failed", { errorCode: codeOf(error) });
     }
   }
+}
+
+// The outbox, the updates an earlier run stored, then long polling until the stop, while the menu
+// and the descriptions register beside them: a Bot API wait on one of those, such as a flood
+// wait, never holds the owner's messages back.
+async function runChannel(options: BotChannelOptions, signal: AbortSignal): Promise<void> {
+  await Promise.all([register(options, signal), receive(options, signal)]);
+}
+
+async function receive(options: BotChannelOptions, signal: AbortSignal): Promise<void> {
+  const { telegram, host, logger } = options;
   telegram.start();
   const execArgv = host.workerExecArgv === undefined ? {} : { execArgv: host.workerExecArgv };
   try {
@@ -67,9 +77,10 @@ async function runChannel(options: BotChannelOptions, signal: AbortSignal): Prom
  * Adds the bot's channel at the channels step of the startup order (ARCHITECTURE.md section 24):
  * its closer now, so the shutdown stops polling first, and `begin` once the engine is ready, since
  * the owner's calls from Telegram skip the server's check for an engine still starting. `begin`
- * registers the fast commands' menu and the bot's descriptions, starts sending the outbox's
- * notices, handles the updates an earlier run stored but did not handle, then long-polls from the
- * poll worker into the ingress.
+ * starts sending the outbox's notices, handles the updates an earlier run stored but did not
+ * handle, then long-polls from the poll worker into the ingress, while it registers the fast
+ * commands' menu and the bot's descriptions beside them; a refused registration is logged as
+ * `telegram.menu_failed`.
  * Polling that a fault no retry fixes ends, such as a refused token or another program polling
  * the bot for 2 minutes, is logged as `telegram.polling_stopped`; the engine runs on. A webhook
  * set on the bot is deleted once, and polling backs off and tries again meanwhile.

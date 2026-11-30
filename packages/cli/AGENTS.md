@@ -33,8 +33,8 @@ Rules for this package:
 - `startSelfHosted` opens the owner's bot from `telegram.botToken` (`src/compose/open-bot.ts`):
   grammY over `host.http` with the token's throttler. Its owner and card copies come from
   `engine.sqlite` (`botParts`, decision 0139), so a pairing outlasts a restart. The bot's channel (`bot-channel.ts`) adds its closer at the channels
-  step and begins only once the engine is `ready`: the menu once, the outbox, the stored updates,
-  then the poll worker. A token that cannot be read leaves the engine running without the bot.
+  step and begins only once the engine is `ready`: the outbox, the stored updates, then the poll
+  worker, with the menu and the bot's descriptions registered beside them, never before polling. A token that cannot be read leaves the engine running without the bot.
 - `binference start` runs the engine as the background service through the platform's
   `ServiceManager` (decision 0138), the OS's own unless the host names one; the service runs
   `binference start --foreground`, which is `startSelfHosted`; `binference service remove` stops

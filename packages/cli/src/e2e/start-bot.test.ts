@@ -47,8 +47,15 @@ interface BotCall {
   readonly isAnswered: boolean;
 }
 
-// The machine's world, which hears each Bot API call as it goes out and once Telegram answered.
-function watchedWorld(machine: InitMachine) {
+/** Bot API calls the world holds back until a promise settles, as a flood wait would. */
+interface HeldCalls {
+  readonly match: (method: string) => boolean;
+  readonly until: Promise<void>;
+}
+
+// The machine's world, which hears each Bot API call as it goes out and once Telegram answered,
+// and holds the calls `held` names until it lets them go.
+function watchedWorld(machine: InitMachine, held?: HeldCalls) {
   const waiters = new Set<{
     readonly match: (call: BotCall) => boolean;
     readonly done: () => void;
@@ -71,6 +78,9 @@ function watchedWorld(machine: InitMachine) {
       }
       const call = { method: url.pathname.split("/").at(-1) ?? "", body: request.body ?? "" };
       heard({ ...call, isAnswered: false });
+      if (held?.match(call.method) === true) {
+        await held.until;
+      }
       const answer = await machine.world.request(request);
       heard({ ...call, isAnswered: true });
       return answer;
@@ -91,6 +101,18 @@ const sentTo = (chatId: number, text: string) => (call: BotCall) =>
 // The start code of a pairing link.
 function startCodeOf(link: string): string {
   return new URL(link).searchParams.get("start") ?? "";
+}
+
+// The nth answer Telegram gave to a call of this method, counted from the engine's start.
+function answered(method: string, nth: number) {
+  const seen = { answers: 0 };
+  return (call: BotCall): boolean => {
+    if (call.method !== method || !call.isAnswered) {
+      return false;
+    }
+    seen.answers += 1;
+    return seen.answers >= nth;
+  };
 }
 
 // The engine's nth long poll for updates, counted from its start.
@@ -173,7 +195,7 @@ describe("the owner's bot in binference start", () => {
     await expect(engines.start(machine, { parts: { http: world.http } })).resolves.toMatchObject({
       state: "ready",
     });
-    await world.until((call) => call.method === "getUpdates");
+    await world.until(answered("setMyCommands", 2));
     expect(machine.bot.menus()).toHaveLength(2);
     expect(machine.bot.menus()).toContainEqual(expect.objectContaining({ languageCode: "zh" }));
     machine.bot.push(ownerText(1, `/start ${code}`));
@@ -186,6 +208,35 @@ describe("the owner's bot in binference start", () => {
     expect(frozen.code).toBe(0);
     await world.until(sent("is frozen from the CLI."));
   });
+
+  it(
+    "polls while its descriptions wait on Telegram, and runs on past a refused one",
+    slow,
+    async () => {
+      const { machine } = await setUp();
+      const gate: { letGo?: () => void } = {};
+      const until = new Promise<void>((resolve) => {
+        gate.letGo = resolve;
+      });
+      const world = watchedWorld(machine, {
+        match: (method) => method === "setMyDescription",
+        until,
+      });
+      const refused = { status: 400, description: "Bad Request: description is too long" };
+      machine.bot.failNext("setMyShortDescription", refused);
+      await engines.start(machine, { parts: { http: world.http } });
+      // The long poll starts while the first description is still held at Telegram.
+      await world.until(poll(1));
+      gate.letGo?.();
+      await world.until(answered("setMyDescription", 2));
+      await world.until(answered("setMyShortDescription", 2));
+      await engines.stopAll();
+      const failed = (await engineLogLines(machine)).filter((line) =>
+        line.includes('"event":"telegram.menu_failed"'),
+      );
+      expect(failed).toHaveLength(1);
+    },
+  );
 
   it("still answers the owner it paired after the engine restarts", slow, async () => {
     const { machine, clock, code } = await setUp();
