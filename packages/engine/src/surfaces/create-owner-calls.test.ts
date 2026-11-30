@@ -4,7 +4,12 @@ import { type ArgsOf, operations, takesOwnerKey } from "@binference/protocol";
 import { describe, expect, it } from "vitest";
 import type { ConfigChanges } from "../config-changes/config-change-parts.js";
 import { expectOk, testAgent } from "../intents/test-intents.js";
-import { startTestEngine, type TestEngine } from "../operations/test-engine.js";
+import {
+  startTestEngine,
+  type TestEngine,
+  testCall,
+  testCallers,
+} from "../operations/test-engine.js";
 import { rescueCustody, rescueSteps, setUpRescue, testHeld } from "../safety/test-rescue.js";
 import {
   createOwnerCalls,
@@ -169,6 +174,39 @@ describe("the owner's calls from Telegram", () => {
     const refused = await Promise.all(others.map(async (patch) => change(patch)));
     expect(refused.map((result) => result.ok)).toStrictEqual([false, false, false]);
     expect(seen).toStrictEqual([[{ owner: { locale: "zh" } }, ["read", "confirm", "chat"]]]);
+  });
+
+  it("cancels what waits, a limit, a send level or a rescue address, as the owner alone", async () => {
+    const test = await startTestEngine({ agent: { sendLevel: 3 } });
+    const { handlers } = test.engine;
+    const agent = { agent: testAgent };
+    const changes = { perTradeUsdMicros: 10_000_000_000n };
+    expectOk(await handlers["limit/set"](testCall({ ...agent, changes }, testCallers.cli)));
+    expectOk(await handlers["sendLevel/set"](testCall({ ...agent, level: 1 }, testCallers.cli)));
+    const calls = callsOf(handlers);
+    // Each cancel the chat runs, one after the other, for a sender.
+    const cancelAs = async (senderId: number) => [
+      await calls.call({ op: "limit/cancelPending", args: agent, senderId }, live),
+      await calls.call({ op: "sendLevel/cancelPending", args: agent, senderId }, live),
+      await calls.call({ op: "safety/cancelRescueChange", args: {}, senderId }, live),
+    ];
+    const pending = async () => [
+      expectOk(await calls.call({ op: "limit/get", args: agent, senderId: ownerId }, live)).pending,
+      expectOk(await calls.call({ op: "sendLevel/get", args: agent, senderId: ownerId }, live))
+        .pending,
+    ];
+    const refused = { ok: false, error: "auth.scope" };
+    await expect(cancelAs(ownerId + 1)).resolves.toStrictEqual([refused, refused, refused]);
+    expect((await pending()).every((each) => each !== undefined)).toBe(true);
+    const done = await cancelAs(ownerId);
+    expect(done.map((answered) => answered.ok)).toStrictEqual([true, true, true]);
+    await expect(pending()).resolves.toStrictEqual([undefined, undefined]);
+    expect(test.pushes.filter((push) => push.kind === "notice/new")).toMatchObject([
+      { data: { key: "notice.limitChange", values: { pending: "yes" } } },
+      { data: { key: "notice.sendLevel", values: { pending: "yes" } } },
+      { data: { key: "notice.limitChangeCancelled" } },
+      { data: { key: "notice.sendLevelCancelled" } },
+    ]);
   });
 
   it("freezes every agent as the owner on Telegram, and the notice names Telegram", async () => {

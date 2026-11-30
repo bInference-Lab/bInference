@@ -77,7 +77,7 @@ binference limit
 binference limit set limits.perTradeUsd=50
 ```
 
-更严格的限额立即生效。更宽松的限额要等 24 小时，并且你会收到通知，所以不是你做的更改可以用 `binference limit cancel` 阻止。在 Telegram 中，`/limits` 显示限额，它的按钮只能让限额更严格。
+更严格的限额立即生效。更宽松的限额要等 24 小时，并且你会收到通知，所以不是你做的更改可以用 `binference limit cancel` 或 Telegram 中该通知的「取消更宽松的限额」按钮阻止。在 Telegram 中，`/limits` 显示限额，它的按钮只能让限额更严格。
 
 ## 切换到实盘
 

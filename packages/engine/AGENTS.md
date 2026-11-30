@@ -432,7 +432,8 @@ Rules for this package:
   through `createOwnerCalls`, only for the owner's numeric Telegram id, as the caller
   `{ kind: "telegram" }` with `read` and `confirm`: what they change is journaled, ledgered and
   announced as done from Telegram, and an operation joins `ownerChatOperations` only when its
-  scope is one of those two. The exceptions are `config/change` with one patch of
+  scope is one of those two, such as the cancels of a rescue address, looser limits or a looser
+  send level that wait, which a notice's button runs (decision 0474). The exceptions are `config/change` with one patch of
   `ownerChatPatchSchema`: `owner.locale` or one key of `telegram.replies` (decisions 0134 and 0377), any other patch from the chat `auth.scope`; and
   `config/propose`, a `propose` operation whose change waits for the owner's tap on its card (decision 0393), and
   `engine/restart`, the owner's `/restart` (decision 0395). A card version is drawn from the stored intent, a press is

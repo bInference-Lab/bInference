@@ -87,8 +87,9 @@ binference limit set limits.perTradeUsd=50 limits.rollingDayUsd=300
 
 A stricter limit applies at once. A looser one waits 24 hours, and you get the
 [`limitChange`](/reference/notices/#limitchange) notice, so a change you did not make can be
-stopped: `binference limit cancel` drops the looser limits that wait. In Telegram, `/limits` shows
-the limits, and its buttons can only make them stricter.
+stopped: `binference limit cancel` drops the looser limits that wait, and so does the notice's
+Cancel looser limits button in Telegram. In Telegram, `/limits` shows the limits, and its buttons
+can only make them stricter.
 
 The Limits screen of the console and the Mini App shows each agent's limits and changes one at a
 time: pick the limit and type its new value in the unit it shows, such as `50` dollars or `0.5`
@@ -183,13 +184,15 @@ simulation fails is left out, and each step is retried up to 3 times. The
 The rescue address is set at `binference init`. To change it, run `binference rescue set <address>`
 with your owner key: the new address takes effect after 24 hours, and the old one works until then.
 You get the [`rescueAddress`](/reference/notices/#rescueaddress) notice; if you did not ask for it,
-run `binference rescue cancel`.
+tap its Cancel the change button in Telegram, or run `binference rescue cancel`.
 
 ## Send levels
 
 A send pays only your rescue address or a saved address, at every level. The send level of an agent
 narrows it further: 0 and 1 allow any saved address, 2 allows an address only 24 hours after it was
-saved, and 3 allows no sends. New agents start at `defaults.sendLevel`, 0 by default. The
+saved, and 3 allows no sends. New agents start at `defaults.sendLevel`, 0 by default. A looser
+level waits 24 hours and comes with the [`sendLevel`](/reference/notices/#sendlevel) notice, whose
+Cancel the change button in Telegram drops it. The
 [sends and bridges guide](/guides/sends-and-bridges/) covers the address book.
 
 ## Check your install

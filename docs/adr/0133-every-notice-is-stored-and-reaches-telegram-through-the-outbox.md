@@ -1,6 +1,6 @@
 # 0133. Every notice is stored and reaches Telegram through the outbox
 
-Status: Accepted
+Status: Amended by 0474
 
 ## Context
 

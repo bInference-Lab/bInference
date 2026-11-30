@@ -16,8 +16,11 @@ import { ownerChatPatchSchema } from "./owner-chat-patch.schema.js";
  * helpers, goal and shell commands, as the console's Stop (decisions 0403, 0407 and 0409),
  * `chat/clear`, the chat's goal (`goal/get`, `goal/set` and `goal/change`, decision 0407), the
  * skill proposals and waiting skills the owner applies, rejects or accepts from `/skills`
- * (decision 0408), and `model/set`, a model the config names for the agent (decision 0204). None
- * is local or takes the owner key.
+ * (decision 0408), and `model/set`, a model the config names for the agent (decision 0204). A
+ * notice's button cancels the change that waits it announced, braking from the chat as rule 11
+ * allows: `safety/cancelRescueChange`, `limit/cancelPending` and `sendLevel/cancelPending`, after
+ * `safety/status`, `limit/get` or `sendLevel/get` read that it still waits (decision 0474). None is
+ * local or takes the owner key.
  * `limit/set` runs with `confirm` alone, so its handler takes only a stricter limit
  * (decision 0111). `config/change` runs only to set `owner.locale` or `telegram.replies`, the
  * exceptions to its `admin` scope (decisions 0134 and 0377). Any other setting changes through
@@ -30,9 +33,13 @@ export const ownerChatOperations = [
   "safety/status",
   "safety/freeze",
   "safety/rescue",
+  "safety/cancelRescueChange",
   "agent/goPaper",
   "limit/get",
   "limit/set",
+  "limit/cancelPending",
+  "sendLevel/get",
+  "sendLevel/cancelPending",
   "portfolio/get",
   "portfolio/pnl",
   "order/list",

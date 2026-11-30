@@ -3,6 +3,7 @@ import { BinferenceError, type Clock, type Logger } from "@binference/core";
 import type { OwnerStore } from "@binference/engine/surfaces";
 import type { MessageLocale, MessageValues } from "@binference/i18n";
 import type { Api } from "grammy";
+import { type CardCalls, createCardCalls } from "../cards/card-calls.js";
 import type { CardShowing, TelegramCards } from "../cards/create-telegram-cards.js";
 import type { ReplySettings } from "../chat/chat-replies-options.js";
 import { createOwnerFormatters, type OwnerFormatters } from "../format/owner-formatters.js";
@@ -12,14 +13,16 @@ import type { OwnerCalls } from "../ports.js";
 import type { ButtonPress, ChatPost } from "../updates/chat-update.schema.js";
 import { runHalve, runLimits, runPaper } from "./agent-commands.js";
 import { runAi, runPickModel } from "./ai-command.js";
+import { runCancelWaiting } from "./cancel-waiting.js";
 import { runAgents, runClear, runSchedules, runStop, runUse } from "./chat-commands.js";
-import { commandCallbackSchema } from "./command-callback.schema.js";
+import { type CommandCallback, commandCallbackSchema } from "./command-callback.schema.js";
 import type { CommandContext, CommandRun, PressContext } from "./command-context.js";
 import { commandArgs, commandOf, type FastCommandName, fastCommandNames } from "./command-of.js";
 import { runConfig, runRestart } from "./config-command.js";
 import { runConsole } from "./console-command.js";
 import { runGoal } from "./goal-command.js";
 import { runLang, runLanguage } from "./lang-command.js";
+import type { GoPress } from "./notice-callback.js";
 import { runOrders } from "./orders-command.js";
 import { runBalance } from "./portfolio-commands.js";
 import { runPositions } from "./positions-command.js";
@@ -154,6 +157,8 @@ interface Asker {
 interface Parts {
   readonly options: FastCommandsOptions;
   readonly bot: BotCalls;
+  /** Removes a message's buttons, as a card's do. */
+  readonly markup: Pick<CardCalls, "dropButtons">;
   readonly formatters: OwnerFormatters;
 }
 
@@ -199,6 +204,7 @@ function pressContextOf(
   return {
     ...contextOf(parts, asker),
     edit: async (text, buttons) => bot.edit({ chatId, messageId }, text, { signal, buttons }),
+    dropButtons: async () => parts.markup.dropButtons({ chatId, messageId }, { signal }),
     answer: async (notice) => bot.answer(press.callbackId, notice, { signal }),
     wordsIn: (locale) => {
       const formatter = parts.formatters({ ...parts.options.display(), locale });
@@ -208,14 +214,44 @@ function pressContextOf(
   };
 }
 
+// A notice's button runs its command as if the owner typed it, for the agent the notice is about
+// when it names one: the reply goes as new messages, and the notice keeps its buttons.
+async function runPressedCommand(context: PressContext, go: GoPress): Promise<void> {
+  const { agent } = go;
+  const forAgent =
+    agent === undefined ? context : { ...context, pickedAgent: async () => Promise.resolve(agent) };
+  await runs[go.command](forAgent);
+  await context.answer();
+}
+
+async function runPress(context: PressContext, data: CommandCallback): Promise<void> {
+  switch (data.kind) {
+    case "skill":
+      return runSkillChoice(context, data.choice);
+    case "model":
+      return runPickModel(context, data.digest);
+    case "replies":
+      return runReplyChoice(context, data.choice);
+    case "halve":
+      return runHalve(context, data.limit);
+    case "language":
+      return runLanguage(context, data.locale);
+    case "go":
+      return runPressedCommand(context, data);
+    case "cancel":
+      return runCancelWaiting(context, data.waiting);
+  }
+}
+
 /**
  * Creates the owner's fast commands (spec 4, section 5). Each runs the engine's operations as the
  * owner on Telegram through `calls` and answers in the chat it came from, in the owner's language,
  * split at line breaks into messages Telegram takes. No command reaches the agent's model.
  */
 export function createFastCommands(options: FastCommandsOptions): FastCommands {
-  const { logger } = options;
-  const parts = { options, bot: createBotCalls(options.api), formatters: createOwnerFormatters() };
+  const { logger, api } = options;
+  const formatters = createOwnerFormatters();
+  const parts = { options, bot: createBotCalls(api), markup: createCardCalls(api), formatters };
   return {
     async answer(post, { signal }) {
       const command = commandOf(post);
@@ -235,22 +271,7 @@ export function createFastCommands(options: FastCommandsOptions): FastCommands {
         return false;
       }
       const context = pressContextOf(parts, { press: pressed, chatId, messageId }, signal);
-      const { data } = callback;
-      const run = async (): Promise<void> => {
-        if (data.kind === "skill") {
-          return runSkillChoice(context, data.choice);
-        }
-        if (data.kind === "model") {
-          return runPickModel(context, data.digest);
-        }
-        if (data.kind === "replies") {
-          return runReplyChoice(context, data.choice);
-        }
-        return data.kind === "halve"
-          ? runHalve(context, data.limit)
-          : runLanguage(context, data.locale);
-      };
-      await runCaught(run, context, logger);
+      await runCaught(async () => runPress(context, callback.data), context, logger);
       return true;
     },
     register: async ({ signal }) => registerCommands(options.api, { signal }),

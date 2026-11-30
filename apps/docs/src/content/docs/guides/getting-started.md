@@ -103,8 +103,9 @@ binference limit set limits.perTradeUsd=50
 ```
 
 A stricter limit applies at once. A looser one waits 24 hours, and you get a notice, so a change
-you did not make can be stopped with `binference limit cancel`. In Telegram, `/limits` shows the
-limits, and its buttons can only make them stricter.
+you did not make can be stopped with `binference limit cancel` or the notice's Cancel looser limits
+button in Telegram. In Telegram, `/limits` shows the limits, and its buttons can only make them
+stricter.
 
 ## Go live
 

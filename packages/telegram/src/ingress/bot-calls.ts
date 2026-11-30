@@ -9,9 +9,16 @@ import { splitText } from "../split/split-text.js";
 import { sayFileWith, type UploadedFile } from "./bot-file-calls.js";
 import type { ReplyTarget } from "./decide-update.js";
 
-/** An inline button: a press carries its callback data, or opens the Mini App at an HTTPS URL. */
+/**
+ * An inline button: a press carries its callback data, or opens the Mini App at an HTTPS URL. A
+ * button with callback data may carry its colour: red, green or blue.
+ */
 type Button =
-  | { readonly text: string; readonly data: string }
+  | {
+      readonly text: string;
+      readonly data: string;
+      readonly style?: "danger" | "success" | "primary";
+    }
   | { readonly text: string; readonly webApp: string };
 
 /** Rows of inline buttons. */
@@ -127,7 +134,11 @@ function markupOf(buttons: ButtonRows | undefined) {
     row.map((button) =>
       "webApp" in button
         ? { text: button.text, web_app: { url: button.webApp } }
-        : { text: button.text, callback_data: button.data },
+        : {
+            text: button.text,
+            callback_data: button.data,
+            ...(button.style === undefined ? {} : { style: button.style }),
+          },
     ),
   );
   return { reply_markup: { inline_keyboard: inlineKeyboard } };

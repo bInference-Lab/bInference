@@ -69,7 +69,7 @@ binference 用三层保护你的资金。**限额**是 Agent 的额度，引擎�
 binference limit set limits.perTradeUsd=50 limits.rollingDayUsd=300
 ```
 
-更严格的限额立即生效。更宽松的限额要等 24 小时，你会收到 [`limitChange`](/zh-cn/reference/notices/#limitchange) 通知，以便阻止不是你做的修改：`binference limit cancel` 会撤销等待中的宽松限额。在 Telegram 中，`/limits` 显示限额，其按钮只能让限额更严格。
+更严格的限额立即生效。更宽松的限额要等 24 小时，你会收到 [`limitChange`](/zh-cn/reference/notices/#limitchange) 通知，以便阻止不是你做的修改：`binference limit cancel` 会撤销等待中的宽松限额，Telegram 中该通知的「取消更宽松的限额」按钮也一样。在 Telegram 中，`/limits` 显示限额，其按钮只能让限额更严格。
 
 控制台和 Mini App 的「交易限额」页面显示每个 Agent 的限额，每次修改一项：选择限额，按它显示的单位输入新值，例如 `50` 美元或 `0.5` 百分比。更严格的限额立即生效；更宽松的限额会显示其 24 小时何时结束，「取消更宽松的限额」会撤销等待中的限额。被拒绝的修改会说明原因。网络费预留只能在终端修改。
 
@@ -123,11 +123,11 @@ binference limit set limits.perTradeUsd=50 limits.rollingDayUsd=300
 
 用 `binference rescue`、Telegram 中的 `/rescue`，或控制台或 Mini App「安全」页面上的「打开紧急转出卡片」打开它，然后确认卡片。模拟失败的转账会被跳过，每一步最多重试 3 次。[`rescue`](/zh-cn/reference/notices/#rescue) 通知会告诉你它已开始。
 
-紧急转出地址在 `binference init` 时设置。要修改它，用你的所有者密钥运行 `binference rescue set <address>`：新地址在 24 小时后生效，在此之前旧地址仍然有效。你会收到 [`rescueAddress`](/zh-cn/reference/notices/#rescueaddress) 通知；如果不是你要求的，运行 `binference rescue cancel`。
+紧急转出地址在 `binference init` 时设置。要修改它，用你的所有者密钥运行 `binference rescue set <address>`：新地址在 24 小时后生效，在此之前旧地址仍然有效。你会收到 [`rescueAddress`](/zh-cn/reference/notices/#rescueaddress) 通知；如果不是你要求的，在 Telegram 中点它的「取消此更改」按钮，或运行 `binference rescue cancel`。
 
 ## 转账级别
 
-在每个级别，转账都只能转到你的紧急转出地址或已保存的地址。Agent 的转账级别会进一步收紧：0 和 1 允许任何已保存的地址，2 只允许保存满 24 小时的地址，3 不允许任何转账。新的 Agent 从 `defaults.sendLevel` 开始，默认为 0。[转账和跨链指南](/zh-cn/guides/sends-and-bridges/)介绍地址簿。
+在每个级别，转账都只能转到你的紧急转出地址或已保存的地址。Agent 的转账级别会进一步收紧：0 和 1 允许任何已保存的地址，2 只允许保存满 24 小时的地址，3 不允许任何转账。新的 Agent 从 `defaults.sendLevel` 开始，默认为 0。更宽松的级别要等 24 小时，并附带 [`sendLevel`](/zh-cn/reference/notices/#sendlevel) 通知，在 Telegram 中点它的「取消此更改」按钮即可撤销。[转账和跨链指南](/zh-cn/guides/sends-and-bridges/)介绍地址簿。
 
 ## 检查你的安装
 

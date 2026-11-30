@@ -115,6 +115,21 @@ names the keys and fixes the wording.
   request's id, which lives 10 minutes in engine memory. A press answers the request; it confirms
   no card. A press on a request no longer open answers `shell.request.closedToast` and changes
   nothing ([decision 0409](../DECISIONS.md#d0409)).
+- A notice's button ([section 4](#section-4)) carries `bnf1:g:<command>:<agent>`, which runs a
+  fast command that changes nothing (`wallet`, `skills`, `status`, `balance`, `positions`,
+  `orders`, `limits`, `spend` or `help`) as if the owner typed it, for the agent the notice is
+  about (`bnf1:g:<command>` for a notice about none, for the chat's agent), or
+  `bnf1:p:r:<address>`, `bnf1:p:l:<agent>` or
+  `bnf1:p:s:<agent>`, which cancels the new rescue address the notice named, the agent's looser
+  limits or its looser send level that wait. `<address>` is the address part of the rescue
+  address's account, letters and digits, at most 55 of them so the data fits 64 bytes; a notice
+  whose address does not fit gets no button. A cancel is braking
+  ([rule 11](../ARCHITECTURE.md#rule-11)): it runs `safety/cancelRescueChange`,
+  `limit/cancelPending` or `sendLevel/cancelPending` as the owner on Telegram once a read says the
+  change still waits, for a rescue only while the address waiting is the one the data names. A
+  command's reply goes as new messages and the
+  notice keeps its button; after a cancel, a refusal or a change that no longer waits, the press is
+  answered and the notice's buttons go ([decision 0474](../DECISIONS.md#d0474)).
 - The engine checks that the presser is the owner's numeric Telegram id, writes the decision
   durably, then answers `answerCallbackQuery`.
 - First answer wins: the other surfaces' buttons are removed, and every copy becomes the receipt.
@@ -854,8 +869,8 @@ agent's topic, made the first time with the agent's name. Otherwise, and for a n
 not name the agent, the agent's name comes first: `telegram.notice.agent`, "{agent} · {notice}" /
 「{agent} · {notice}」. A notice that names no agent goes to the chat itself.
 
-**How a notice shows in Telegram.** A notice is drawn from the same tags as a card
-([section 3.1](#section-3-1)): its message and each message that follows it, its own words apart
+**How a notice shows in Telegram** ([decision 0474](../DECISIONS.md#d0474)). A notice is drawn
+from the same tags as a card ([section 3.1](#section-3-1)): its message and each message that follows it, its own words apart
 from its values. A command between backticks in the words shows in `code` without them; the
 values `address`, `recipient` and `txHash` show in `code`; a late bridge's `{statusUrl}` shows as
 a link labelled `telegram.link.explorer` with the page's host, "View on {explorer}" / 「在
@@ -864,6 +879,26 @@ is bold. A value never becomes markup from its text. A notice Telegram cannot pa
 plain text. A notice about an intent answers the newest message of the intent's card in the owner's
 chat, so it shows under the card it is about; its first message only, when it splits. Cards go to
 the chat itself, so a notice in an agent's topic answers no card.
+
+**Buttons on notices.** A notice that asks the owner to act carries one row of buttons on its last
+message ([section 2](#section-2) gives their callback data):
+
+| Notice                                     | Button                                      | English              | 中文             |
+| ------------------------------------------ | ------------------------------------------- | -------------------- | ---------------- |
+| `notice.rescueAddress`                     | `telegram.notice.cancelChange`, red         | Cancel the change    | 取消此更改       |
+| `notice.limitChange`, `pending` is `yes`   | `telegram.notice.cancelLimits`, red         | Cancel looser limits | 取消更宽松的限额 |
+| `notice.sendLevel`, `pending` is `yes`     | `telegram.notice.cancelChange`, red         | Cancel the change    | 取消此更改       |
+| `notice.lowGas`                            | `telegram.notice.depositAddress`, `/wallet` | Deposit address      | 充值地址         |
+| `notice.skillProposed`, `notice.skillHeld` | `telegram.notice.review`, blue, `/skills`   | Review               | 查看             |
+
+A cancel pressed once the change no longer waits answers `telegram.notice.nothingWaits`: "Nothing
+waits to be cancelled: the change was cancelled already, or it took effect." / 「没有等待取消的更改：
+它已被取消，或已经生效。」 A rescue cancel pressed while another address waits than the one its
+notice named cancels nothing and answers `telegram.notice.otherWaits`: "A newer rescue address
+waits. This button cancels only the one its notice named; /status shows the newer one." /
+「有更新的紧急转出地址正在等待生效。此按钮只取消其通知中的那个地址；/status 会显示更新的地址。」 Cancelling looser
+limits drops every looser limit of the agent that waits. Deposit address and Review act on the
+agent the notice is about.
 
 **Parts.** `{orderKind}` is `order.kind`, the kind's name as `/orders` words it: "{kind, select,
 limit {Limit order} takeProfit {Take-profit} stopLoss {Stop-loss} trailing {Trailing stop} dca

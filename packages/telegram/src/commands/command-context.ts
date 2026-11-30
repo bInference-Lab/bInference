@@ -73,6 +73,8 @@ export type CommandRun = (context: CommandContext) => Promise<void>;
 export interface PressContext extends CommandContext {
   /** Edits the message the pressed button sits on: its text and its buttons. */
   readonly edit: (text: string, buttons: ButtonRows) => Promise<void>;
+  /** Removes the buttons of the message the pressed button sits on, and keeps its text. */
+  readonly dropButtons: () => Promise<void>;
   /** Answers the press: with a short notice, or silently to stop the button's spinner. */
   readonly answer: (notice?: string) => Promise<void>;
   /** The text of a message key in a language, such as the one the owner switches to. */

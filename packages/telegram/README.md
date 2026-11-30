@@ -22,7 +22,8 @@ journaled and announced as made from Telegram, and `/rescue` opens the rescue ca
 everything is frozen. Their menu is registered in English and Chinese. The engine's notices,
 such as a limit change that waits ("Not you? Cancel now") or a freeze, reach the owner's chat in
 the owner's language, each command in them in code, and a notice about a trade shows as an
-answer to the trade's card.
+answer to the trade's card. A notice that asks the owner to act carries its button: one cancels
+the waiting change, one shows the deposit address, one opens the skills to review.
 
 Any other message from the owner goes to the agent: a paste Telegram split, or an album, goes as
 one message, with at most 4 photos. While the agent works, one status message shows how long, or

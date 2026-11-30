@@ -72,7 +72,7 @@ Rules for this package:
   uploads as photos, read whole into bytes by the fetch layer, at most 10 MB. The files the agent sent go as documents (`src/chat/sent-documents.ts`, decision 0400), and the videos and speech it made (`chat/media`, read from `media/read`, `src/chat/made-media-messages.ts`, decision 0405) as a video Telegram plays in place under 50 MB and a voice note with no caption. A refusal is answered with the error message of its code. The menu is registered with
   `setMyCommands` for private chats, in English and in Chinese.
 - The engine's notices of spec 4, section 4 go to the owner's chat from the outbox through
-  `createNoticeOutbox` (decision 0133), written from the engine's `noticePieces` in the owner's
+  `createNoticeOutbox` (decisions 0133 and 0474), written from the engine's `noticePieces` in the owner's
   language and timezone when each goes. `src/notices/notice-lines.ts` draws each of its lines
   from its pieces through `piece-runs.ts`, the agent's name before it in bold, and they go as
   Telegram HTML from `rich-html.ts`, split by `split-rich-lines.ts`; a message Telegram answers
@@ -80,7 +80,8 @@ Rules for this package:
   the newest message of the intent's card in the chat (`CardCopyStore.ofIntent`), with its first
   message only: cards go to the chat itself, so a notice in a topic answers none, and neither does
   one whose card has no copy in the chat or whose copies cannot be read
-  (`telegram.notice_card_unread`). A delivery is marked `unknown_after_send`
+  (`telegram.notice_card_unread`). A notice that asks the owner to act carries its buttons on its
+  last message (`notice-buttons.ts`). A delivery is marked `unknown_after_send`
   before its `sendMessage` and never sent again from there: the Bot API has no idempotency key, so
   a send that timed out or lost its answer may already show in the chat. Only a refusal Telegram
   answered, or a connection that never opened (`isUnsent` of `telegram.unreachable`), puts it back
@@ -139,7 +140,16 @@ Rules for this package:
   `bnf1:l:s:<en|zh>` (a `/lang` button sets `owner.locale` through `config/change`, decision 0134) or `bnf1:r:<m|t>:<choice>` (a `/replies` button sets one key of `telegram.replies`,
   decision 0377), the only settings the chat changes at once, or `bnf1:k:<a|r|c>:<id>` (a
   `/skills` button applies or rejects a skill proposal, or accepts a waiting skill at the hash its
-  message showed, decision 0408), and only `commandCallbackSchema` reads it.
+  message showed, decision 0408), and only `commandCallbackSchema` reads it. So does a notice's
+  button (`src/notices/notice-buttons.ts`, decision 0474): `bnf1:g:<command>:<agent>` runs a fast
+  command of `pressableCommands`, the ones that change nothing, as if the owner typed it, for the
+  agent the notice is about (`pickedAgent` answers that agent), and keeps the button;
+  `bnf1:p:r:<address>`, `bnf1:p:l:<agent>` and `bnf1:p:s:<agent>` cancel the new rescue
+  address the notice named (its address part, a button only when the data fits 64 bytes), the
+  looser limits or the looser send level that wait (`src/commands/cancel-waiting.ts`): a read of
+  what waits first, the rescue's address compared, then the cancel, the press answered with no
+  words, the refusal's error message, `telegram.notice.nothingWaits` or, while a newer rescue
+  address waits, `telegram.notice.otherWaits`, and the buttons removed.
   `/config` reads the settings through `config/view` and changes any other through
   `config/propose`, whose card applies it on the owner's tap (decision 0393), naming the key it sets
   in `replacePaths`; `/restart` runs `engine/restart` (decision 0395). A press

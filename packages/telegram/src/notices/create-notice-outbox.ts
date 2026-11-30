@@ -13,9 +13,10 @@ import type { Formatter, MessageLocale } from "@binference/i18n";
 import type { RichLine } from "@binference/rich-text";
 import type { Api } from "grammy";
 import { createOwnerFormatters } from "../format/owner-formatters.js";
-import { type BotCalls, createBotCalls } from "../ingress/bot-calls.js";
+import { type BotCalls, type ButtonRows, createBotCalls } from "../ingress/bot-calls.js";
 import { splitRichLines } from "../split/split-rich-lines.js";
 import { backoffAfter, type DeliveryFate, deliveryFateOf } from "./delivery-fate.js";
+import { noticeButtons } from "./notice-buttons.js";
 import { noticeLines } from "./notice-lines.js";
 import {
   createNoticePlaces,
@@ -89,9 +90,16 @@ interface Placed extends Send {
   readonly threadId?: number;
 }
 
-/** A notice's messages to send, and the card message the first answers. */
+/** A notice drawn for Telegram: its lines, and the buttons it asks the owner to press. */
+interface Drawn {
+  readonly lines: readonly RichLine[];
+  readonly buttons: ButtonRows;
+}
+
+/** A notice's messages to send, the card message the first answers, and the last's buttons. */
 interface NoticeMessage {
   readonly parts: readonly (readonly RichLine[])[];
+  readonly buttons: ButtonRows;
   readonly replyTo?: number;
 }
 
@@ -126,8 +134,17 @@ function fieldsOf(delivery: NoticeDelivery, errorCode: string): LogFields {
   };
 }
 
+// Only the first part answers the card, and only the last carries the buttons, under the words
+// they act on.
+function partOptions(message: NoticeMessage, done: number) {
+  const { replyTo, buttons, parts } = message;
+  return {
+    ...(done === 0 && replyTo !== undefined ? { replyTo } : {}),
+    ...(done === parts.length - 1 && buttons.length > 0 ? { buttons } : {}),
+  };
+}
+
 // Sends the parts one at a time, so they reach the chat in order, and stops at the first fault.
-// Only the first answers the card.
 async function sendParts(sender: Sender, send: Placed, message: NoticeMessage): Promise<Sent> {
   const thread = send.threadId === undefined ? {} : { threadId: send.threadId };
   const target = { chatId: send.chatId, ...thread };
@@ -136,10 +153,9 @@ async function sendParts(sender: Sender, send: Placed, message: NoticeMessage): 
     if (part === undefined) {
       return { parts: done };
     }
-    const { replyTo } = message;
-    const reply = done === 0 && replyTo !== undefined ? { replyTo } : {};
+    const options = { signal: send.signal, ...partOptions(message, done) };
     try {
-      await sender.bot.replyRich(target, part, { signal: send.signal, ...reply });
+      await sender.bot.replyRich(target, part, options);
     } catch (error) {
       send.signal.throwIfAborted();
       return error instanceof BinferenceError ? { parts: done, fault: error } : { parts: done };
@@ -191,15 +207,16 @@ async function settleFault(sender: Sender, send: Placed, sent: Sent): Promise<St
   return requeue(sender, send, clock.now() + fate.afterMs);
 }
 
-// Draws the notice's lines first: a notice that cannot be drawn fails before anything is sent.
-function linesOf(
-  sender: Sender,
-  delivery: NoticeDelivery,
-  place: NoticePlace,
-): readonly RichLine[] | undefined {
-  const display = { formatter: sender.formatter(), chains: sender.options.chains };
+// Draws the notice first: a notice that cannot be drawn fails before anything is sent.
+function drawnOf(sender: Sender, delivery: NoticeDelivery, place: NoticePlace): Drawn | undefined {
+  const formatter = sender.formatter();
+  const display = { formatter, chains: sender.options.chains };
+  const { notice } = delivery.record;
   try {
-    return noticeLines(delivery.record.notice, place, display);
+    return {
+      lines: noticeLines(notice, place, display),
+      buttons: noticeButtons(notice, formatter),
+    };
   } catch (error) {
     const errorCode = error instanceof BinferenceError ? error.code : "unexpected";
     sender.options.logger.warn("telegram.notice_failed", fieldsOf(delivery, errorCode));
@@ -238,8 +255,8 @@ async function deliver(sender: Sender, send: Send): Promise<Step> {
   if (place.kind === "wait") {
     return { kind: "wait", atMs: place.atMs };
   }
-  const lines = linesOf(sender, delivery, place);
-  if (lines === undefined) {
+  const drawn = drawnOf(sender, delivery, place);
+  if (drawn === undefined) {
     await notices.move({ id: delivery.id, from: "queued", to: "failed" }, { signal });
     return next;
   }
@@ -248,10 +265,10 @@ async function deliver(sender: Sender, send: Send): Promise<Step> {
   if (!(await notices.move(claim, { signal })).ok) {
     return next;
   }
-  const parts = splitRichLines(lines);
+  const parts = splitRichLines(drawn.lines);
   const placed = place.kind === "topic" ? { ...send, threadId: place.threadId } : send;
   const reply = replyTo === undefined ? {} : { replyTo };
-  const sent = await sendParts(sender, placed, { parts, ...reply });
+  const sent = await sendParts(sender, placed, { parts, buttons: drawn.buttons, ...reply });
   if (sent.parts < parts.length) {
     return settleFault(sender, placed, sent);
   }

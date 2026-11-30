@@ -6,6 +6,14 @@ import {
 } from "@binference/engine/surfaces";
 import type { MessageLocale } from "@binference/i18n";
 import { z } from "zod";
+import {
+  cancelCallbackData,
+  goCallbackData,
+  type GoPress,
+  goPressOf,
+  type WaitingChange,
+  waitingChangeOf,
+} from "./notice-callback.js";
 import { type SkillChoice, skillCallbackData, skillChoiceOf } from "./skill-callback.js";
 
 /**
@@ -25,14 +33,17 @@ export type HalvableLimit = (typeof halvableLimits)[number];
 /**
  * What a fast command's button asks for (spec 4, section 2): halve a limit of `/limits`, or set
  * the owner's language from `/lang`, pick a model from `/ai`, set how replies show from
- * `/replies`, or apply, reject or accept a skill from `/skills` (decision 0408).
+ * `/replies`, or apply, reject or accept a skill from `/skills` (decision 0408). A notice's button
+ * runs a fast command that changes nothing, or cancels the change that waits it announced.
  */
 export type CommandCallback =
   | { readonly kind: "halve"; readonly limit: HalvableLimit }
   | { readonly kind: "language"; readonly locale: MessageLocale }
   | { readonly kind: "model"; readonly digest: string }
   | { readonly kind: "replies"; readonly choice: ReplyChoice }
-  | { readonly kind: "skill"; readonly choice: SkillChoice };
+  | { readonly kind: "skill"; readonly choice: SkillChoice }
+  | ({ readonly kind: "go" } & GoPress)
+  | { readonly kind: "cancel"; readonly waiting: WaitingChange };
 
 /** A `/replies` button's one setting: how replies grow, or how reasoning shows (decision 0377). */
 export type ReplyChoice = { readonly stream: ReplyStream } | { readonly reasoning: ReasoningShown };
@@ -61,12 +72,19 @@ function isHalvable(name: string): name is HalvableLimit {
  * The callback data of a fast command's button, within Telegram's 64 bytes: `bnf1:t:h:<limit>`
  * for a `/limits` button, the limit named by its field, `bnf1:l:s:<en|zh>` for a `/lang` button,
  * `bnf1:r:m:<progress|partial>` and `bnf1:r:t:<off|streamed|kept>` for a `/replies` button,
- * `bnf1:m:s:<digest>` for an `/ai` button, and `bnf1:k:<a|r|c>:<id>` for a `/skills` button. It
- * names no agent: a press acts on the chat's.
+ * `bnf1:m:s:<digest>` for an `/ai` button, and `bnf1:k:<a|r|c>:<id>` for a `/skills` button; a
+ * notice's `bnf1:g:<command>[:<agent>]` and `bnf1:p:<r|l|s>[:<agent>]`. Only a notice's button
+ * names an agent, the one its notice is about: every other press acts on the chat's.
  */
 export function commandCallbackData(callback: CommandCallback): string {
   if (callback.kind === "skill") {
     return skillCallbackData(callback.choice);
+  }
+  if (callback.kind === "go") {
+    return goCallbackData(callback);
+  }
+  if (callback.kind === "cancel") {
+    return cancelCallbackData(callback.waiting);
   }
   if (callback.kind === "model") {
     return `bnf1:m:s:${callback.digest}`;
@@ -78,11 +96,25 @@ export function commandCallbackData(callback: CommandCallback): string {
   return callback.kind === "halve" ? `bnf1:t:h:${callback.limit}` : `bnf1:l:s:${callback.locale}`;
 }
 
-// A `/skills` or `/replies` button's choice, which each reads from its own form of data.
+// A notice's button, which runs a fast command or cancels a change that waits.
+function noticeButtonOf(data: string): CommandCallback | undefined {
+  const go = goPressOf(data);
+  if (go !== undefined) {
+    return { kind: "go", ...go };
+  }
+  const waiting = waitingChangeOf(data);
+  return waiting === undefined ? undefined : { kind: "cancel", waiting };
+}
+
+// A `/skills`, `/replies` or notice button's choice, which each reads from its own form of data.
 function choiceOf(data: string): CommandCallback | undefined {
   const skill = skillChoiceOf(data);
   if (skill !== undefined) {
     return { kind: "skill", choice: skill };
+  }
+  const notice = noticeButtonOf(data);
+  if (notice !== undefined) {
+    return notice;
   }
   const choice = replyChoiceOf(data);
   return choice === undefined ? undefined : { kind: "replies", choice };
