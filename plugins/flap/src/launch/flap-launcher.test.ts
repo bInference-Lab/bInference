@@ -4,6 +4,7 @@ import {
   type Launcher,
   type LaunchPin,
   type LaunchPinRequest,
+  type TxDraft,
 } from "@binference/plugin-sdk";
 import { decodeEvmDraft, encodeEvmDraft } from "@binference/plugin-sdk/evm";
 import {
@@ -17,32 +18,79 @@ import { parseEther } from "viem";
 import { describe, expect, it } from "vitest";
 import { newTokenArgsOf, newTokenCallData } from "../portal/launch-call.js";
 import { flapApiFake, pinAnswer, recordedCid } from "../testing/flap-api-fake.js";
-import { launcherOver, testLaunch as launch } from "../testing/launch-fixtures.js";
+import { launcherOver, testLaunch as launch, testOwner } from "../testing/launch-fixtures.js";
 import { bnb, bscChain, recordedWallet, usdt } from "../testing/portal-fixtures.js";
+import { gateHolderAddress, recordedLockFee } from "../testing/recorded-launch-reads.js";
 
 const live = { signal: new AbortController().signal };
 const portal = accountRefSchema.parse(`${bscChain}:0xe2cE6ab80874Fa9Fa2aAE65D277Dd6B8e65C9De0`);
 
-const otherOptions = {
-  buyTaxBps: 0,
-  sellTaxBps: 1_000,
-  taxRecipient: recordedWallet,
-  burnShareBps: 2_500,
-  taxDays: 30,
-};
+// What a launcher's lock decoder reads of a draft; a launcher with none reads no lock.
+const decodedLock = (launcher: Launcher, draft: TxDraft) =>
+  launcher.decodeLaunchLock?.(draft) ?? ({ ok: false, error: "unknown_call" } as const);
 
-// WBNB: a token Flap's curves do not trade against.
-const wbnb = assetRefSchema.parse(`${bscChain}/erc20:0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c`);
+// A wallet that holds the gate's collection, so a gated launch may make its first buy.
+const holder = accountRefSchema.parse(`${bscChain}:${gateHolderAddress}`);
+const commission = accountRefSchema.parse(`${bscChain}:0x00000000000000000000000000000000000000bb`);
+
+// A launch that gives every setting Flap takes: a taxed token with every share, dividends in Cake,
+// an anti-farmer wait, a commission, a salt lock and a holder gate.
+const everySetting = {
+  tokenKind: "taxed",
+  buyTaxBps: 300,
+  sellTaxBps: 500,
+  taxRecipient: testOwner,
+  burnShareBps: 1_000,
+  dividendShareBps: 2_000,
+  liquidityShareBps: 1_000,
+  dividendMinimum: 10_000,
+  dividendToken: "cake",
+  antiFarmerHours: 24,
+  taxDays: 365,
+  commissionReceiver: commission,
+  saltLock: true,
+  agentGate: true,
+};
+const fullLaunch: LaunchPinRequest = { ...launch, wallet: holder, options: everySetting };
+
+// A plain token with no lock or gate, and a taxed one with every other value.
+const otherOptionSets = [
+  {
+    tokenKind: "plain",
+    dividendMinimum: 20_000,
+    burnShareBps: 0,
+    dividendShareBps: 0,
+    liquidityShareBps: 0,
+    saltLock: false,
+    agentGate: false,
+  },
+  {
+    buyTaxBps: 0,
+    sellTaxBps: 1_000,
+    taxRecipient: recordedWallet,
+    burnShareBps: 2_500,
+    dividendShareBps: 5_000,
+    liquidityShareBps: 500,
+    dividendMinimum: 50_000,
+    dividendToken: "self",
+    antiFarmerHours: 1,
+    taxDays: 30,
+    commissionReceiver: testOwner,
+  },
+];
+
+// Cake: a token the Portal does not launch against.
+const cake = assetRefSchema.parse(`${bscChain}/erc20:0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82`);
 
 // A swap through the Portal: a call of the venue that is no create call.
 const swap = encodeEvmDraft({ from: recordedWallet, to: portal, value: 1n, data: "0x12345678" });
 
-function subjectOf(launcher: Launcher, pinned: LaunchPinRequest = launch) {
+function subjectOf(launcher: Launcher, pinned: LaunchPinRequest = fullLaunch) {
   return {
     launcher,
     launch: pinned,
-    otherOptionSets: [otherOptions],
-    otherPair: { ...pinned, pair: wbnb },
+    otherOptionSets,
+    otherPair: { ...pinned, pair: cake, firstBuy: { asset: cake, base: 1n } },
     other: swap,
   };
 }
@@ -92,7 +140,7 @@ describe("the Flap launcher", () => {
     launcherContract({
       create: () =>
         subjectOf(launcherOver(flapApiFake()), {
-          ...launch,
+          ...fullLaunch,
           pair: usdt,
           firstBuy: { asset: usdt, base: parseEther("10") },
         }),
@@ -134,12 +182,39 @@ describe("the Flap launcher", () => {
     });
   });
 
-  it("refuses to build with a launch fee, which the Portal does not take", async () => {
+  it("refuses to build with a fee and no lock, a lock and no fee, or a gate with no collection", async () => {
     const launcher = launcherOver(flapApiFake());
     const request = { ...launch, metadataUri: recordedCid, fee: { asset: bnb, base: 1n } };
-    await expect(launcher.buildLaunch(request, live)).rejects.toMatchObject({
-      code: "flap.no_route",
+    const locked = { ...launch.options, saltLock: true };
+    const gated = { ...launch.options, agentGate: true };
+    const free = { ...request, fee: { asset: bnb, base: 0n } };
+    const refused = [request, { ...free, options: locked }, { ...free, options: gated }];
+    await Promise.all(
+      refused.map(async (ask) =>
+        expect(launcher.buildLaunch(ask, live)).rejects.toMatchObject({ code: "flap.no_route" }),
+      ),
+    );
+  });
+
+  it("builds a salt lock that pays the quoted fee, then the create call", async () => {
+    const launcher = launcherOver(flapApiFake());
+    const options = { ...launch.options, saltLock: true };
+    const fee = { asset: bnb, base: recordedLockFee };
+    const built = builtLaunchOf(
+      await launcher.buildLaunch({ ...launch, options, metadataUri: recordedCid, fee }, live),
+    );
+    const values = built.steps.map((step) => successOf(decodeEvmDraft(step)).value);
+    expect(values).toStrictEqual([recordedLockFee, parseEther("0.1")]);
+    expect(successOf(decodedLock(launcher, draftAt(built.steps, 0)))).toMatchObject({
+      token: built.token,
+      feeBase: recordedLockFee,
     });
+  });
+
+  it("checks a launch's settings go together, naming the owner's next step", () => {
+    const launcher = launcherOver(flapApiFake());
+    expect(launcher.checkOptions?.(everySetting)).toBe(true);
+    expect(launcher.checkOptions?.({ ...everySetting, tokenKind: "plain" })).toBe("tax_unused");
   });
 
   it("never reads a gateway: it uploads, reads the pin's status until pinned, then builds", async () => {

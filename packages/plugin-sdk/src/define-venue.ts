@@ -219,15 +219,25 @@ function cardWarningsOf(launcher: Launcher): Pick<Launcher, "cardWarnings"> {
   return { cardWarnings: Object.freeze([...names.data]) };
 }
 
-// A launchpad that writes the picture into its create call keeps that limit, and one that checks
-// its settings together keeps that check, each called on it.
-function pictureBytesOf(launcher: Launcher): Pick<Launcher, "pictureBytesFor" | "checkOptions"> {
-  const { pictureBytesFor, checkOptions } = launcher;
+// A launchpad that writes the picture into its create call keeps that limit, one that checks its
+// settings together keeps that check, one that names the calls a launch makes keeps that answer,
+// and one that locks a token's address first keeps that step's decoder (decision 0480), each
+// called on it.
+function pictureBytesOf(
+  launcher: Launcher,
+): Pick<Launcher, "pictureBytesFor" | "checkOptions" | "launchCallsFor" | "decodeLaunchLock"> {
+  const { pictureBytesFor, checkOptions, launchCallsFor, decodeLaunchLock } = launcher;
   return {
     ...(pictureBytesFor === undefined
       ? {}
       : { pictureBytesFor: (words) => pictureBytesFor(words) }),
     ...(checkOptions === undefined ? {} : { checkOptions: (options) => checkOptions(options) }),
+    ...(launchCallsFor === undefined
+      ? {}
+      : { launchCallsFor: (options) => launchCallsFor(options) }),
+    ...(decodeLaunchLock === undefined
+      ? {}
+      : { decodeLaunchLock: (draft) => decodeLaunchLock(draft) }),
   };
 }
 
@@ -255,6 +265,7 @@ function launcherOf(launcher: Launcher): Launcher {
     ...(launcher.noFirstBuyMin === true ? { noFirstBuyMin: true } : {}),
     ...(limits === undefined ? {} : { wordLimits: Object.freeze({ ...limits.data }) }),
     ...pictureBytesOf(launcher),
+    ...(launcher.lockSetting === undefined ? {} : { lockSetting: launcher.lockSetting }),
     ...cardWarningsOf(launcher),
     quoteLaunch: async (terms, call) => launcher.quoteLaunch(terms, call),
     ...pinOf(launcher),

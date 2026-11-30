@@ -296,7 +296,21 @@ new name here first, in the change that uses it.
 - **launch setting**: a setting a launchpad declares for its launches, such as a tax on every
   trade, with its type, bounds and default. Its card line is the message `launch.option.<name>`.
 - **launch fee**: what a launchpad charges for a launch, in the chain's coin, paid with the create
-  call.
+  call, or in part by an address lock before it.
+- **address lock**: a launch's step before its create call that reserves the new token's address,
+  so no one else can launch a token there first, such as Flap's salt lock. What it pays counts in
+  the launch fee.
+- **taxed token, plain token**: a launch's token with a tax on every trade, and one with none, such
+  as Flap's Tax Token V3 and its token whose pool's trading fee holders get as dividends.
+- **tax recipient**: the account a taxed token pays what is left of its tax after the shares that
+  are burned, paid as dividends and added to the pool's liquidity.
+- **dividend minimum**: the least a holder of a token that pays dividends must hold to earn them,
+  in whole tokens.
+- **anti-farmer wait**: the hours after a launch in which no one can farm a token's dividends.
+- **commission receiver**: an account outside the install that a taxed Flap token pays a
+  commission of its tax, sized by Flap from the tax rate.
+- **holder gate**: a launch setting under which only wallets holding an NFT of a collection the
+  launchpad allows trade on the token's curve, such as Flap's Agent ID gate.
 - **creator fee recipient**: the account a launch names to receive the creator's part of every
   trade's fee on the token, such as on Genius.fun, where it claims them from the launchpad.
 - **holder rewards**: a Brew launch setting: the creator's part of the pool fees goes to a holder
@@ -1046,6 +1060,7 @@ it. Write Chinese the way Binance's own Chinese docs do:
 | share (send to someone)                            | 分享                         |                                         |
 | share (a part of a tax's split)                    | 份额                         | four.meme's burn, holder, liquidity...  |
 | holders (those who hold a token)                   | 持有者                       |                                         |
+| dividend, dividends                                | 分红                         |                                         |
 | DEX pools                                          | DEX 交易池                   |                                         |
 | venue fee                                          | 平台手续费                   |                                         |
 | pool fee (what a pool hook keeps)                  | 交易池手续费                 |                                         |
@@ -1064,59 +1079,66 @@ it. Write Chinese the way Binance's own Chinese docs do:
 
 ### Wallets and safety
 
-| English                                  | 中文                   | Notes                                |
-| ---------------------------------------- | ---------------------- | ------------------------------------ |
-| agent wallet                             | Agent 钱包             |                                      |
-| launch wallet                            | 发射钱包               | Trades on a launch's own curve       |
-| extra launch wallet                      | 额外的发射钱包         | Nothing trades from it               |
-| bridge wallet                            | 跨链钱包               | Deposits into Relay                  |
-| extra bridge wallet                      | 额外的跨链钱包         | Nothing runs from it                 |
-| pin (a launch's picture and words)       | 固定                   | The launchpad's storage keeps it     |
-| launchpad sign-in                        | 发射台登录             | A launch wallet's one message        |
-| picture link                             | 图片地址               | The owner hosts it                   |
-| launch draft                             | 发射草稿               | The agent suggests, the owner starts |
-| launch fee                               | 发射手续费             | Paid with the create call            |
-| creator fee recipient                    | 创建者费用接收地址     | Claims a launch's creator fees       |
-| first buy                                | 首笔买入               | The launch wallet's own buy          |
-| owner key                                | 所有者密钥             | Shown once as a `bnok1` code         |
-| balance                                  | 余额                   |                                      |
-| withdraw, fund (a wallet)                | 提取, 充值             |                                      |
-| top up                                   | 充值                   |                                      |
-| funds (what a wallet holds)              | 资金                   |                                      |
-| send (to an address)                     | 转账                   |                                      |
-| transfer (between your own accounts)     | 划转                   |                                      |
-| recipient address                        | 收款地址               |                                      |
-| private key                              | 私钥                   | API keys stay 密钥                   |
-| recovery phrase                          | 助记词                 |                                      |
-| API key, key                             | API 密钥, 密钥         |                                      |
-| export (a private key)                   | 导出                   |                                      |
-| signature, sign                          | 签名                   |                                      |
-| approve (a token allowance), approval    | 授权                   |                                      |
-| permit (a signed approval)               | 签名授权               |                                      |
-| revoke                                   | 撤销                   |                                      |
-| attach (a machine)                       | 接入                   | `binference init --attach`           |
-| key quorum                               | 密钥组                 | Privy's record of signing keys       |
-| connect wallet                           | 连接钱包               |                                      |
-| sign in, sign out                        | 登录, 退出登录         |                                      |
-| paper mode, live                         | 模拟模式, 实盘         |                                      |
-| approval mode, manual, auto              | 批准模式, 手动, 自动   |                                      |
-| ceiling (the wallet policy's hard limit) | 上限                   |                                      |
-| per-trade cap, 24-hour cap               | 单笔上限, 24 小时上限  |                                      |
-| floor price (of a 24-hour cap)           | 底价                   |                                      |
-| per-trade limit, daily limit             | 单笔上限, 每日上限     |                                      |
-| trade limits                             | 交易限额               |                                      |
-| spending limit                           | 消费上限               |                                      |
-| gas reserve                              | 网络费预留             |                                      |
-| spendable (balance)                      | 可用                   |                                      |
-| network fee cap                          | 网络费上限             |                                      |
-| freeze, unfreeze                         | 冻结, 解除冻结         |                                      |
-| rescue, rescue address                   | 紧急转出, 紧急转出地址 |                                      |
-| send level                               | 转账级别               |                                      |
-| address book                             | 地址簿                 |                                      |
-| safety check                             | 安全检查               |                                      |
-| verified (a token)                       | 已验证                 |                                      |
-| take back access, give access back       | 收回权限, 恢复权限     | The agent's access to its wallet     |
-| expire, expires, expiry                  | 过期, 到期             |                                      |
-| backup                                   | 备份                   |                                      |
-| locked                                   | 锁定                   |                                      |
-| plaintext secret                         | 明文密钥               |                                      |
+| English                                  | 中文                     | Notes                                |
+| ---------------------------------------- | ------------------------ | ------------------------------------ |
+| agent wallet                             | Agent 钱包               |                                      |
+| launch wallet                            | 发射钱包                 | Trades on a launch's own curve       |
+| extra launch wallet                      | 额外的发射钱包           | Nothing trades from it               |
+| bridge wallet                            | 跨链钱包                 | Deposits into Relay                  |
+| extra bridge wallet                      | 额外的跨链钱包           | Nothing runs from it                 |
+| pin (a launch's picture and words)       | 固定                     | The launchpad's storage keeps it     |
+| launchpad sign-in                        | 发射台登录               | A launch wallet's one message        |
+| picture link                             | 图片地址                 | The owner hosts it                   |
+| launch draft                             | 发射草稿                 | The agent suggests, the owner starts |
+| launch fee                               | 发射手续费               | Paid with the create call            |
+| address lock                             | 地址锁定                 | Reserves a launch's token address    |
+| taxed token, plain token                 | 带交易税的代币, 普通代币 | Flap's two token kinds               |
+| tax recipient                            | 交易税接收地址           | Gets what is left of the tax         |
+| dividend minimum                         | 分红门槛                 | In whole tokens                      |
+| anti-farmer wait                         | 防套利等待期             | Hours after a launch                 |
+| commission receiver                      | 佣金接收方               | Outside the install                  |
+| holder gate                              | 持有者门槛               | Flap's Agent ID gate                 |
+| creator fee recipient                    | 创建者费用接收地址       | Claims a launch's creator fees       |
+| first buy                                | 首笔买入                 | The launch wallet's own buy          |
+| owner key                                | 所有者密钥               | Shown once as a `bnok1` code         |
+| balance                                  | 余额                     |                                      |
+| withdraw, fund (a wallet)                | 提取, 充值               |                                      |
+| top up                                   | 充值                     |                                      |
+| funds (what a wallet holds)              | 资金                     |                                      |
+| send (to an address)                     | 转账                     |                                      |
+| transfer (between your own accounts)     | 划转                     |                                      |
+| recipient address                        | 收款地址                 |                                      |
+| private key                              | 私钥                     | API keys stay 密钥                   |
+| recovery phrase                          | 助记词                   |                                      |
+| API key, key                             | API 密钥, 密钥           |                                      |
+| export (a private key)                   | 导出                     |                                      |
+| signature, sign                          | 签名                     |                                      |
+| approve (a token allowance), approval    | 授权                     |                                      |
+| permit (a signed approval)               | 签名授权                 |                                      |
+| revoke                                   | 撤销                     |                                      |
+| attach (a machine)                       | 接入                     | `binference init --attach`           |
+| key quorum                               | 密钥组                   | Privy's record of signing keys       |
+| connect wallet                           | 连接钱包                 |                                      |
+| sign in, sign out                        | 登录, 退出登录           |                                      |
+| paper mode, live                         | 模拟模式, 实盘           |                                      |
+| approval mode, manual, auto              | 批准模式, 手动, 自动     |                                      |
+| ceiling (the wallet policy's hard limit) | 上限                     |                                      |
+| per-trade cap, 24-hour cap               | 单笔上限, 24 小时上限    |                                      |
+| floor price (of a 24-hour cap)           | 底价                     |                                      |
+| per-trade limit, daily limit             | 单笔上限, 每日上限       |                                      |
+| trade limits                             | 交易限额                 |                                      |
+| spending limit                           | 消费上限                 |                                      |
+| gas reserve                              | 网络费预留               |                                      |
+| spendable (balance)                      | 可用                     |                                      |
+| network fee cap                          | 网络费上限               |                                      |
+| freeze, unfreeze                         | 冻结, 解除冻结           |                                      |
+| rescue, rescue address                   | 紧急转出, 紧急转出地址   |                                      |
+| send level                               | 转账级别                 |                                      |
+| address book                             | 地址簿                   |                                      |
+| safety check                             | 安全检查                 |                                      |
+| verified (a token)                       | 已验证                   |                                      |
+| take back access, give access back       | 收回权限, 恢复权限       | The agent's access to its wallet     |
+| expire, expires, expiry                  | 过期, 到期               |                                      |
+| backup                                   | 备份                     |                                      |
+| locked                                   | 锁定                     |                                      |
+| plaintext secret                         | 明文密钥                 |                                      |

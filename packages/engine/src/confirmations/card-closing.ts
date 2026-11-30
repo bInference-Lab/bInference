@@ -72,7 +72,13 @@ export type LiveOutcome =
     }
   | { readonly kind: "unsent" }
   | { readonly kind: "unknown" }
-  | { readonly kind: "failed"; readonly reason: IntentReason; readonly tx: ReceiptTx }
+  | {
+      readonly kind: "failed";
+      readonly reason: IntentReason;
+      readonly tx: ReceiptTx;
+      /** What a token launch's lock paid before its create call failed, which stays spent. */
+      readonly lockFee?: Amount;
+    }
   /** An unstake that landed: the coin it took out, and when a claim can take it (decision 0327). */
   | {
       readonly kind: "unstaked";
@@ -215,10 +221,19 @@ const afterLines: { readonly [K in ReceiptAfter["kind"]]: (after: AfterOf<K>) =>
     key: "receipt.landed",
     values: { explorerLink: txValue(after.tx) },
   }),
-  failed: (after) => ({
-    key: "receipt.failed",
-    values: { reason: reasonLine(after.reason), explorerLink: txValue(after.tx) },
-  }),
+  failed: (after) =>
+    after.lockFee === undefined
+      ? {
+          key: "receipt.failed",
+          values: { reason: reasonLine(after.reason), explorerLink: txValue(after.tx) },
+        }
+      : {
+          key: "receipt.launchFailed",
+          values: {
+            lockFee: { type: "amount", amount: after.lockFee },
+            explorerLink: txValue(after.tx),
+          },
+        },
   done: () => ({ key: "receipt.done", values: {} }),
   refused: (after) => ({
     key: "receipt.refused",

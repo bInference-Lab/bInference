@@ -133,14 +133,21 @@ const quoteAnswerSchema = z.discriminatedUnion("ok", [
   z.strictObject({ ok: z.literal(false), error: z.enum(launchQuoteFailures) }),
 ]);
 
-// The fee is in the chain's coin, and a first buy, and only one, gets some of the new token.
+// The fee is in the chain's coin, a first buy, and only one, gets some of the new token, and a
+// cap on it, if any, is below its spend.
 function isQuoteShaped(quote: LaunchQuote, context: LaunchContext): boolean {
-  const { firstBuyOut } = quote;
-  const hasBuy = context.terms.firstBuy !== undefined;
+  const { firstBuyOut, firstBuyMost } = quote;
+  const spend = context.terms.firstBuy?.base;
+  const isCapShaped =
+    firstBuyMost === undefined ||
+    (spend !== undefined && firstBuyMost >= 0n && firstBuyMost < spend);
   return (
     quote.fee.asset === nativeAssetOf(context.chain) &&
     quote.fee.base >= 0n &&
-    (hasBuy ? firstBuyOut !== undefined && firstBuyOut > 0n : firstBuyOut === undefined)
+    (spend === undefined
+      ? firstBuyOut === undefined
+      : firstBuyOut !== undefined && firstBuyOut > 0n) &&
+    isCapShaped
   );
 }
 
@@ -272,6 +279,7 @@ function boundsOf(
   const { token, nowMs } = built;
   const { chain, terms } = context;
   const { minOutBase } = upload;
+  const { lockSetting } = context.launcher;
   return {
     ...terms,
     contracts: Object.values(terms.contracts),
@@ -286,6 +294,7 @@ function boundsOf(
     nowMs,
     ...(minOutBase === undefined ? {} : { minOutBase }),
     ...(context.isFirstBuyUnbound ? { noFirstBuyMin: true } : {}),
+    ...(lockSetting === undefined ? {} : { lockSetting }),
   };
 }
 

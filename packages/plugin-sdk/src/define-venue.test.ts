@@ -11,7 +11,9 @@ import {
   createFakePictureLauncher,
   createFakeLaunchpad,
   createFakeVenue,
+  decodeFakeLaunchLock,
   fakeDraft,
+  fakeLockData,
   fakePriceAnswer,
   fakeSwapData,
 } from "@binference/chain/testing";
@@ -305,6 +307,31 @@ describe("defineVenue", () => {
     const launcher = createFakePictureLauncher({ mostBytes: 900 });
     const launchpad = defineLaunchpad(createFakeLaunchpad({ onCurve: [token], launcher }));
     expect(launchpad.launcher?.pictureBytesFor?.({})).toBe(900);
+  });
+
+  it("keeps the decoder of a launcher's lock of its token's address and its lock setting", () => {
+    const lock = { token, feeBase: 5n };
+    const draft = fakeDraft(wallet, { to: "0x0000000b", value: 5n, data: fakeLockData(lock) });
+    const launcher = {
+      ...createFakeLauncher(),
+      decodeLaunchLock: decodeFakeLaunchLock,
+      lockSetting: "saltLock",
+    };
+    const launchpad = defineLaunchpad(createFakeLaunchpad({ onCurve: [token], launcher }));
+    expect(launchpad.launcher?.decodeLaunchLock?.(draft)).toStrictEqual({ ok: true, value: lock });
+    expect(launchpad.launcher?.lockSetting).toBe("saltLock");
+    const bare = createFakeLaunchpad({ onCurve: [token], launcher: createFakeLauncher() });
+    expect(defineLaunchpad(bare).launcher?.decodeLaunchLock).toBeUndefined();
+    expect(defineLaunchpad(bare).launcher).not.toHaveProperty("lockSetting");
+  });
+
+  it("keeps a launcher's answer of the calls a launch makes, called on the definition", () => {
+    const calls = [{ type: "function", name: "create" }];
+    const launcher = { ...createFakeLauncher(), launchCallsFor: () => calls };
+    const launchpad = defineLaunchpad(createFakeLaunchpad({ onCurve: [token], launcher }));
+    expect(launchpad.launcher?.launchCallsFor?.({})).toBe(calls);
+    const bare = createFakeLaunchpad({ onCurve: [token], launcher: createFakeLauncher() });
+    expect(defineLaunchpad(bare).launcher?.launchCallsFor).toBeUndefined();
   });
 
   it("refuses a launcher that both uploads its picture and writes it into its create call", () => {

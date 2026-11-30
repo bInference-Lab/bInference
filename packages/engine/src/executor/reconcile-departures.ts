@@ -3,8 +3,8 @@ import type { IntentSnapshot } from "../intents/create-stored-intents.js";
 import { nativeAssetOf } from "../money-path/resolve-proposal.js";
 import type { DepartureDraft } from "../positions/departure-record.js";
 import type { TransactionRecord } from "../wallet-queue/transaction-record.js";
+import { currentSteps } from "./current-steps.js";
 import { type ExecutionRun, moveIntent, nextBlock } from "./executor-run.js";
-import { currentSteps } from "./recover-steps.js";
 
 /**
  * One step of an intent that landed: its place in the plan, the gas it paid, its transaction, and

@@ -2,6 +2,7 @@ import {
   type AccountRef,
   accountRefSchema,
   chainRefSchema,
+  type Launcher,
   type LaunchOption,
   type LaunchQuoteFailure,
   type LaunchSettingsRefusal,
@@ -86,6 +87,11 @@ export interface Launching {
    */
   readonly createCall?: { readonly isHeld: boolean };
   /**
+   * Methods of the launchpad's launcher in place of the fake's, such as the calls it names for a
+   * launch's settings or a quote that caps the first buy (decision 0480).
+   */
+  readonly overrides?: Partial<Pick<Launcher, "launchCallsFor" | "quoteLaunch">>;
+  /**
    * The launchpad uploads nothing and takes its picture as a `pictureLink` setting, as a launchpad
    * with no API for it (decision 0276); it uploads and pins when absent.
    */
@@ -128,8 +134,8 @@ export interface Launching {
   readonly refundsRounding?: boolean;
 }
 
-// The create call a test launchpad marks as a launch wallet's alone.
-const testCreateAbi: JsonValue = { type: "function", name: "create", inputs: [] };
+/** The create call a test launchpad marks as a launch wallet's alone. */
+export const testCreateAbi: JsonValue = { type: "function", name: "create", inputs: [] };
 
 /** The fake launchpad's sign-in on the fake chain, as the registry would hold it (decision 0477). */
 const testPadSignIn: ChainSignIn = {
@@ -294,11 +300,12 @@ function launchersOf(launching: Launching) {
   return { launcher: counting.launcher, built: used.built, pad: used.launcher };
 }
 
-// The launchpad's launcher with its card warnings and its settings refusal, when the test names
-// them.
+// The launchpad's launcher with its card warnings, its settings refusal and the methods in place
+// of the fake's, when the test names them.
 function warnedOf(launcher: PadLauncher, launching: Launching): PadLauncher {
-  const { cardWarnings, refusesSettings } = launching;
-  const warned = cardWarnings === undefined ? launcher : { ...launcher, cardWarnings };
+  const { cardWarnings, refusesSettings, overrides } = launching;
+  const named = { ...launcher, ...overrides };
+  const warned = cardWarnings === undefined ? named : { ...named, cardWarnings };
   return refusesSettings === undefined
     ? warned
     : { ...warned, checkOptions: () => refusesSettings };

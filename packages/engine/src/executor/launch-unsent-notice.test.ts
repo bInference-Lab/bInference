@@ -1,5 +1,5 @@
 import { accountRefSchema, type TxDraft } from "@binference/chain";
-import { createFakeFamily } from "@binference/chain/testing";
+import { createFakeFamily, fakeDraft } from "@binference/chain/testing";
 import { idSchema } from "@binference/core";
 import { createManualClock } from "@binference/core/testing";
 import { describe, expect, it } from "vitest";
@@ -12,7 +12,7 @@ import { testLaunch, testLaunchAccount, testLaunchWallet } from "../money-path/t
 import type { EnginePush } from "../pushes/engine-push.js";
 import { endFailedStep } from "./end-failed-step.js";
 import type { ExecutionRun } from "./executor-run.js";
-import { launchUnsentNotice, tellLaunchApprovalLeft } from "./launch-unsent-notice.js";
+import { launchFailedNotice, launchUnsentNotice } from "./launch-unsent-notice.js";
 
 const family = createFakeFamily();
 const token = accountRefSchema.parse("fake:1:0x0000000a");
@@ -44,6 +44,13 @@ function runAt(nowMs: number) {
   return { run, published };
 }
 const { run } = runAt(testNowMs);
+
+// The run of another plan of the launch, as the executor holds it.
+const locked = (steps: readonly (TxDraft | undefined)[]) =>
+  ({
+    plan: { chain: { family }, steps },
+    parts: { clock: createManualClock(testNowMs) },
+  }) as unknown as ExecutionRun;
 
 // The launch ended in `state`, as the executor stored it.
 function ended(state: "cancelled" | "failed_onchain"): IntentRecord {
@@ -101,7 +108,7 @@ describe("the owner's notice of a launch whose step was never signed", () => {
       key: "notice.launchStepUnsent",
       agent: testAgent,
       intent,
-      values: { ...values, spender: "0x0000000d" },
+      values: { ...values, locked: "no", approval: "yes", spender: "0x0000000d" },
       amounts: { approved: { asset: "fake:1/token:0x0000000a", base: "6000" } },
     });
     expect(launchUnsentNotice(run, ended("cancelled"), 0).data).toStrictEqual({
@@ -141,34 +148,61 @@ describe("the owner's notice of a launch whose step was never signed", () => {
       { values: { cause: "lapsed" } },
     ]);
   });
+
+  it("names the fee a lock of the token's address paid once it landed, and what stands", () => {
+    const lock = fakeDraft(testLaunchAccount, { to: "0x0000000d", value: 10n, data: "lock" });
+    const [approval, create] = stepsOf();
+    const quoted = { ...ended("failed_onchain"), quote: unpinned };
+    const lockFee = { asset: testCoin, base: "10" };
+    expect(launchUnsentNotice(locked([lock, create]), quoted, 1).data).toMatchObject({
+      key: "notice.launchStepUnsent",
+      values: { locked: "yes", approval: "no", private: "yes" },
+      amounts: { lockFee },
+    });
+    expect(launchUnsentNotice(locked([lock, approval, create]), quoted, 2).data).toMatchObject({
+      key: "notice.launchStepUnsent",
+      values: { locked: "yes", approval: "yes" },
+      amounts: { lockFee, approved: { base: "6000" } },
+    });
+    const cancelled = { ...ended("cancelled"), quote: unpinned };
+    expect(launchUnsentNotice(locked([lock, create]), cancelled, 0).data).toMatchObject({
+      key: "notice.launchNotSigned",
+    });
+  });
 });
 
-describe("the owner's notice of a launch whose create call failed on chain", () => {
-  it.each([
-    [false, "reverted"],
-    [true, "cancelled"],
-  ])(
-    "names the approval that stands, its spender and the token when cancelled is %s",
-    (isCancel, how) => {
-      const { run: failing, published } = runAt(testNowMs);
-      tellLaunchApprovalLeft(failing, ended("failed_onchain"), { isCancel, step: 1 });
-      expect(published.map((push) => push.data)).toStrictEqual([
-        {
-          key: "notice.launchApprovalLeft",
-          agent: testAgent,
-          intent,
-          values: {
-            symbol: testLaunch.symbol,
-            venue: testLaunch.venue,
-            private: "no",
-            how,
-            spender: "0x0000000d",
-          },
-          amounts: { approved: { asset: "fake:1/token:0x0000000a", base: "6000" } },
-        },
-      ]);
-    },
-  );
+describe("the owner's notice of a launch whose create call failed on chain part way", () => {
+  const lock = fakeDraft(testLaunchAccount, { to: "0x0000000d", value: 10n, data: "lock" });
+  const quoted = { ...ended("failed_onchain"), quote: unpinned };
+
+  it("names how it failed, the lock fee that stays spent and the approval that stands", () => {
+    const [approval, create] = stepsOf();
+    const reverted = launchFailedNotice(locked([lock, approval, create]), quoted, {
+      index: 2,
+      how: "reverted",
+    });
+    expect(reverted?.data).toMatchObject({
+      key: "notice.launchFailedPartWay",
+      values: {
+        how: "reverted",
+        locked: "yes",
+        approval: "yes",
+        spender: "0x0000000d",
+        private: "yes",
+      },
+      amounts: { lockFee: { asset: testCoin, base: "10" }, approved: { base: "6000" } },
+    });
+    const dropped = launchFailedNotice(locked([lock, create]), quoted, {
+      index: 1,
+      how: "dropped",
+    });
+    expect(dropped?.data).toMatchObject({ values: { how: "dropped", locked: "yes" } });
+    const cancelled = launchFailedNotice(locked([lock, create]), quoted, {
+      index: 1,
+      how: "cancelled",
+    });
+    expect(cancelled?.data).toMatchObject({ values: { how: "cancelled", approval: "no" } });
+  });
 
   it("is told when the executor ends a launch whose create call reverted", async () => {
     const { run: failing, published } = runAt(testNowMs);
@@ -186,13 +220,17 @@ describe("the owner's notice of a launch whose create call failed on chain", () 
     } as unknown as ExecutionRun;
     await endFailedStep(moving, snapshot, { isCancel: false, step: 1 });
     expect(published.map((push) => push.data)).toMatchObject([
-      { key: "notice.launchApprovalLeft", values: { how: "reverted" } },
+      {
+        key: "notice.launchFailedPartWay",
+        values: { how: "reverted", approval: "yes", spender: "0x0000000d" },
+      },
     ]);
   });
 
-  it("tells nothing when no approval landed before the failed step", () => {
-    const { run: failing, published } = runAt(testNowMs);
-    tellLaunchApprovalLeft(failing, ended("failed_onchain"), { isCancel: false, step: 0 });
-    expect(published).toStrictEqual([]);
+  it("leaves a create call that failed with nothing landed before it to its own words", () => {
+    const [, create] = stepsOf();
+    expect(launchFailedNotice(locked([create]), quoted, { index: 0, how: "reverted" })).toBe(
+      undefined,
+    );
   });
 });

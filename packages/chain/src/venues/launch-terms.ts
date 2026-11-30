@@ -44,6 +44,13 @@ export interface LaunchQuote {
    * exactly when the terms hold a first buy.
    */
   readonly firstBuyOut?: bigint;
+  /**
+   * The most of the first buy's spend the launchpad would take, in base units of its asset, when
+   * that is less than the terms spend: a cap on each wallet's buys, such as a holder gate's 2% of
+   * the supply (decision 0480), which pays the rest back. The engine refuses such a launch before
+   * anything is uploaded, naming this; left out, the launchpad takes the whole first buy.
+   */
+  readonly firstBuyMost?: bigint;
   /** The new token's decimals, which its amounts are written in. */
   readonly tokenDecimals: number;
   /**
@@ -114,7 +121,11 @@ export interface LaunchBuild {
    * call runs. The engine refuses a launch whose token address already holds code (decision 0238).
    */
   readonly token: AssetRef;
-  /** In order: at most one exact approval of the first buy's spend, then the create call. */
+  /**
+   * In order: at most one step that reserves the token's address, which the launcher's
+   * `decodeLaunchLock` reads (decision 0480), at most one exact approval of the first buy's spend,
+   * then the create call.
+   */
   readonly steps: readonly TxDraft[];
   /**
    * The values the build worked out for optional settings neither the request nor the quote gave,
@@ -166,6 +177,32 @@ export interface DecodedLaunch {
   readonly lapsesAtMs?: number;
 }
 
+/**
+ * A step a launchpad runs before its create call so that no one else can make a token at the
+ * new token's address first (decision 0480), read back from its bytes by the launchpad's decoder:
+ * the token it reserves and what it pays, nothing more. Its setting is the launcher's
+ * `lockSetting`, which the host reads from the step's presence alone.
+ */
+export interface DecodedLaunchLock {
+  /** The token whose address the step reserves: the one the create call must make. */
+  readonly token: AssetRef;
+  /**
+   * What the step pays the launchpad, in base units of the chain's coin: the whole launch fee the
+   * quote read, the create call paying none of it.
+   */
+  readonly feeBase: bigint;
+}
+
+/** A {@link DecodedLaunchLock} as JSON carries it. */
+interface DecodedLaunchLockWire {
+  readonly token: string;
+  readonly feeBase: string;
+}
+
+/** Decodes a decoded launch lock from JSON, and encodes it back with `z.encode`. */
+export const decodedLaunchLockSchema: z.ZodType<DecodedLaunchLock, DecodedLaunchLockWire> =
+  z.strictObject({ token: assetRefSchema, feeBase: decimalStringSchema });
+
 /** A picture a create call writes, by its type and the SHA-256 of its bytes. */
 export interface WrittenPicture {
   readonly contentType: "image/png" | "image/jpeg" | "image/webp";
@@ -183,6 +220,7 @@ export const writtenPictureSchema: z.ZodType<WrittenPicture, WrittenPicture> = z
 export interface LaunchQuoteWire {
   readonly fee: AmountWire;
   readonly firstBuyOut?: string;
+  readonly firstBuyMost?: string;
   readonly tokenDecimals: number;
   readonly settings?: Readonly<Record<string, LaunchOptionValue>>;
 }
@@ -191,6 +229,7 @@ export interface LaunchQuoteWire {
 export const launchQuoteSchema: z.ZodType<LaunchQuote, LaunchQuoteWire> = z.strictObject({
   fee: amountSchema,
   firstBuyOut: decimalStringSchema.exactOptional(),
+  firstBuyMost: decimalStringSchema.exactOptional(),
   tokenDecimals: z.int().min(0).max(36),
   settings: launchOptionValuesSchema.exactOptional(),
 });

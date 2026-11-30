@@ -1,13 +1,19 @@
 import { boughtLaunch, registryContracts as brewRegistry } from "@binference/brew/testing";
-import { chainRefSchema } from "@binference/chain";
-import { BinferenceError, bpsSchema, createSecret, type Http } from "@binference/core";
+import { assetRefSchema, chainRefSchema } from "@binference/chain";
+import {
+  BinferenceError,
+  bpsSchema,
+  createSecret,
+  type Http,
+  type JsonValue,
+} from "@binference/core";
 import {
   createManualClock,
   createMemoryLogger,
   createScriptedHttp,
   createSeededRandom,
 } from "@binference/core/testing";
-import { createVenueHost } from "@binference/engine";
+import { createLaunchHost, createVenueHost, type LaunchHost } from "@binference/engine";
 import {
   answer,
   bnb,
@@ -54,6 +60,29 @@ function venuesWith(okx?: string): VenuesConfig {
   };
 }
 
+// The launch host over the self-hosted venues, which reads nothing before a launch quotes.
+async function launchHost() {
+  const { venues } = await read(venuesWith());
+  return createLaunchHost({
+    venues,
+    chains: selfHostedChains(),
+    clock: createManualClock(),
+    callTimeoutMs: 5_000,
+  });
+}
+
+// The launch wallet calls a Flap launch with these settings makes, as the launch host names them.
+function flapCallsOf(
+  host: LaunchHost,
+  given: Readonly<Record<string, string | number | boolean>>,
+): readonly JsonValue[] {
+  const settings = host.settingsOf("flap", bsc, given);
+  if (!settings.ok) {
+    throw new Error(`Flap refused the settings: ${settings.error}.`);
+  }
+  return host.launchWalletCalls("flap", settings.value);
+}
+
 async function read(venues: VenuesConfig) {
   const logger = createMemoryLogger({ subsystem: "engine" });
   const http = createScriptedHttp([]);
@@ -73,7 +102,12 @@ async function read(venues: VenuesConfig) {
     logger,
     signal: new AbortController().signal,
   });
-  return { ids: venuesRead.venues.map((venue) => venue.id), logger };
+  return {
+    ids: venuesRead.venues.map((venue) => venue.id),
+    venues: venuesRead.venues,
+    logger,
+    http,
+  };
 }
 
 describe("the self-hosted venues", () => {
@@ -296,5 +330,65 @@ describe("the self-hosted venues", () => {
     await expect(quoteOnce(venuesWith("MISSING"))).resolves.toStrictEqual(down);
     expect(new Set(sent)).toStrictEqual(new Set(["okx_two_key-value"]));
     expect(logger.records().map((record) => record.event)).toStrictEqual(["engine.venue_skipped"]);
+  });
+});
+
+describe("the self-hosted launch host's Flap launches", () => {
+  it("launch only against pairs Flap's curves trade, so a launch's tokens sell on them", async () => {
+    const { venues, http } = await read(venuesWith());
+    const host = createVenueHost({
+      venues,
+      chains: selfHostedChains(),
+      clock: createManualClock(),
+      callTimeoutMs: 5_000,
+    });
+    const token = assetRefSchema.parse(`${bsc}/erc20:0x01D47b3fDF1E9CaA63c69c6F0B08449a89417777`);
+    const stables = {
+      USDC: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
+      FDUSD: "0xc5f0f7b66764F6ec8C8Dff7BA683102295E16409",
+    };
+    const saleInto = async (symbol: keyof typeof stables) =>
+      host.quote(
+        {
+          venue: "flap",
+          wallet: recordedWallet,
+          amountIn: { asset: token, base: 10n ** 18n },
+          assetOut: assetRefSchema.parse(`${bsc}/erc20:${stables[symbol]}`),
+          maxSlippageBps: bpsSchema.parse(100),
+        },
+        { signal: new AbortController().signal },
+      );
+    // A sale into a pair the curves trade reads the Portal; FDUSD, which they do not, reads nothing.
+    await expect(saleInto("FDUSD")).resolves.toStrictEqual({ ok: false, error: "no_route" });
+    expect(http.requests()).toHaveLength(0);
+    await expect(saleInto("USDC")).resolves.toStrictEqual({ ok: false, error: "venue_down" });
+    expect(http.requests().length).toBeGreaterThan(0);
+  });
+
+  // Decision 0271's request shape, which drafts and clients send today.
+  const taxed = {
+    buyTaxBps: 300,
+    sellTaxBps: 500,
+    taxRecipient: "0x00000000000000000000000000000000000000aa",
+    taxDays: 365,
+  };
+
+  it("take decision 0271's request shape, a share sent as 0 the same as one left out", async () => {
+    const host = await launchHost();
+    const sent = host.settingsOf("flap", bsc, { ...taxed, burnShareBps: 0, liquidityShareBps: 0 });
+    expect(sent.ok).toBe(true);
+    expect(sent).toStrictEqual(host.settingsOf("flap", bsc, taxed));
+  });
+
+  it("ask a launch wallet's ceiling for newTokenV6 alone on a taxed token", async () => {
+    const host = await launchHost();
+    const callsOf = (given: Readonly<Record<string, string | number | boolean>>) =>
+      flapCallsOf(host, given);
+    const plain = { tokenKind: "plain", dividendMinimum: 10_000 };
+    expect([callsOf(taxed), callsOf(plain), callsOf({ ...taxed, saltLock: true })]).toMatchObject([
+      [{ name: "newTokenV6" }],
+      [{ name: "newTokenV7" }],
+      [{ name: "lockSalt" }, { name: "newTokenV6" }],
+    ]);
   });
 });

@@ -1,13 +1,6 @@
-import type { Amount } from "@binference/chain";
 import type { ProtocolClient } from "@binference/client";
 import { jsonValueSchema } from "@binference/core";
-import {
-  cardLineText,
-  displayOutsideText,
-  type Formatter,
-  reasonNamesOf,
-  unsentReceiptText,
-} from "@binference/i18n";
+import { cardLineText, reasonNamesOf, unsentReceiptText } from "@binference/i18n";
 import {
   type AutoOrderRequest,
   type CardLinesView,
@@ -27,6 +20,7 @@ import type { CliOutput, ExitCode, StepOutcome } from "../program/cli-output.js"
 import type { CommandRun } from "../program/command-run.js";
 import type { Prompter } from "../term/prompter.js";
 import { withEngine } from "./connect-engine.js";
+import { viewAmountText as amountText } from "./view-amount-text.js";
 
 /** What `binference confirm` or `binference deny` was asked: the answer and the intent. */
 export interface CardAnswerRequest {
@@ -47,16 +41,6 @@ type Written =
  * `ended` for a rule no longer listed, or `unread`.
  */
 type StartedState = OrderView["state"] | WebhookRuleView["state"] | "ended" | "unread";
-
-// As a card shows a token's symbol: set by whoever deployed the token, so cut and made visible.
-const symbolLength = 16;
-
-function amountText(formatter: Formatter, view: IntentView, amount: Amount): string {
-  const info = view.assets[amount.asset];
-  return info === undefined
-    ? `${String(amount.base)} ${amount.asset}`
-    : `${formatter.tokenAmount(amount.base, info.decimals)} ${displayOutsideText(info.symbol, symbolLength)}`;
-}
 
 function printView(output: CliOutput, view: IntentView): void {
   output.json(jsonValueSchema.parse(z.encode(operations["intent/get"].result, view)));

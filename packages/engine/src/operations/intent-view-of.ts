@@ -274,10 +274,13 @@ function outcomeOf(
     return undefined;
   }
   const chain = reason === undefined ? undefined : chainNameOf(context.request, context.reads);
+  const firstBuyMost =
+    reason === undefined ? undefined : reasonNamedOf(snapshot.history)?.firstBuyMost;
   return {
     ...(reason === undefined ? {} : { reason }),
     ...(chain === undefined ? {} : { chain }),
     ...stakeNamesOf(snapshot, context.request),
+    ...(firstBuyMost === undefined ? {} : { firstBuyMost }),
     ...execution,
   };
 }

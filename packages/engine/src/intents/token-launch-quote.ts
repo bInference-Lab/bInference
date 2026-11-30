@@ -119,6 +119,7 @@ const settingSchema: z.ZodType<LaunchSetting, LaunchSetting> = z.strictObject({
   name: z.string(),
   type: z.enum(launchOptionTypes),
   value: z.union([z.number(), z.boolean(), z.string()]),
+  label: z.string().exactOptional(),
 });
 
 const tokenLaunchQuoteSchema: z.ZodType<TokenLaunchQuote, TokenLaunchQuoteWire> = z.strictObject({

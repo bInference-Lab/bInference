@@ -58,6 +58,13 @@ export interface ReasonNamed {
   readonly pool?: NamedPool;
   /** The id an identity registry gave a registration that reconciled (decision 0335). */
   readonly identityId?: string;
+  /** The most of a launch's first buy its launchpad would take, which `first_buy_capped` names. */
+  readonly firstBuyMost?: Amount;
+  /**
+   * The fee a launch's lock of its token's address paid before the launch ended with no token,
+   * which stays spent (decision 0480).
+   */
+  readonly lockFee?: Amount;
 }
 
 /**
@@ -115,6 +122,8 @@ interface ReasonNamedWire {
   readonly readyAtMs?: number;
   readonly pool?: NamedPoolWire;
   readonly identityId?: string;
+  readonly firstBuyMost?: { readonly asset: string; readonly base: string };
+  readonly lockFee?: { readonly asset: string; readonly base: string };
 }
 
 const namedPoolSchema: z.ZodType<NamedPool, NamedPoolWire> = z.strictObject({
@@ -130,6 +139,8 @@ const reasonNamedSchema: z.ZodType<ReasonNamed, ReasonNamedWire> = z.strictObjec
     .string()
     .regex(/^(?:0|[1-9]\d{0,77})$/)
     .exactOptional(),
+  firstBuyMost: amountSchema.exactOptional(),
+  lockFee: amountSchema.exactOptional(),
 });
 
 // Causes carry more than the engine reads back, such as the trigger and who acted.

@@ -15,6 +15,7 @@ import type {
 import type { LaunchPinOptions } from "./launch-sign-in.js";
 import type {
   DecodedLaunch,
+  DecodedLaunchLock,
   LaunchBuild,
   LaunchBuildRequest,
   LaunchPin,
@@ -172,6 +173,16 @@ export interface Launcher {
    */
   readonly uploadTimeoutMs?: number;
   /**
+   * The calls a launch with these settings makes among those its venue declares for a launch
+   * wallet alone (decision 0480), each as its declared JSON ABI entry, such as one create call of
+   * several: the check before the upload asks the launch wallet's ceiling for these alone, so a
+   * launch that does not use a newer call needs no change to an older ceiling. Left out, or an
+   * answer the host cannot read, every such call.
+   */
+  readonly launchCallsFor?: (
+    options: Readonly<Record<string, LaunchOptionValue>>,
+  ) => readonly JsonValue[];
+  /**
    * The warnings every card of the launchpad's launches shows (decision 0281), by name in
    * camelCase, each with the message `launch.warn.<name>` in every language, such as one about
    * the launchpad's own terms. Left out, none.
@@ -226,6 +237,20 @@ export interface Launcher {
    * draft that is not one of its create calls is `unknown_call`, never a guess.
    */
   decodeLaunch(draft: TxDraft): Result<DecodedLaunch, "unknown_call">;
+  /**
+   * Decodes a step the launchpad builds before its create call so that no one else can make a
+   * token at the new token's address first (decision 0480), from the draft's bytes alone. A draft
+   * that is not such a step is `unknown_call`. Given with `lockSetting`; left out, the launchpad
+   * builds no such step.
+   */
+  readonly decodeLaunchLock?: (draft: TxDraft) => Result<DecodedLaunchLock, "unknown_call">;
+  /**
+   * The `flag` setting such a step answers to (decision 0480), such as Flap's `saltLock`: the
+   * host holds a plan to one step exactly when the card shows the flag on, and reads the flag from
+   * the step's presence, so no create call's decoded settings may name it. Given with
+   * `decodeLaunchLock`.
+   */
+  readonly lockSetting?: string;
 }
 
 /** A launcher that uploads and pins: it gives both `pin` and `pinStatus`. */

@@ -1,6 +1,6 @@
 # 0284. A launchpad names why it refuses a launch
 
-Status: Accepted
+Status: Amended by 0480
 
 Accepted on 2026-10-20.
 

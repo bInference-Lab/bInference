@@ -17,7 +17,23 @@ describe("a token launch's setting lines", () => {
       settings: [{ name: "taxRecipient", type: "account", value: `eip155:56:${recipient}` }],
     });
     expect(lines.map((line) => cardLineText(line, display))).toStrictEqual([
-      `Tax paid to ${recipient}`,
+      `The tax left after any burned, dividend and liquidity share goes to ${recipient}`,
+    ]);
+  });
+
+  it("shows a choice by its label, and a word with none through its own words", () => {
+    const lines = launchDetailLines({
+      venue: "flap",
+      pair: bnb,
+      links: [],
+      settings: [
+        { name: "dividendToken", type: "choice", value: "usdt", label: "USDT" },
+        { name: "dividendToken", type: "choice", value: "self" },
+      ],
+    });
+    expect(lines.map((line) => cardLineText(line, display))).toStrictEqual([
+      "Dividends paid in USDT",
+      "Dividends paid in the new token itself",
     ]);
   });
 

@@ -6,6 +6,8 @@ import {
   assetRefParts,
   type ChainFamily,
   type DecodedLaunch,
+  type DecodedLaunchLock,
+  decodedLaunchLockSchema,
   decodedLaunchSchema,
   type DraftCall,
   isSameAccount,
@@ -29,8 +31,20 @@ interface CreateStep {
   readonly launch: DecodedLaunch;
 }
 
+/**
+ * A step before a launch's create call that reserves the new token's address (decision 0480): the
+ * launchpad's lock decoder read what it does from the draft's bytes.
+ */
+interface LockStep {
+  readonly kind: "lock";
+  /** The host's own copy of the draft the launchpad built. */
+  readonly draft: TxDraft;
+  readonly call: DraftCall;
+  readonly lock: DecodedLaunchLock;
+}
+
 /** One step of a launch's plan, as the host read it. */
-export type LaunchStep = ApprovalStep | CreateStep;
+export type LaunchStep = ApprovalStep | CreateStep | LockStep;
 
 /** The terms every step of a launch must keep (decision 0235). */
 export interface LaunchBounds {
@@ -53,7 +67,10 @@ export interface LaunchBounds {
   readonly words: WrittenWords;
   /** The launchpad writes the words into its create call, so its decoder must name them. */
   readonly mustWriteWords: boolean;
-  /** The launch fee the quote read, which the create call pays in the chain's coin. */
+  /**
+   * The launch fee the quote read, in the chain's coin: a lock before the create call pays all of
+   * it, else the create call does (decision 0480).
+   */
   readonly fee: Amount;
   readonly firstBuy?: Amount;
   /** Each launchpad setting the card shows, by name: an `account` as its account id. */
@@ -68,6 +85,11 @@ export interface LaunchBounds {
   /** The token the build says its create call makes. */
   readonly token: AssetRef;
   readonly family: ChainFamily;
+  /**
+   * The flag setting a lock before the create call answers to, which the plan writes by holding
+   * the lock or not (decision 0480); absent for a launcher that builds no lock.
+   */
+  readonly lockSetting?: string;
   /** Now, in epoch milliseconds, which a create call that lapses must lapse after (decision 0479). */
   readonly nowMs: number;
 }
@@ -97,6 +119,16 @@ function decodeSafely(launcher: Launcher, draft: TxDraft): DecodedLaunch | undef
   }
 }
 
+// The same for a step that reserves the token's address, from a launcher that builds one.
+function decodeLockSafely(launcher: Launcher, draft: TxDraft): DecodedLaunchLock | undefined {
+  try {
+    const decoded = launcher.decodeLaunchLock?.(draft);
+    return decoded?.ok === true ? ownCopy(decodedLaunchLockSchema, decoded.value) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Who reads a launchpad's drafts: the chain's family and the launchpad's own decoder. */
 export interface LaunchReaders {
   readonly family: ChainFamily;
@@ -106,16 +138,21 @@ export interface LaunchReaders {
 /**
  * Reads every draft a launchpad built into a step: the host's own copy of the draft, what the
  * chain family reads from it, and, for a call that is no token approval, what the launchpad's
- * decoder reads. No draft, or one draft that either reader cannot read, refuses the whole plan.
+ * decoder reads as its create call or, failing that, its lock decoder as a step that reserves the
+ * token's address (decision 0480). No draft, or one draft no reader can read, refuses the plan.
  */
 export function readLaunchSteps(
   drafts: readonly TxDraft[],
   readers: LaunchReaders,
 ): Result<readonly LaunchStep[], "unreadable_step"> {
   return readEachDraft(drafts, (draft) =>
-    readCallStep(draft, readers.family, (read, call): CreateStep | undefined => {
+    readCallStep(draft, readers.family, (read, call): CreateStep | LockStep | undefined => {
       const launch = decodeSafely(readers.launcher, read);
-      return launch === undefined ? undefined : { kind: "create", draft: read, call, launch };
+      if (launch !== undefined) {
+        return { kind: "create", draft: read, call, launch };
+      }
+      const lock = decodeLockSafely(readers.launcher, read);
+      return lock === undefined ? undefined : { kind: "lock", draft: read, call, lock };
     }),
   );
 }
@@ -172,8 +209,18 @@ function isTheContent(launch: DecodedLaunch, bounds: LaunchBounds): boolean {
   );
 }
 
-// The create call makes the build's token with the launch's words, pair, metadata, picture and fee.
-function isTheLaunch(launch: DecodedLaunch, bounds: LaunchBounds): boolean {
+// A lock pays the whole quoted fee and the create call none of it, or the create call pays it all
+// with no lock: no other split (decision 0480).
+function paysTheFee(launch: DecodedLaunch, plan: OrderedPlan, bounds: LaunchBounds): boolean {
+  const lockFee = plan.lock?.lock.feeBase;
+  return lockFee === undefined
+    ? launch.feeBase === bounds.fee.base
+    : lockFee === bounds.fee.base && launch.feeBase === 0n;
+}
+
+// The create call makes the build's token with the launch's words, pair, metadata, picture and fee,
+// the fee paid by it and a step before it that reserves the token's address (decision 0480).
+function isTheLaunch(launch: DecodedLaunch, plan: OrderedPlan, bounds: LaunchBounds): boolean {
   const isOnChain = assetRefParts(launch.token).chain === assetRefParts(bounds.pair).chain;
   return (
     isOnChain &&
@@ -183,7 +230,7 @@ function isTheLaunch(launch: DecodedLaunch, bounds: LaunchBounds): boolean {
     launch.name === bounds.name &&
     launch.symbol === bounds.symbol &&
     launch.pair === bounds.pair &&
-    launch.feeBase === bounds.fee.base &&
+    paysTheFee(launch, plan, bounds) &&
     isTheContent(launch, bounds)
   );
 }
@@ -206,15 +253,34 @@ function isSameValue(
     : isSameAccount(one, two, family);
 }
 
-// The call writes every setting the card shows, at its value, and no other (decision 0238).
-function isTheSettings(launch: DecodedLaunch, bounds: LaunchBounds): boolean {
+// What the steps write: the create call's settings, and the lock setting, on exactly when a lock
+// comes first, which the create call never names (decision 0480). A lock from a launcher with no
+// lock setting writes nothing it may: undefined.
+function writtenBy(
+  plan: OrderedPlan,
+  lockSetting: string | undefined,
+): Readonly<Record<string, LaunchOptionValue>> | undefined {
+  const created = plan.create.launch.options;
+  if (lockSetting === undefined) {
+    return plan.lock === undefined ? created : undefined;
+  }
+  return Object.hasOwn(created, lockSetting)
+    ? undefined
+    : { ...created, [lockSetting]: plan.lock !== undefined };
+}
+
+// The steps write every setting the card shows, at its value, and no other (decision 0238).
+function isTheSettings(plan: OrderedPlan, bounds: LaunchBounds): boolean {
   const { options, family } = bounds;
+  const written = writtenBy(plan, bounds.lockSetting);
+  if (written === undefined) {
+    return false;
+  }
   const names = Object.keys(options);
   return (
-    Object.keys(launch.options).length === names.length &&
+    Object.keys(written).length === names.length &&
     names.every(
-      (name) =>
-        options[name] !== undefined && isSameValue(launch.options[name], options[name], family),
+      (name) => options[name] !== undefined && isSameValue(written[name], options[name], family),
     )
   );
 }
@@ -227,11 +293,11 @@ function isTheSpend(spent: Amount | undefined, bounds: LaunchBounds): boolean {
     : spent.asset === firstBuy.asset && spent.base === firstBuy.base;
 }
 
-// The call's value is the fee and a first buy in the chain's coin.
+// The call's value is its part of the fee and a first buy in the chain's coin.
 function paysValue(step: CreateStep, bounds: LaunchBounds): boolean {
-  const { firstBuy, fee, nativeAsset } = bounds;
+  const { firstBuy, nativeAsset } = bounds;
   const coin = firstBuy?.asset === nativeAsset ? firstBuy.base : 0n;
-  return step.call.nativeValue === fee.base + coin;
+  return step.call.nativeValue === step.launch.feeBase + coin;
 }
 
 // The first buy keeps its minimum, unless its launcher declares it carries none (decision 0270).
@@ -253,21 +319,41 @@ function buyMismatch(step: CreateStep, bounds: LaunchBounds): BuildMismatch | un
   return isBound(bought?.minOut, bounds) ? undefined : "low_min_out";
 }
 
-function createMismatch(step: CreateStep, bounds: LaunchBounds): BuildMismatch | undefined {
+function createMismatch(plan: OrderedPlan, bounds: LaunchBounds): BuildMismatch | undefined {
+  const step = plan.create;
   if (!isDeclared(step.call.target, bounds)) {
     return "undeclared_contract";
   }
-  if (!isTheLaunch(step.launch, bounds)) {
+  if (!isTheLaunch(step.launch, plan, bounds)) {
     return "other_launch";
   }
   if (!isLapseRead(step.launch, bounds)) {
     return "lapse_unread";
   }
-  return isTheSettings(step.launch, bounds) ? buyMismatch(step, bounds) : "other_settings";
+  return isTheSettings(plan, bounds) ? buyMismatch(step, bounds) : "other_settings";
 }
 
-// A launch's plan is one create call, or one token approval and then one create call.
-function orderOf(steps: readonly LaunchStep[]) {
+// A lock goes to a registry contract of the launchpad, reserves the build's token, and pays exactly
+// its fee in the chain's coin (decision 0480).
+function lockMismatch(step: LockStep, bounds: LaunchBounds): BuildMismatch | undefined {
+  if (!isDeclared(step.call.target, bounds)) {
+    return "undeclared_contract";
+  }
+  if (step.lock.token !== bounds.token) {
+    return "other_launch";
+  }
+  return step.call.nativeValue === step.lock.feeBase ? undefined : "other_amount";
+}
+
+/** A launch's plan in its order: a lock, an approval, the create call. */
+interface OrderedPlan {
+  readonly lock?: LockStep;
+  readonly approval?: ApprovalStep;
+  readonly create: CreateStep;
+}
+
+// After a lock, if any: one create call, or one token approval and then one create call.
+function afterLock(steps: readonly LaunchStep[]): Omit<OrderedPlan, "lock"> | undefined {
   const [first, second, ...rest] = steps;
   if (rest.length > 0 || first === undefined) {
     return undefined;
@@ -280,18 +366,29 @@ function orderOf(steps: readonly LaunchStep[]) {
     : undefined;
 }
 
+// A launch's plan is at most one lock, then at most one token approval, then one create call.
+function orderOf(steps: readonly LaunchStep[]): OrderedPlan | undefined {
+  const [first, ...rest] = steps;
+  if (first?.kind !== "lock") {
+    return afterLock(steps);
+  }
+  const plan = afterLock(rest);
+  return plan === undefined ? undefined : { lock: first, ...plan };
+}
+
 /**
  * The build checks of a token launch (decision 0235). Every step goes from the launch wallet on
- * its chain; the plan is at most one token approval, then one create call; the approval is exact
- * on the first buy's spend, to a registry contract of the launchpad; the create call goes to one
- * of its registry contracts, makes the build's token with the launch's name, symbol, pair,
- * metadata, the card's picture when it writes one into the call (decision 0279), and, when it
- * writes them on chain, the card's description and links (decision 0275),
- * writes every launchpad setting at the card's value (decision 0238), pays exactly the quoted fee,
- * and buys exactly the first buy for the wallet at no less than its minimum, unless the launcher
- * declares that its first buy carries none (decision 0270); a create call that lapses lapses after
- * now and within 100 seconds (decision 0479). Gives the create call's launch, or the first check
- * that fails.
+ * its chain; the plan is at most one lock, then at most one token approval, then one create call;
+ * a lock goes to a registry contract of the launchpad, reserves the build's token and pays its fee
+ * (decision 0480); the approval is exact on the first buy's spend, to a registry contract of the
+ * launchpad; the create call goes to one of its registry contracts, makes the build's token with
+ * the launch's name, symbol, pair, metadata, the card's picture when it writes one into the call
+ * (decision 0279), and, when it writes them on chain, the card's description and links (decision
+ * 0275); with the lock, it writes every launchpad setting at the card's value (decision 0238) and
+ * pays exactly the quoted fee; and it buys exactly the first buy for the wallet at no less than its
+ * minimum, unless the launcher declares that its first buy carries none (decision 0270); a create
+ * call that lapses lapses after now and within 100 seconds (decision 0479). Gives the create
+ * call's launch, or the first check that fails.
  */
 export function checkLaunchSteps(
   steps: readonly LaunchStep[],
@@ -308,7 +405,8 @@ export function checkLaunchSteps(
     return err("step_order");
   }
   const mismatch =
+    (plan.lock === undefined ? undefined : lockMismatch(plan.lock, bounds)) ??
     (plan.approval === undefined ? undefined : approvalMismatch(plan.approval, bounds)) ??
-    createMismatch(plan.create, bounds);
+    createMismatch(plan, bounds);
   return mismatch === undefined ? ok(plan.create.launch) : err(mismatch);
 }

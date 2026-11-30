@@ -583,5 +583,6 @@
   "launch.uploading": "Uploading to {launchpad}...",
   "launch.pinning": "Waiting for {launchpad} to pin the picture...",
   "launch.valueUnused": "binference has a USD price for the pair, so your caps count that price, not your --first-buy-usd value.",
+  "launch.firstBuyMost": "The most a first buy can spend on it now: {amount}.",
   "launch.confirmLater": "Confirm its card to start the launch: `binference confirm {intent}`."
 }

@@ -18,7 +18,7 @@ const fourmeme = createContracts("fourmeme", {
 // The Portal is an EIP-1967 proxy under a ProxyAdmin with an owner key, so a curve trade is always
 // simulated before it is signed. Read again on 2026-10-12: its verified code reports v5.24.0.
 const flap = createContracts("flap", {
-  "https://docs.flap.sh/flap/developers/deployed-contract-addresses": {
+  "https://docs.flap.sh/en/flap/v2/developers/deployed-contract-addresses": {
     portal: "0xe2cE6ab80874Fa9Fa2aAE65D277Dd6B8e65C9De0",
     "vault-portal": "0x90497450f2a706f1951b5bdda52B4E5d16f34C06",
     "tax-token-helper": "0x53841c73217735F37BC1775538b03b23feFD8346",
@@ -27,6 +27,27 @@ const flap = createContracts("flap", {
     "standard-token-implementation": "0x8B4329947e34B6d56D71A3385caC122BaDe7d78D",
   },
 });
+
+// What Flap's launches read beyond the Portal (decision 0480), read on 2026-11-30, when the Portal
+// reports v5.27.2 and its constructor names the same SwapRegistry and token implementations. The
+// SwapRegistry is an EIP-1967 proxy under a ProxyAdmin with an owner key; it says whether a tax
+// token can pay dividends in a token. The gate collection is Agent or Real Person, the one a holder
+// gate names: the Portal's `nftWhitelisted`, read 2026-11-30, holds for it, it has no proxy, it
+// counts a wallet's SPACE ID Agent ID and Binance Account Bound Token, and every gated launch on
+// Flap names it. Flap's Agent ID gate page names SPACE ID Agent ID, which the Portal does not let
+// gate a launch, so the registry leaves it out; each quote reads `nftWhitelisted` again.
+const flapLaunches = createContracts(
+  "flap",
+  {
+    "https://docs.flap.sh/en/flap/v2/developers/deployed-contract-addresses": {
+      "swap-registry": "0x644A8f560138418bAD4EdEFC7c17878a3c2fBEB6",
+    },
+    "https://docs.flap.sh/en/flap/v2/developers/bonding-curve/agent-id-gate": {
+      "gate-collection": "0x92b7258e3Fa477cD7f8D806746793fA043F9500b",
+    },
+  },
+  "2026-11-30",
+);
 
 // Genius.fun's two live stacks, as genius.fun's own contract list names them: m4.2 launches now and
 // m4.1 still takes launches. Each launch gets a curve of its own, which only its stack's factory
@@ -84,6 +105,7 @@ const brew = createContracts(
 export const bscLaunchpadContracts: readonly ContractDefinition[] = [
   ...fourmeme,
   ...flap,
+  ...flapLaunches,
   ...geniusfun,
   ...geniusfunLaunches,
   ...brew,

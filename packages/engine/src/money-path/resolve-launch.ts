@@ -186,6 +186,13 @@ const settingsErrors = {
   tax_rate: "intent.launch_tax_rate",
   tax_shares: "intent.launch_tax_shares",
   dividend_minimum: "intent.launch_dividend_minimum",
+  tax_needed: "intent.launch_tax_needed",
+  tax_unused: "intent.launch_tax_unused",
+  shares_over: "intent.launch_shares_over",
+  dividend_minimum_needed: "intent.launch_dividend_minimum_needed",
+  dividend_unused: "intent.launch_dividend_unused",
+  anti_farmer_too_long: "intent.launch_anti_farmer_too_long",
+  zero_address: "intent.launch_zero_address",
 } as const satisfies Readonly<Record<string, ProtocolErrorCode>>;
 
 // The launch's launchpad settings, checked against their declaration, the words against what the

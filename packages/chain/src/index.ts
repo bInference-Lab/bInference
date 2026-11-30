@@ -141,6 +141,7 @@ export {
 export type { LaunchOption, LaunchOptionType, LaunchOptionValue } from "./venues/launch-option.js";
 export * from "./venues/launch-refusals.js";
 export {
+  decodedLaunchLockSchema,
   decodedLaunchSchema,
   launchPinSchema,
   launchQuoteSchema,
@@ -161,6 +162,7 @@ export type {
 } from "./venues/launch-words.js";
 export type {
   DecodedLaunch,
+  DecodedLaunchLock,
   DecodedLaunchWire,
   LaunchBuild,
   LaunchBuildRequest,

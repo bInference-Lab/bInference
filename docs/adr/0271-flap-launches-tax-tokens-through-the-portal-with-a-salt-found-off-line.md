@@ -1,6 +1,6 @@
 # 0271. Flap launches tax tokens through the Portal with a salt found off line
 
-Status: Accepted
+Status: Amended by 0480
 
 Accepted by the owner on 2026-10-20.
 

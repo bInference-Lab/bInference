@@ -7,8 +7,10 @@ import {
 import {
   createFakeFamily,
   createFakeLauncher,
+  decodeFakeLaunchLock,
   fakeDraft,
   fakeLaunchData,
+  fakeLockData,
 } from "@binference/chain/testing";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -107,6 +109,81 @@ describe("the lapse of a create call (decision 0479)", () => {
     fc.assert(
       fc.property(fc.integer({ min: -bounds.nowMs + 1, max: 10_000_000 }), (offsetMs) => {
         expect(lapseVerdictOf(offsetMs)).toBe(isWithinWindow(offsetMs));
+      }),
+    );
+  });
+});
+
+/** A lock's fee and value, and the create call's fee and value, as a plan writes them. */
+interface PaidPlan {
+  readonly lockFee: bigint;
+  readonly lockValue: bigint;
+  readonly createFee: bigint;
+  readonly createValue: bigint;
+}
+
+// The verdict on a lock then a create call against a quoted fee, the coin first buy of 50.
+function lockedVerdictOf(paid: PaidPlan, quotedFee: bigint): boolean {
+  const decoded: DecodedLaunch = {
+    token,
+    name: bounds.name,
+    symbol: bounds.symbol,
+    metadataUri: "ipfs://fake-1",
+    pair: coin,
+    feeBase: paid.createFee,
+    firstBuy: { spend, minOut: 0n, recipient: wallet },
+    options: {},
+  };
+  const lock = { token, feeBase: paid.lockFee };
+  const drafts = [
+    fakeDraft(wallet, { to: "0x0000000d", value: paid.lockValue, data: fakeLockData(lock) }),
+    fakeDraft(wallet, { to: "0x0000000d", value: paid.createValue, data: fakeLaunchData(decoded) }),
+  ];
+  const launcher = {
+    ...createFakeLauncher(),
+    decodeLaunchLock: decodeFakeLaunchLock,
+    lockSetting: "saltLock",
+  };
+  const steps = readLaunchSteps(drafts, { family, launcher });
+  const checked = {
+    ...bounds,
+    fee: { asset: coin, base: quotedFee },
+    options: { saltLock: true },
+    noFirstBuyMin: true,
+    lockSetting: "saltLock",
+  };
+  return steps.ok && checkLaunchSteps(steps.value, checked).ok;
+}
+
+const fee = fc.bigInt({ min: 0n, max: 10n ** 20n });
+
+// The oracle: the lock pays the whole quoted fee and the create call none, and each step's value
+// is its part, the create call's with the coin first buy of 50.
+const isPaidRight = (paid: PaidPlan, quoted: bigint): boolean =>
+  paid.lockFee === quoted &&
+  paid.createFee === 0n &&
+  paid.lockValue === paid.lockFee &&
+  paid.createValue === paid.createFee + 50n;
+
+describe("the fee a launch's lock and create call pay (decision 0480)", () => {
+  it("passes exactly when the lock pays the quoted fee and the create call none of it", () => {
+    fc.assert(
+      fc.property(
+        fc.record({ lockFee: fee, lockValue: fee, createFee: fee, extra: fee, quoted: fee }),
+        ({ lockFee, lockValue, createFee, extra, quoted }) => {
+          const createValue = createFee + 50n + extra;
+          const paid = { lockFee, lockValue, createFee, createValue };
+          expect(lockedVerdictOf(paid, quoted)).toBe(isPaidRight(paid, quoted));
+        },
+      ),
+    );
+  });
+
+  it("refuses every other split of the quoted fee between the lock and the create call", () => {
+    fc.assert(
+      fc.property(fee, fc.bigInt({ min: 1n, max: 10n ** 20n }), (lockFee, createFee) => {
+        const paid = { lockFee, lockValue: lockFee, createFee, createValue: createFee + 50n };
+        expect(lockedVerdictOf(paid, lockFee + createFee)).toBe(false);
       }),
     );
   });

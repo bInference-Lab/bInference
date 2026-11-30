@@ -607,14 +607,6 @@ Level: warning. Can be muted: no.
 ⚠️ A trade waited because the network fee was above your cap, and its confirmation ran out. Confirm it again on its new card, or cancel it.
 ```
 
-## `launchUnsent`
-
-Level: warning. Can be muted: no.
-
-```text
-⚠️ A trade on a launch's curve was not sent: the launchpad no longer holds the token on that curve, as after its graduation. Nothing was signed.
-```
-
 ## `nameMoved`
 
 Level: warning. Can be muted: no.
@@ -807,6 +799,14 @@ Level: warning. Can be muted: no.
 ⚠️ A second identity registration of main landed, but binference keeps one identity per agent, so it stored none for this one. The wallet holds two identities now; check the registry.
 ```
 
+## `launchUnsent`
+
+Level: warning. Can be muted: no.
+
+```text
+⚠️ A trade on a launch's curve was not sent: the launchpad no longer holds the token on that curve, as after its graduation. Nothing was signed.
+```
+
 ## `launchStopped`
 
 Level: warning. Can be muted: no.
@@ -828,15 +828,15 @@ Level: warning. Can be muted: no.
 Level: warning. Can be muted: no.
 
 ```text
-⚠️ The launch of MCAT on pad stopped part way: its approval landed, but the launchpad's signature ran out before binference could sign the create call. No token was made. The launchpad may still spend 6 BNB from the launch wallet through 0x5c95…762b: ask your agent to revoke that approval, or a new launch sets it again. Its picture and words may already be public on the launchpad. Propose the launch again if you still want it.
+⚠️ The launch of MCAT on pad stopped part way: the launchpad's signature ran out before binference could sign the create call. No token was made. Its step that reserved the token's address landed and paid the launchpad 0.01 BNB, which stays spent, as does the network fee. Its approval landed, so the launchpad may still spend 6 BNB from the launch wallet through 0x5c95…762b: ask your agent to revoke that approval, or a new launch sets it again. Its picture and words may already be public on the launchpad. Propose the launch again if you still want it.
 ```
 
-## `launchApprovalLeft`
+## `launchFailedPartWay`
 
 Level: warning. Can be muted: no.
 
 ```text
-⚠️ The launch of MCAT on pad failed on chain after its approval landed: its create call reverted, so no token was made. The launchpad may still spend 6 BNB from the launch wallet through 0x5c95…762b: ask your agent to revoke that approval, or a new launch sets it again.
+⚠️ The launch of MCAT on pad failed part way: its create call reverted on chain, so no token was made. Its step that reserved the token's address landed and paid the launchpad 0.01 BNB, which stays spent, as does the network fee. Its approval landed, so the launchpad may still spend 6 BNB from the launch wallet through 0x5c95…762b: ask your agent to revoke that approval, or a new launch sets it again. Its picture and words may already be public on the launchpad. Propose the launch again if you still want it.
 ```
 
 ## `stepUnsent`

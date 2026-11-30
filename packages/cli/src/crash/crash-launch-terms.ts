@@ -21,9 +21,13 @@ const pairs = {
 
 /**
  * The launch every crash run makes, as the owner or the agent words it: Crash Cat on Flap, a tax
- * token paid to the install's rescue address, with a first buy against the pair.
+ * token paid to the install's rescue address, with a first buy against the pair, and its address
+ * locked first when `locked` says so (decision 0480).
  */
-export function crashLaunchTerms(pair: CrashLaunchPair): LaunchTerms {
+export function crashLaunchTerms(
+  pair: CrashLaunchPair,
+  locked: { readonly isLocked?: boolean } = {},
+): LaunchTerms {
   const pairWith = pairs[pair];
   return {
     reason: "The owner asked for a token named Crash Cat on Flap.",
@@ -40,6 +44,7 @@ export function crashLaunchTerms(pair: CrashLaunchPair): LaunchTerms {
       taxRecipient: rescueAddress,
       burnShareBps: 1_000,
       taxDays: 365,
+      ...(locked.isLocked === true ? { saltLock: true } : {}),
     },
   };
 }

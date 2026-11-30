@@ -248,6 +248,20 @@ describe("the receipt of a live intent read from its record", () => {
     });
   });
 
+  it("names the lock fee a launch that failed on chain after its lock spent", async () => {
+    const lockFee = { asset: testCoin, base: "10" };
+    const failed = { state: "failed_onchain", reason: "reverted", quote: launchQuote } as const;
+    const sent = { account: testAccount, hash: launchHash } as TransactionRecord;
+    const receipt = await receiptOf(liveRecord(failed), endedWith({ named: { lockFee } }), [sent]);
+    expect(receipt?.outcome).toStrictEqual({
+      kind: "failed",
+      reason: "reverted",
+      tx: launchLink,
+      lockFee: { asset: testCoin, base: 10n },
+    });
+    expect(receipt).toMatchObject({ assets: { [testCoin]: { decimals: 18 } } });
+  });
+
   it("gives the asset of an amount a refusal names, so its words can show it", async () => {
     const record = liveRecord({
       kind: "stake",

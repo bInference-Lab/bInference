@@ -18,11 +18,12 @@ export interface LaunchpadReadOptions {
 }
 
 function settingOf(option: LaunchOption): LaunchSettingView {
-  const { name, type, choices, min, max } = option;
+  const { name, type, choices, choiceLabels, min, max } = option;
   return {
     name,
     type,
     ...(choices === undefined ? {} : { choices }),
+    ...(choiceLabels === undefined ? {} : { choiceLabels }),
     ...(min === undefined ? {} : { min }),
     ...(max === undefined ? {} : { max }),
     ...(option.default === undefined ? {} : { default: option.default }),

@@ -81,7 +81,11 @@ export type RiskReason = (typeof riskReasons)[number];
  * `upload_settings` and `upload_words` one whose launchpad's API refused its upload for that
  * reason, `create_lapsing` one whose launchpad's signed create call would lapse less than 30
  * seconds after its card opened, and `raise_moved` one whose launchpad's API signed it at a raise
- * that moved from the quote's, each before its card (decisions 0477 and 0479). `name_unresolved`
+ * that moved from the quote's, each before its card (decisions 0477 and 0479). Each of
+ * `gate_unavailable`, `gate_not_held`, `dividend_token_refused` and `pair_refused` is one whose
+ * launchpad could not quote it for that reason, before any upload, and `first_buy_capped` one
+ * whose launchpad would take less of its first buy than it spends, naming the most it would take
+ * (decision 0480). `name_unresolved`
  * is a send whose `.bnb` name points to no address and `name_contract` one whose name points to a
  * contract, both at the resolve step; `name_moved` a send by name whose name, read again as the
  * wallet queue takes it, points elsewhere than its card or nowhere (spec 6, section 5);
@@ -143,6 +147,11 @@ export const checkReasons = [
   "upload_words",
   "create_lapsing",
   "raise_moved",
+  "gate_unavailable",
+  "gate_not_held",
+  "dividend_token_refused",
+  "pair_refused",
+  "first_buy_capped",
   "name_unresolved",
   "name_contract",
   "name_moved",

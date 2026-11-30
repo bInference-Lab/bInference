@@ -10,6 +10,7 @@ import {
   toHex,
 } from "viem";
 import { assemble, fail, type Item, op, p, pullFromCaller } from "./crash-assembler.js";
+import { launchReads, onSelector, toLaunchReads } from "./crash-flap-reads.js";
 import { crashContract } from "./crash-market.js";
 import { crashTokenCodeOf } from "./crash-token.js";
 
@@ -261,18 +262,18 @@ const otherEvents: readonly Item[] = [
  * what the engine reads of it: it takes the first buy's spend, makes the token as a minimal proxy
  * of the Tax Token V3 implementation at the CREATE2 address of the call's salt, pays the caller
  * {@link launchTokensPerUnit} of the token for each unit spent, logs the Portal's launch events
- * and answers the token. It runs no curve: every other call reverts with `TokenNotFound` and the
- * address its first argument names, as the Portal answers for a token Flap never launched.
+ * and answers the token. A launch's quote reads its lock fee, `SALT_LOCK_FEE`, and finds every pair
+ * enabled and none stopped, and `lockSalt` takes exactly that fee (decision 0480). It runs no
+ * curve: every other call reverts with `TokenNotFound` and the address its first argument names, as
+ * the Portal answers for a token Flap never launched.
  */
 const crashPortalCode: Hex = assemble([
   p(1, 0n),
   op.callDataLoad,
   p(1, 0xe0n),
   op.shr,
-  p(4, newTokenV6),
-  op.eq,
-  { to: "launch" },
-  op.jumpI,
+  ...onSelector(newTokenV6, "launch"),
+  ...toLaunchReads,
   p(4, tokenNotFound),
   p(1, 0xe0n),
   op.shl,
@@ -290,6 +291,7 @@ const crashPortalCode: Hex = assemble([
   ...makeToken,
   ...tokenCreated,
   ...otherEvents,
+  ...launchReads,
   ...fail,
 ]);
 

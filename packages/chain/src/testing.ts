@@ -61,6 +61,7 @@ export { createFakeLaunchpad, fakeLaunchCallAbi, fakePriceAnswer } from "./fakes
 export { fakeLaunchData } from "./fakes/fake-launch-data.js";
 export { createFakeLauncher, createFakeLinkLauncher } from "./fakes/fake-launcher.js";
 export type { FakeLauncher } from "./fakes/fake-launcher.js";
+export { decodeFakeLaunchLock, fakeLockData } from "./fakes/fake-launch-lock.js";
 export type { FakeLauncherOptions, FakePinScript } from "./fakes/fake-launcher-options.js";
 export { createFakePictureLauncher } from "./fakes/fake-picture-launcher.js";
 export type { FakeLaunchpad, FakeLaunchpadOptions } from "./fakes/fake-launchpad.js";

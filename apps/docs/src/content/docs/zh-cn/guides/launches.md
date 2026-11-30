@@ -49,9 +49,23 @@ binference launch --venue flap --name "Moon Cat" --symbol MCAT --picture ./cat.p
 ### Flap
 
 - binference 把图片和文字上传到 Flap，然后最多等待 5 分钟，等 Flap 固定它们后再打开卡片。如果 Flap 没有按时固定，发射会停止并发送 [`launchStopped`](/zh-cn/reference/notices/#launchstopped) 通知，此时图片和文字可能已经公开。
-- binference 只发射带交易税的代币：对每笔买入、每笔卖出或两者收税，每项 1% 到 10%，持续若干天，支付到你指定的地址，并可以销毁其中一部分。
-- 可以与 BNB、USDT 或 USD1 配对交易。Flap 不收发射手续费。
+- `tokenKind` 选择代币：`taxed`（默认，带交易税的代币）或 `plain`（普通代币）。不提供 Flap 的金库发射和交易池发射。
+- 带交易税的代币需要 `buyTaxBps` 和 `sellTaxBps`，每项为 0 或 100 到 1,000（1% 到 10%），且至少一侧有税，以及 `taxDays`，1 到 36,500。交易税可以拆分：`burnShareBps` 销毁，`dividendShareBps` 作为分红付给持有者，`liquidityShareBps` 加入交易池，未设置的份额为 0。剩余部分付给 `taxRecipient`，有剩余时必须填写。
+- 分红需要 `dividendMinimum`，即持有者获得分红所需的最低持有量，至少 10,000 枚。分红默认以交易对资产支付；`dividendToken` 可以填 `self`（代币本身），或该链上 Flap 能从交易对兑换得到的代币的小写符号，例如 `cake`。卡片按其符号显示，例如 Cake。
+- `antiFarmerHours` 最多 8,760，在发射后这段时间内阻止套取分红，且必须至少在交易税结束前一天结束：2 天的交易税最多 24 小时，1 天的交易税不能设置。`commissionReceiver` 填写你在 binference 之外的地址，它获得交易税的佣金，比例由 Flap 按税率确定；binference 不收取任何佣金。
+- 普通代币没有交易税：迁移到 PancakeSwap Infinity 后，其交易池的手续费以交易对资产作为分红付给持有者。它需要 `dividendMinimum`，不接受任何交易税设置。
+- `saltLock` 设为 `true` 时，会在创建调用之前锁定代币地址，使其他人无法抢先在该地址发射代币。Flap 目前为此收取 0.01 BNB，即卡片上的发射手续费。
+- `agentGate` 设为 `true` 时，在代币迁移到交易池之前，只有持有 Agent ID 的钱包或已验证身份的真人才能在曲线上交易，每个钱包最多买入供应量的 2%。卡片会写明计入他们的合集，报价时 Flap 必须仍然允许该合集。如有首笔买入，发射钱包也必须是这样的持有者。
+- 可以与 BNB、USDT、USD1 或 USDC 配对交易，这些也是 binference 在 Flap 曲线上交易所用的配对资产，前提是报价时 Flap 仍接受以该配对发射。除地址锁定外，Flap 不收发射手续费。
 - 首笔买入在创建调用内进行，链上没有最低数量。卡片显示前，模拟会确保它达到最低数量，卡片也会就此提醒你。
+- 在这些设置之前创建的发射钱包仍可像以前一样发射带交易税的代币。从它发射普通代币或使用地址锁定时，会以 `ceiling_lacks_call` 停止，直到你用所有者密钥运行 `binference ceiling set` 为它加入 Flap 的新调用。
+
+在终端发射一个带地址锁定和首笔买入的普通代币：
+
+```sh
+binference launch --venue flap --name "Moon Cat" --symbol MCAT --picture ./cat.png \
+  --first-buy 0.1 --set tokenKind=plain --set dividendMinimum=10000 --set saltLock=true
+```
 
 ### four.meme
 
@@ -84,7 +98,7 @@ binference launch --venue flap --name "Moon Cat" --symbol MCAT --picture ./cat.p
 
 - [`launchStopped`](/zh-cn/reference/notices/#launchstopped)：发射在显示卡片之前结束，例如没有等到固定。
 - [`launchNotSigned`](/zh-cn/reference/notices/#launchnotsigned)：你确认之后、签名之前 binference 停止了。没有创建代币。
-- [`launchStepUnsent`](/zh-cn/reference/notices/#launchstepunsent)：授权已上链，但创建调用从未签名。通知会写明发射台仍可以花费的数量。
+- [`launchStepUnsent`](/zh-cn/reference/notices/#launchstepunsent)：地址锁定或授权已上链，但创建调用从未签名。通知会写明不会退回的锁定费用，以及发射台仍可以花费的数量。
 
 停止之后，binference 从不再为这次发射签名。如果你仍想发射，请重新提议。
 

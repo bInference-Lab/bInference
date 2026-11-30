@@ -207,6 +207,11 @@ const requoteErrors: Readonly<Record<QuoteFailure | SimulationFailure, ProtocolE
   upload_words: "quote.no_route",
   create_lapsing: "quote.no_route",
   raise_moved: "quote.no_route",
+  gate_unavailable: "quote.no_route",
+  gate_not_held: "quote.no_route",
+  dividend_token_refused: "quote.no_route",
+  pair_refused: "quote.no_route",
+  first_buy_capped: "quote.no_route",
   spender_unlisted: "quote.no_route",
   // A bridge's quote never goes stale at a tap; its reasons end it before its card.
   bridge_no_route: "quote.no_route",

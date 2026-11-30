@@ -105,11 +105,12 @@ function launchOf(rig: LaunchRig, fork: Fork): LaunchTokenRequest {
     links: { website: "https://fork.example" },
     pairWith: coin,
     firstBuy: { asset: coin, base: firstBuy },
+    // Decision 0271's shape, its burned share sent as 0, which is the same launch as none.
     venueOptions: {
       buyTaxBps: 300,
       sellTaxBps: 500,
       taxRecipient: rig.rescue,
-      burnShareBps: 1_000,
+      burnShareBps: 0,
       taxDays: 365,
     },
   };
@@ -186,8 +187,10 @@ describe("a Flap launch on a BSC fork", () => {
         expect.arrayContaining([
           "Tax on every buy: 3.00%",
           "Tax on every sell: 5.00%",
-          `Tax paid to ${recipient}`,
-          "Burned from the tax: 10.00%",
+          `The tax left after any burned, dividend and liquidity share goes to ${recipient}`,
+          "Burned from the tax: 0.00%",
+          "Paid to holders as dividends from the tax: 0.00%",
+          "Added to the pool's liquidity from the tax: 0.00%",
           "Tax lasts 365 days",
           expect.stringMatching(/^⚠️ The first buy has no minimum on chain/),
         ]),

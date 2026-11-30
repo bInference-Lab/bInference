@@ -58,15 +58,18 @@ describe("core venues", () => {
     ]);
   });
 
-  it("installs Flap with the Portal's swap and create calls and the Portal as spender", () => {
+  it("installs Flap with the Portal's swap, salt lock and create calls and the Portal as spender", () => {
     const [, flap] = coreVenues(http, { keys: {}, kyberClientId: "binference" });
+    const launchOnly = { contract: "portal", walletInputs: [], onlyWallet: "launch" };
     expect(flap?.contracts).toMatchObject([
       {
         chain: "eip155:56",
         names: ["portal"],
         calls: [
           { contract: "portal", abi: { name: "swapExactInput" }, walletInputs: [] },
-          { contract: "portal", abi: { name: "newTokenV6" }, walletInputs: [] },
+          { ...launchOnly, abi: { name: "lockSalt" } },
+          { ...launchOnly, abi: { name: "newTokenV6" } },
+          { ...launchOnly, abi: { name: "newTokenV7" } },
         ],
         spenders: ["portal"],
       },

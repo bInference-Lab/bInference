@@ -1,5 +1,6 @@
 import type { IntentSnapshot } from "../intents/create-stored-intents.js";
 import { noticePush } from "../pushes/notice-push.js";
+import { departSpentLock } from "./depart-spent-lock.js";
 import { type ExecutionRun, moveIntent } from "./executor-run.js";
 import { launchUnsentNotice } from "./launch-unsent-notice.js";
 import { daySumsNotice, type ServiceRefusal, serviceRefusalReason } from "./service-refusal.js";
@@ -21,7 +22,8 @@ export interface UnsentStep {
  * `step_unsent` once the steps before it landed. A signer service's refusal is stored in the place
  * of `step_unsent`, `day_sums` or `signer_locked` (decision 0427). The owner gets a notice either
  * way: `notice.daySums` for a step over the user's 24-hour sums, a launch's own words for a
- * launch, and a liquid unstake's approval that stands is told. It signs nothing; a rescue, which
+ * launch, whose lock of its token's address, once it landed, leaves the positions and is named on
+ * the move (decision 0480), and a liquid unstake's approval that stands is told. It signs nothing; a rescue, which
  * retries its steps, stays as it is.
  */
 export async function endUnsent(
@@ -32,7 +34,10 @@ export async function endUnsent(
   const { index, refusal } = step;
   const reason = refusal === undefined ? {} : { refusal: serviceRefusalReason(refusal) };
   const trigger = { type: "step_unsent", hasSignedStep: index > 0, ...reason } as const;
-  const ended = await moveIntent(run, snapshot, trigger);
+  const isLaunch = snapshot.record.kind === "launchToken";
+  const lockFee = isLaunch ? await departSpentLock(run, snapshot, index) : undefined;
+  const move = lockFee === undefined ? trigger : { trigger, named: { lockFee } };
+  const ended = await moveIntent(run, snapshot, move);
   if (ended === undefined) {
     return undefined;
   }

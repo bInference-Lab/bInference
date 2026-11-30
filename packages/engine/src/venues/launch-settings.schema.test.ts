@@ -32,6 +32,24 @@ describe("a launch's optional and amount settings", () => {
     });
   });
 
+  it("keeps the label a launchpad gives a choice word, as the card shows it", () => {
+    const paid: LaunchOption = {
+      name: "dividendToken",
+      type: "choice",
+      choices: ["self", "usdt"],
+      choiceLabels: { usdt: "USDT" },
+      isOptional: true,
+    };
+    const settingsOf = (word: string) => launchSettingsOf([paid], { dividendToken: word }, chain);
+    expect([settingsOf("usdt"), settingsOf("self")]).toStrictEqual([
+      {
+        ok: true,
+        value: [{ name: "dividendToken", type: "choice", value: "usdt", label: "USDT" }],
+      },
+      { ok: true, value: [{ name: "dividendToken", type: "choice", value: "self" }] },
+    ]);
+  });
+
   it.each([["0"], ["08"], ["1.5"], ["-1"], [8]])("refuses the amount %s", (value) => {
     expect(launchSettingsOf([start], { startMarketCap: value }, chain)).toStrictEqual({
       ok: false,

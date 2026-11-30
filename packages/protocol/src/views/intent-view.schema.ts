@@ -97,6 +97,11 @@ export interface IntentOutcome {
   readonly minStake?: Amount;
   /** When the wallet's next unbonding part is ready, which `nothing_to_claim` names. */
   readonly readyAt?: number;
+  /**
+   * The most of a launch's first buy its launchpad would take now, which `first_buy_capped`
+   * names (decision 0480).
+   */
+  readonly firstBuyMost?: Amount;
   readonly txHashes?: readonly TxHash[];
   readonly executions?: readonly ExecutionView[];
 }
@@ -224,6 +229,7 @@ export const intentViewSchema: z.ZodType<IntentView> = z.object({
         .exactOptional(),
       minStake: amountSchema.exactOptional(),
       readyAt: epochMsSchema.exactOptional(),
+      firstBuyMost: amountSchema.exactOptional(),
       txHashes: z.array(z.string().refine(isTxHash)).exactOptional(),
       executions: z.array(executionViewSchema).exactOptional(),
     })

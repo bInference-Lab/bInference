@@ -5,6 +5,7 @@ import type { SourceProgram } from "../e2e/source-program.js";
 import type { RelayedSend } from "./crash-chain.js";
 import type { ChainRequest } from "./crash-chain.schema.js";
 import type { CrashContext } from "./crash-context.js";
+import { crashSaltLockFee } from "./crash-flap-reads.js";
 import { launchTokensPerUnit } from "./crash-flap.js";
 import {
   armKillWith,
@@ -49,8 +50,10 @@ type LaunchKillPoint = "upload" | "pin" | "pinned" | "card" | RunKillPoint;
 /** What a run at one kill point of a launch does and must show. */
 interface LaunchKillCase {
   readonly pair: CrashLaunchPair;
+  /** The launch locks its token's address first, its step 0 (decision 0480). */
+  readonly isLocked?: true;
   readonly point: LaunchKillPoint;
-  /** The step the kill waits for: a token pair's approval (0) or its create call (1). */
+  /** The step the kill waits for: a lock or a token pair's approval (0), or its create call (1). */
   readonly step: 0 | 1;
   /** The launch's state when the engine died. */
   readonly stateAtKill: string;
@@ -209,7 +212,8 @@ async function crashLaunchOnce(killCase: LaunchKillCase): Promise<LaunchOutcome>
   const miner = new AbortController();
   const mining = killCase.step === 1 ? chain.mine(miner.signal) : Promise.resolve();
   const tap = killCase.point !== "card";
-  const launching = launchAndTap(install, { launcher, pair: killCase.pair, tap });
+  const isLocked = killCase.isLocked === true;
+  const launching = launchAndTap(install, { launcher, pair: killCase.pair, tap, isLocked });
   await untilKilled(killed, launching).finally(() => miner.abort());
   await mining;
   const atKill = await atKillOf(chain, launcher.address, install.machine.folder);
@@ -276,6 +280,16 @@ const createFollowed = {
   step: 1,
   sent: 2,
   signatures: { beforeKill: 2, afterRestart: 0 },
+} as const;
+// A coin launch that locks its token's address first (decision 0480): stopped between its lock and
+// its create call, recovery never signs the create call, and the lock's fee stays spent.
+const lockedOnly = {
+  ...approvalOnly,
+  pair: "coin",
+  isLocked: true,
+  step: 1,
+  atKill: { ...approved, stored: ["included"] },
+  isResent: false,
 } as const;
 
 // Before the card a stop leaves the launch where it got to: one that began its upload and never
@@ -361,7 +375,20 @@ const launchKillCases: readonly LaunchKillCase[] = [
     atKill: { ...approved, mined: 2, stored: ["included", "included"] },
     isResent: false,
   },
+  { ...lockedOnly, point: "asked" },
+  { ...lockedOnly, point: "signed", signatures: { beforeKill: 2, afterRestart: 0 } },
+  {
+    ...createFollowed,
+    pair: "coin",
+    isLocked: true,
+    point: "sent",
+    atKill: { ...approved, stored: ["included", "sent"] },
+  },
 ];
+
+// The lock fee a launch's notice names: a locked launch's that stopped before its create call.
+const lockFeesOf = (killCase: LaunchKillCase): readonly string[] =>
+  killCase.isLocked === true && killCase.end === "failed_onchain" ? [String(crashSaltLockFee)] : [];
 
 // The launch's record once it ended: one launch, its one card closed by the tap, its notices, and,
 // once its create call landed, one feed record of its token, one execution and the first buy held.
@@ -373,14 +400,23 @@ function storedFor(killCase: LaunchKillCase): Omit<StoredLaunchRun, "path"> {
     state: killCase.end,
     cards: killCase.stateAtKill === "checked" ? [] : ["confirmed"],
     notices: killCase.notices,
+    lockFees: lockFeesOf(killCase),
     feed: isLanded ? 1 : 0,
     executions: isLanded ? 1 : 0,
     held: isLanded ? [crashFirstBuys[killCase.pair] * launchTokensPerUnit] : [],
   };
 }
 
-describe.each(launchKillCases)(
-  "an engine killed at $point of step $step during a launch against the $pair",
+// Each case's name: a locked launch's names its lock, the others as they were measured.
+const namedKillCases = launchKillCases.map((killCase) =>
+  Object.assign({}, killCase, {
+    against:
+      killCase.isLocked === true ? `${killCase.pair}, its address locked first` : killCase.pair,
+  }),
+);
+
+describe.each(namedKillCases)(
+  "an engine killed at $point of step $step during a launch against the $against",
   (killCase) => {
     it.each(runs)("sends each step once and records the launch once, run %i", async () => {
       const outcome = await crashLaunchOnce(killCase);

@@ -16,7 +16,10 @@ import { walletChanges } from "./wallet-changes.js";
 export interface LaunchEffectBounds {
   readonly wallet: AccountRef;
   readonly nativeAsset: AssetRef;
-  /** The launch fee, in the chain's coin, which leaves the wallet with the create call. */
+  /**
+   * The launch fee, in the chain's coin, which leaves the wallet with the create call, or with a
+   * lock of the token's address before it (decision 0480).
+   */
   readonly fee: Amount;
   /** What the first buy spends; absent for a launch with no first buy. */
   readonly firstBuy?: Amount;

@@ -24,6 +24,7 @@ import {
 import { writtenWordsOf } from "../venues/launch-words.js";
 import type { Launcher } from "../venues/ports.js";
 import { builtLaunchOf } from "./built-launch.js";
+import { paidAndWritten } from "./launch-lock-checks.js";
 
 /** A launchpad's launcher under test, a launch it takes and one it does not. */
 export interface LauncherSubject {
@@ -95,7 +96,7 @@ async function built(
   const { image, ...terms } = launch;
   const picture = launcher.pictureBytesFor === undefined ? {} : { picture: image };
   // The values the quote worked out join the launch's settings, as the engine adds them.
-  const options = { ...terms.options, ...quote.settings };
+  const options = { ...terms.options, ...accountIdsOf(launcher, launch.wallet, quote.settings) };
   const request = { ...terms, options, ...metadata, ...picture, fee: quote.fee, ...minOut };
   return { request, build: builtLaunchOf(await launcher.buildLaunch(request, { signal: live() })) };
 }
@@ -127,11 +128,11 @@ function quotesFee(harness: LauncherHarness): ContractCheck {
 
 function refusesOtherPair(harness: LauncherHarness): ContractCheck {
   return {
-    name: "answers a pair it does not launch against as no route",
+    name: "answers a pair it does not launch against as no route, or as a pair it refuses",
     run: async () => {
       const { launcher, otherPair } = harness.create();
       const quote = await launcher.quoteLaunch(otherPair, { signal: live() });
-      assert.deepEqual(quote, { ok: false, error: "no_route" });
+      assert.ok(!quote.ok && ["no_route", "pair_refused"].includes(quote.error));
     },
   };
 }
@@ -168,17 +169,17 @@ function checkMinOut(launcher: Launcher, minOut: bigint, request: LaunchBuildReq
 
 // The create call reads back as the launch it was built for: its token, words, pair, fee and every
 // setting, and a first buy for the wallet of its spend, at no less than its minimum. A launcher that
-// What a build worked out, each a setting it may work out (decision 0280), as the engine reads
-// it: an account's address as an account on the launch wallet's chain.
-function workedOutOf(
-  subject: LauncherSubject,
-  launch: BuiltLaunch,
+// What a quote or a build worked out, each a setting it may work out (decision 0280), as the engine
+// reads it: an account's address as an account on the launch wallet's chain.
+function accountIdsOf(
+  launcher: Launcher,
+  wallet: LaunchTerms["wallet"],
+  values: Readonly<Record<string, LaunchOptionValue>> | undefined,
 ): Readonly<Record<string, LaunchOptionValue>> {
-  const chain = accountRefParts(launch.request.wallet).chain;
-  const named = Object.entries(launch.build.settings ?? {});
+  const { chain } = accountRefParts(wallet);
   return Object.fromEntries(
-    named.map(([name, value]: readonly [string, LaunchOptionValue]) => {
-      const option = subject.launcher.launchOptions.find((item) => item.name === name);
+    Object.entries(values ?? {}).map(([name, value]: readonly [string, LaunchOptionValue]) => {
+      const option = launcher.launchOptions.find((item) => item.name === name);
       assert.ok(option?.isWorkedOut === true || option?.isOptional === true);
       const account =
         option.type === "account" && typeof value === "string"
@@ -189,15 +190,21 @@ function workedOutOf(
   );
 }
 
+// What a build worked out, as the engine reads it.
+const workedOutOf = (subject: LauncherSubject, launch: BuiltLaunch) =>
+  accountIdsOf(subject.launcher, launch.request.wallet, launch.build.settings);
+
 // writes the words on chain names them as the request gives them, and one that writes the picture
-// into its create call names it by its type and digest (decision 0279).
+// into its create call names it by its type and digest (decision 0279). A step before it that
+// reserves the token's address pays the whole fee and turns the lock setting on (decision 0480).
 function checkCreate(subject: LauncherSubject, launch: BuiltLaunch): void {
   const { request, build } = launch;
   const create = build.steps.at(-1);
   assert.ok(create !== undefined);
   const decoded = subject.launcher.decodeLaunch(create);
   assert.ok(decoded.ok);
-  const { token, name, symbol, metadataUri, pair, feeBase, firstBuy, options } = decoded.value;
+  const { token, name, symbol, metadataUri, pair, firstBuy } = decoded.value;
+  const { feeBase, options } = paidAndWritten(subject.launcher, build, decoded.value);
   assert.deepEqual(
     { token, name, symbol, metadataUri, pair, feeBase, options },
     {
@@ -303,10 +310,12 @@ function readsSettings(harness: LauncherHarness): ContractCheck {
 
 function refusesOtherDraft(harness: LauncherHarness): ContractCheck {
   return {
-    name: "refuses to decode a draft that is not its create call",
+    name: "refuses to decode a draft that is not its create call or its lock",
     run: async () => {
       const { launcher, other } = harness.create();
-      assert.deepEqual(launcher.decodeLaunch(other), { ok: false, error: "unknown_call" });
+      const unknown = { ok: false, error: "unknown_call" };
+      assert.deepEqual(launcher.decodeLaunch(other), unknown);
+      assert.deepEqual(launcher.decodeLaunchLock?.(other) ?? unknown, unknown);
       await Promise.resolve();
     },
   };

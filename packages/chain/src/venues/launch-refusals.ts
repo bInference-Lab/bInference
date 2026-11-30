@@ -6,7 +6,13 @@
  * starting market cap; `dry_run_failed`, the launch's own steps failed when run unsent at the
  * latest block; `pair_closed`, its API does not open launches against the pair now, though its
  * contracts could; `upload_region` and `upload_busy`, its API refused this machine or its region,
- * or answered too many requests from here, as the quote read it (decision 0477).
+ * or answered too many requests from here, as the quote read it (decision 0477). A launch that
+ * lets only holders of a collection trade on its curve (decision 0480) is `gate_unavailable` when
+ * the launchpad lets no collection binference lists gate it now, and `gate_not_held` when its
+ * first buy comes from a launch wallet that holds none of it; one that pays holders dividends in
+ * a token is `dividend_token_refused` when the launchpad cannot pay them in that token against
+ * the pair; and one against a pair the launchpad does not launch against now, on a chain it
+ * launches on, is `pair_refused`.
  */
 export const launchQuoteFailures = [
   "no_route",
@@ -17,6 +23,10 @@ export const launchQuoteFailures = [
   "pair_closed",
   "upload_region",
   "upload_busy",
+  "gate_unavailable",
+  "gate_not_held",
+  "pair_refused",
+  "dividend_token_refused",
 ] as const;
 
 /** Why a launchpad cannot quote a launch now. */
@@ -29,7 +39,14 @@ export type LaunchQuoteFailure = (typeof launchQuoteFailures)[number];
  * names would never be paid; `tax_rate`, a tax rate the launchpad does not offer, or one side of
  * a tax without the other; `tax_shares`, a tax whose shares do not add up to the whole of it, or
  * shares with no tax; `dividend_minimum`, a holders' dividend minimum of a form the launchpad does
- * not take, or one with no dividend share (decision 0477).
+ * not take, or one with no dividend share (decision 0477). For a launchpad with tokens that tax
+ * and tokens that do not (decision 0480): `tax_needed`, a taxed token's rates or length are left
+ * out or out of the launchpad's bounds; `tax_unused`, a token with no tax names a tax setting;
+ * `shares_over`, the shares of the tax add up to more than all of it; `dividend_minimum_needed`,
+ * a token that pays holders dividends names no least holding for them; `dividend_unused`, one
+ * that pays none names a dividend setting; `anti_farmer_too_long`, the wait before holders earn
+ * dividends does not end at least a day before the tax does; `zero_address`, an account setting
+ * names the zero address, which no one holds.
  */
 export const launchSettingsRefusals = [
   "recipient_needed",
@@ -37,6 +54,13 @@ export const launchSettingsRefusals = [
   "tax_rate",
   "tax_shares",
   "dividend_minimum",
+  "tax_needed",
+  "tax_unused",
+  "shares_over",
+  "dividend_minimum_needed",
+  "dividend_unused",
+  "anti_farmer_too_long",
+  "zero_address",
 ] as const;
 
 /** Why a launchpad does not take a launch's settings together. */

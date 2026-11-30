@@ -3,6 +3,7 @@ import { isLiveFill } from "../orders/fill-ends.js";
 import { holdingStates, inBlockStates } from "../wallet-queue/lowest-free-nonce.js";
 import type { TransactionRecord } from "../wallet-queue/transaction-record.js";
 import type { WalletSlot } from "../wallet-queue/wallet-slot.js";
+import { currentSteps } from "./current-steps.js";
 import { endDropped } from "./end-dropped.js";
 import { endFailedStep } from "./end-failed-step.js";
 import { endUnsent } from "./end-unsent.js";
@@ -19,17 +20,6 @@ import {
   rivalsOf,
 } from "./step-fate.js";
 import type { DroppedStep } from "./watch-dropped.js";
-
-/**
- * Each step's transaction as recovery reads it: the last one stored for the step that a later
- * transaction did not replace and that was not dropped, by step.
- */
-export function currentSteps(
-  stored: readonly TransactionRecord[],
-): ReadonlyMap<number, TransactionRecord> {
-  const live = stored.filter(({ state }) => state !== "superseded" && state !== "dropped");
-  return new Map(live.map((transaction) => [transaction.step, transaction]));
-}
 
 function stopped(run: ExecutionRun, snapshot: IntentSnapshot, problem: string): undefined {
   run.parts.log.warn("executor.step_stopped", { intentId: snapshot.record.id, errorCode: problem });

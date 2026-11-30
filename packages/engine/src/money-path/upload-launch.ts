@@ -1,6 +1,7 @@
 import type { LaunchQuote, TxDraft } from "@binference/chain";
 import { err, ok, type Result } from "@binference/core";
 import type { IntentSnapshot } from "../intents/create-stored-intents.js";
+import type { ReasonNamed } from "../intents/event-cause.schema.js";
 import { planDocument } from "../intents/intent-documents.schema.js";
 import type { QuoteFailure } from "../intents/intent-reason.js";
 import { type TokenLaunchQuote, tokenLaunchQuoteDocument } from "../intents/token-launch-quote.js";
@@ -26,13 +27,25 @@ import { hostedLaunchOf, namesOwnWallet } from "./resolve-launch.js";
 // A checked launch's upload, build and first follow toward its card (decisions 0234 and 0237),
 // which run on the upload's own signal past the proposal's answer (decision 0479).
 
-/** Ends a launch before its quote is stored, with why. */
+/** A quote failure a launch ends on, with what its words name. */
+export interface QuoteEnd {
+  readonly reason: QuoteFailure;
+  readonly named: ReasonNamed;
+}
+
+/** Ends a launch before its quote is stored, with why, and what its words name when it says. */
 export async function failQuote(
   run: LaunchRun,
   snapshot: IntentSnapshot,
-  reason: QuoteFailure,
+  failure: QuoteFailure | QuoteEnd,
 ): Promise<IntentSnapshot> {
-  return advanceIntent(run.parts, snapshot, { trigger: { type: "quote_failed", reason } });
+  if (typeof failure === "string") {
+    return advanceIntent(run.parts, snapshot, {
+      trigger: { type: "quote_failed", reason: failure },
+    });
+  }
+  const trigger = { type: "quote_failed", reason: failure.reason } as const;
+  return advanceIntent(run.parts, snapshot, { trigger, named: failure.named });
 }
 
 /** What the upload stage reads: the checked intent, its launchpad's quote and the policy's pass. */

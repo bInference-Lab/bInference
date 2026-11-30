@@ -73,11 +73,43 @@ launch from the terminal instead.
   before the card opens. If Flap does not pin them in time, the launch stops with the
   [`launchStopped`](/reference/notices/#launchstopped) notice, and the picture and words may already
   be public.
-- binference launches tax tokens only: a tax on every buy, every sell or both, each 1% to 10%, for a
-  number of days, paid to an address you name, with an optional share burned.
-- It pairs with BNB, USDT or USD1. Flap charges no launch fee.
+- `tokenKind` picks the token: `taxed`, the default, or `plain`. Flap's vault and pool launches are
+  not offered.
+- A taxed token takes `buyTaxBps` and `sellTaxBps`, each 0 or 100 to 1,000 (1% to 10%) with some tax
+  on one side, and `taxDays`, 1 to 36,500. Its tax can be split: `burnShareBps` is burned,
+  `dividendShareBps` goes to holders as dividends and `liquidityShareBps` to the pool, each 0 unless
+  you set it. What is left goes to `taxRecipient`, which you must name when something is left.
+- Dividends need `dividendMinimum`, the least a holder must hold to earn them, from 10,000 tokens.
+  They are paid in the pair unless `dividendToken` names `self`, the token itself, or a token of the
+  chain in lower case, such as `cake`, that Flap can swap the pair into. The card shows it by its
+  symbol, such as Cake.
+- `antiFarmerHours`, up to 8,760, blocks dividend farming for that long after the launch, and must
+  end at least a day before the tax does: a 2-day tax takes up to 24 hours, a 1-day tax none.
+  `commissionReceiver` names an address of yours outside binference that gets a commission of the
+  tax, which Flap sizes by the tax rate; binference takes none.
+- A plain token has no tax: once it moves to PancakeSwap Infinity, its pool's trading fee goes to
+  holders as dividends in the pair. It takes `dividendMinimum`, no tax setting and no share above 0.
+- `saltLock` set to `true` locks the token's address before the create call, so no one can launch
+  another token there first. Flap charges 0.01 BNB for it today, the launch fee on the card.
+- `agentGate` set to `true` lets only holders of an Agent ID or a verified person trade the token on
+  its curve, each buying at most 2% of the supply, until it moves to a pool. The card names the
+  collection that counts them, which Flap must still allow when quoted. With a first buy, the launch
+  wallet must be such a holder too.
+- It pairs with BNB, USDT, USD1 or USDC, the pairs binference also trades Flap's curves against, as
+  long as Flap still launches against the pair when quoted. Flap charges no launch fee but the
+  address lock's.
 - The first buy runs inside the create call with no minimum on chain. The simulation holds it to its
   minimum before the card, and the card warns you of it.
+- A launch wallet made before these settings launches taxed tokens as before. A plain token or an
+  address lock from it stops with `ceiling_lacks_call` until you run `binference ceiling set` with
+  your owner key, which adds Flap's new calls.
+
+A plain token with a lock and a first buy, from the terminal:
+
+```sh
+binference launch --venue flap --name "Moon Cat" --symbol MCAT --picture ./cat.png \
+  --first-buy 0.1 --set tokenKind=plain --set dividendMinimum=10000 --set saltLock=true
+```
 
 ### four.meme
 
@@ -142,8 +174,9 @@ launch from the terminal instead.
   when the pin did not come.
 - [`launchNotSigned`](/reference/notices/#launchnotsigned): binference stopped after you confirmed
   but before it signed. No token was made.
-- [`launchStepUnsent`](/reference/notices/#launchstepunsent): its approval landed, but the create
-  call was never signed. The notice names what the launchpad may still spend.
+- [`launchStepUnsent`](/reference/notices/#launchstepunsent): its address lock or its approval
+  landed, but the create call was never signed. The notice names the lock's fee, which stays spent,
+  and what the launchpad may still spend.
 
 binference never signs a launch again after a stop. Propose it again if you still want it.
 

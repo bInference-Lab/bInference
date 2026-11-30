@@ -2,14 +2,17 @@ import {
   accountRefSchema,
   assetRefSchema,
   type DecodedLaunch,
+  type DecodedLaunchLock,
   type TxDraft,
   writtenWordsOf,
 } from "@binference/chain";
 import {
   createFakeFamily,
   createFakeLauncher,
+  decodeFakeLaunchLock,
   fakeDraft,
   fakeLaunchData,
+  fakeLockData,
 } from "@binference/chain/testing";
 import { describe, expect, it } from "vitest";
 import { checkLaunchSteps, type LaunchBounds, readLaunchSteps } from "./launch-checks.js";
@@ -20,7 +23,10 @@ const coin = assetRefSchema.parse("fake:1/slip44:1");
 const usd = assetRefSchema.parse("fake:1/token:0x0000000a");
 const token = assetRefSchema.parse("fake:1/token:0x000000e1");
 const family = createFakeFamily();
-const readers = { family, launcher: createFakeLauncher() };
+const readers = {
+  family,
+  launcher: { ...createFakeLauncher(), decodeLaunchLock: decodeFakeLaunchLock },
+};
 
 const bounds: LaunchBounds = {
   wallet,
@@ -307,5 +313,160 @@ describe("the lapse of a create call its launchpad's API signed (decision 0479)"
 
   it.each([0, -1, 100_001, 600_000])("refuses one that lapses %i ms from now", (offsetMs) => {
     expect(checkLapse(lapsing(offsetMs))).toStrictEqual({ ok: false, error: "lapse_unread" });
+  });
+});
+
+describe("the build checks of a launch that reserves its token's address first", () => {
+  // The lock pays the whole fee and turns the lock setting on; the create call pays only the coin
+  // first buy, and writes every other setting.
+  const lockedBounds: LaunchBounds = {
+    ...bounds,
+    options: { ...bounds.options, saltLock: true },
+    lockSetting: "saltLock",
+  };
+  const lockedCreate: DecodedLaunch = { ...create, feeBase: 0n };
+  const lock: DecodedLaunchLock = { token, feeBase: 2_000n };
+  const lockDraft = (written: DecodedLaunchLock, to = "0x0000000d", value = written.feeBase) =>
+    fakeDraft(wallet, { to, value, data: fakeLockData(written) });
+  const createDraft = fakeDraft(wallet, {
+    to: "0x0000000d",
+    value: 50n,
+    data: fakeLaunchData(lockedCreate),
+  });
+
+  it("pass a lock that pays the fee before a create call that pays the first buy", () => {
+    expect(checkDrafts([lockDraft(lock), createDraft], lockedBounds)).toStrictEqual({
+      ok: true,
+      value: lockedCreate,
+    });
+  });
+
+  it("pass a lock, an exact approval of a token first buy, then the create call", () => {
+    const usdBuy = { asset: usd, base: 7n };
+    const launch = { ...lockedCreate, pair: usd, firstBuy: { ...buy, spend: usdBuy } };
+    const drafts = [
+      lockDraft(lock),
+      fakeDraft(wallet, { to: "0x0000000a", value: 0n, data: "approve,0x0000000d,7" }),
+      fakeDraft(wallet, { to: "0x0000000d", value: 0n, data: fakeLaunchData(launch) }),
+    ];
+    const tokenBounds = { ...lockedBounds, pair: usd, firstBuy: usdBuy };
+    expect(checkDrafts(drafts, tokenBounds)).toMatchObject({ ok: true });
+  });
+
+  // Each lock to refuse: what it writes, where it goes and the value it carries.
+  const refusedLocks: readonly {
+    readonly name: string;
+    readonly lock: DecodedLaunchLock;
+    readonly to: string;
+    readonly value: bigint;
+    readonly error: string;
+  }[] = [
+    {
+      name: "another token's address",
+      lock: { ...lock, token: usd },
+      to: "0x0000000d",
+      value: 2_000n,
+      error: "other_launch",
+    },
+    {
+      name: "a bigger fee",
+      lock: { ...lock, feeBase: 3_000n },
+      to: "0x0000000d",
+      value: 3_000n,
+      error: "other_launch",
+    },
+    {
+      name: "a value beyond its fee",
+      lock,
+      to: "0x0000000d",
+      value: 2_001n,
+      error: "other_amount",
+    },
+    {
+      name: "an undeclared contract",
+      lock,
+      to: "0x000000ee",
+      value: 2_000n,
+      error: "undeclared_contract",
+    },
+  ];
+
+  it.each(refusedLocks)("refuse a lock with $name", (row) => {
+    const drafts = [lockDraft(row.lock, row.to, row.value), createDraft];
+    expect(checkDrafts(drafts, lockedBounds)).toStrictEqual({ ok: false, error: row.error });
+  });
+
+  it("refuse a lock the card does not show, and no lock where the card shows one", () => {
+    const off = { ...lockedBounds, options: { ...bounds.options, saltLock: false } };
+    const plans: readonly (readonly [readonly TxDraft[], LaunchBounds])[] = [
+      [[lockDraft(lock), createDraft], off],
+      [[createDraft], { ...lockedBounds, fee: { ...bounds.fee, base: 0n } }],
+      [[lockDraft(lock), createDraft], { ...bounds, options: lockedBounds.options }],
+    ];
+    for (const [plan, shown] of plans) {
+      expect(checkDrafts(plan, shown)).toStrictEqual({ ok: false, error: "other_settings" });
+    }
+  });
+
+  it("refuse a create call that names the lock setting itself", () => {
+    const naming = { ...lockedCreate, options: { ...lockedCreate.options, saltLock: true } };
+    const drafts = [
+      lockDraft(lock),
+      fakeDraft(wallet, { to: "0x0000000d", value: 50n, data: fakeLaunchData(naming) }),
+    ];
+    expect(checkDrafts(drafts, lockedBounds)).toStrictEqual({
+      ok: false,
+      error: "other_settings",
+    });
+  });
+
+  it("refuse any split of the fee but the whole of it on the lock", () => {
+    const split = fakeDraft(wallet, {
+      to: "0x0000000d",
+      value: 1_050n,
+      data: fakeLaunchData({ ...lockedCreate, feeBase: 1_000n }),
+    });
+    const half = { ...lock, feeBase: 1_000n };
+    expect(checkDrafts([lockDraft(half), split], lockedBounds)).toStrictEqual({
+      ok: false,
+      error: "other_launch",
+    });
+  });
+
+  it("refuse a create call that pays the fee the lock already paid", () => {
+    const twice = fakeDraft(wallet, {
+      to: "0x0000000d",
+      value: 2_050n,
+      data: fakeLaunchData(create),
+    });
+    expect(checkDrafts([lockDraft(lock), twice], lockedBounds)).toStrictEqual({
+      ok: false,
+      error: "other_launch",
+    });
+  });
+
+  it("refuse a lock out of order, two locks, and a lock alone", () => {
+    const approval = fakeDraft(wallet, {
+      to: "0x0000000a",
+      value: 0n,
+      data: "approve,0x0000000d,7",
+    });
+    const plans = [
+      [createDraft, lockDraft(lock)],
+      [lockDraft(lock), lockDraft(lock), createDraft],
+      [approval, lockDraft(lock), createDraft],
+      [lockDraft(lock)],
+    ];
+    for (const plan of plans) {
+      expect(checkDrafts(plan, lockedBounds)).toStrictEqual({ ok: false, error: "step_order" });
+    }
+  });
+
+  it("read no lock from a launcher that declares no lock decoder", () => {
+    const plain = { family, launcher: createFakeLauncher() };
+    expect(readLaunchSteps([lockDraft(lock), createDraft], plain)).toStrictEqual({
+      ok: false,
+      error: "unreadable_step",
+    });
   });
 });

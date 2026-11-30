@@ -1,7 +1,9 @@
 import { type ChainRef, fitsWordLimits, type Launcher, type LaunchWords } from "@binference/chain";
+import { type JsonValue, jsonValueSchema, stableJson } from "@binference/core";
 import { z } from "zod";
 import type { HostedVenue } from "./hosted-venue.js";
 import type { LaunchHost } from "./launch-host.js";
+import type { LaunchSetting } from "./launch-settings.schema.js";
 
 /** Where a launchpad takes a launch's picture. */
 export type PicturePlace = "upload" | "create_call" | "link";
@@ -42,6 +44,31 @@ function pictureBytesOn(
   }
 }
 
+const callListSchema = z.array(jsonValueSchema);
+
+// The launch wallet calls a launch with these settings makes, as its launchpad names them (decision
+// 0480). An answer that is no list of declared calls, or code that throws, leaves every declared
+// call to the ceiling check, which then asks for more, never less.
+function launchCallsOn(
+  item: HostedLauncher | undefined,
+  settings: readonly LaunchSetting[] | undefined,
+): readonly JsonValue[] {
+  const declared = item?.hosted.roleWalletCalls.launch ?? [];
+  const named = item?.launcher.launchCallsFor;
+  if (named === undefined || settings === undefined) {
+    return declared;
+  }
+  try {
+    const options = Object.fromEntries(settings.map((setting) => [setting.name, setting.value]));
+    const answer = callListSchema.safeParse(named(Object.freeze(options)));
+    const keys = new Set(answer.success ? answer.data.map((abi) => stableJson(abi)) : []);
+    const chosen = declared.filter((abi) => keys.has(stableJson(abi)));
+    return answer.success && chosen.length === keys.size ? chosen : declared;
+  } catch {
+    return declared;
+  }
+}
+
 /** What the host reads of each launchpad's declaration, with no call to its code but a guarded one. */
 export type DeclarationReads = Pick<
   LaunchHost,
@@ -76,7 +103,7 @@ export function declarationsOf(launchers: ReadonlyMap<string, HostedLauncher>): 
       return launcher === undefined ? undefined : placeOf(launcher);
     },
     pictureBytesFor: (venue, words) => pictureBytesOn(launchers, venue, words),
-    launchWalletCalls: (venue) => launchers.get(venue)?.hosted.roleWalletCalls.launch ?? [],
+    launchWalletCalls: (venue, settings) => launchCallsOn(launchers.get(venue), settings),
     refundsRounding: (venue, chain) =>
       launchers.get(venue)?.hosted.refundsRounding.has(chain) === true,
     launchpadsOn: (chain: ChainRef) =>

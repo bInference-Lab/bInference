@@ -1,6 +1,6 @@
 # 0479. A four.meme launch card closes before four.meme's signature lapses
 
-Status: Accepted
+Status: Amended by 0480
 
 Accepted by the lead on 2026-11-28: it follows from the owner's ruling in decision 0477 that the
 card shows four.meme's own create call. The lead added the pin's handle, the upload's time and the

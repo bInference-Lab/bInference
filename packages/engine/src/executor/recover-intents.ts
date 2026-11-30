@@ -3,10 +3,11 @@ import type { IntentSnapshot } from "../intents/create-stored-intents.js";
 import { isCardOnlyKind } from "../intents/intent-kind.js";
 import type { IntentRecord } from "../intents/intent-record.js";
 import type { IntentState } from "../intents/intent-state.js";
+import { currentSteps } from "./current-steps.js";
 import type { ExecutionRun, ExecutorParts } from "./executor-run.js";
 import { type IntentPlan, intentPlanOf } from "./intent-plan.js";
 import { reconcileFinalized } from "./reconcile-finalized.js";
-import { currentSteps, recoverSteps } from "./recover-steps.js";
+import { recoverSteps } from "./recover-steps.js";
 import { settleIncluded } from "./settle-included.js";
 import { type DroppedStep, droppedWatchEndsAt, watchDropped } from "./watch-dropped.js";
 

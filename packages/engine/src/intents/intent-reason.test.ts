@@ -83,6 +83,11 @@ describe("intent reasons", () => {
       "upload_words",
       "create_lapsing",
       "raise_moved",
+      "gate_unavailable",
+      "gate_not_held",
+      "dividend_token_refused",
+      "pair_refused",
+      "first_buy_capped",
       "name_unresolved",
       "name_contract",
       "name_moved",
@@ -141,7 +146,7 @@ describe("intent reasons", () => {
       ...fillReasons,
     ];
     expect(new Set(intentReasons)).toStrictEqual(new Set(all));
-    expect(intentReasons).toHaveLength(103);
+    expect(intentReasons).toHaveLength(108);
   });
 
   it("keeps an order's skip reasons apart from the reasons an intent stores", () => {

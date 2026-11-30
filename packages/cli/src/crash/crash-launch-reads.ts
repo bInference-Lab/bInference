@@ -22,6 +22,8 @@ export interface StoredLaunchRun {
   readonly cards: readonly string[];
   /** The keys of the owner's notices about the launch, the oldest first. */
   readonly notices: readonly string[];
+  /** The fee a lock of the token's address paid, as the notices name it, in base units. */
+  readonly lockFees: readonly string[];
   /** The launch feed's records of tokens the launch wallet made. */
   readonly feed: number;
   /** The launch wallet's live executions, and its units of each asset but USDT. */
@@ -45,6 +47,9 @@ export async function storedLaunchOf(
     const events = launch === undefined ? [] : await stores.intents.events(launch.id, { signal });
     const cards = launch === undefined ? [] : await stores.intents.cards(launch.id, { signal });
     const notices = await stores.notices.list({ limit: 100 }, { signal });
+    const told = notices.filter(
+      ({ notice }) => launch !== undefined && notice.intent === launch.id,
+    );
     const feed = await stores.launches.list({ chain: bscRef, limit: 50 }, { signal });
     const positions = createSqlitePositionStore(database);
     const page = { after: 0, limit: 50, isPaper: false, walletId };
@@ -55,9 +60,11 @@ export async function storedLaunchOf(
       state: launch?.state,
       path: events.map(({ toState }) => toState),
       cards: cards.map((card) => card.closeReason ?? "open"),
-      notices: notices
-        .filter(({ notice }) => launch !== undefined && notice.intent === launch.id)
-        .map(({ notice }) => notice.key),
+      notices: told.map(({ notice }) => notice.key),
+      lockFees: told.flatMap(({ notice }) => {
+        const fee = notice.amounts?.["lockFee"];
+        return fee === undefined ? [] : [fee.base.toString()];
+      }),
       feed: feed.filter((item) => item.creator === creator).length,
       executions: executions.length,
       held: held

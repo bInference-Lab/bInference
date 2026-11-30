@@ -13,7 +13,6 @@ import {
   createEvmTxSimulator,
   type CurveChain,
   erc20AssetRef,
-  evmAccountRef,
   type EvmChain,
   evmChainOf,
   evmFamilyId,
@@ -28,7 +27,7 @@ import {
   type Logger,
   type Random,
 } from "@binference/core";
-import { createFlapVenue, type FlapLaunchChain } from "@binference/flap";
+import { createFlapVenue } from "@binference/flap";
 import { createFourmemeVenue, type FourmemeLaunchChain } from "@binference/fourmeme";
 import {
   createGeniusfunVenue,
@@ -46,6 +45,7 @@ import type {
 import type { SecretReader } from "../config/secrets/secret-reader.js";
 import { brewOptionsOf } from "./brew-options.js";
 import type { ChainReads } from "./chain-reads.js";
+import { flapLaunchChainsOf } from "./flap-launch-chains.js";
 import { wrappedCoinOf } from "./wrapped-coins.js";
 
 /** What the venues are read with. */
@@ -110,8 +110,11 @@ async function okxKeysOf(
 }
 
 // The stablecoins Flap's Portal lists as quote tokens of its curves (`getQuoteTokenConfiguration`),
-// read on BNB Smart Chain on 2026-10-12. A chain whose registry lists none of them gives none.
-const flapQuoteSymbols: ReadonlySet<string> = new Set(["USDT", "USD1"]);
+// read on BNB Smart Chain on 2026-10-12, and USDC, which it enabled since (read on 2026-11-30).
+// Flap launches only against these and the coin, so every token it launches can be sold, priced
+// and held to auto orders on its curve (decision 0480). A chain whose registry lists none of them
+// gives none.
+const flapQuoteSymbols: ReadonlySet<string> = new Set(["USDT", "USD1", "USDC"]);
 
 // The stablecoins four.meme's public config lists as live raise tokens of its curves, read on BNB
 // Smart Chain on 2026-11-28; its other raise tokens are no registry tokens.
@@ -148,31 +151,6 @@ function curveChainsOf(
     }
     const quoteTokens = quoteTokensOf(chain, read.evm, symbols);
     return [{ chain: chain.ref, nativeAsset: read.evm.nativeAsset, quoteTokens, rpc: read.rpc }];
-  });
-}
-
-// Flap launches on each chain the engine reads whose registry lists Flap's Tax Token V3
-// implementation, with a simulator over the chain's RPC failover for its dry runs (decision 0271).
-function flapLaunchChainsOf(
-  chains: readonly RegisteredChain[],
-  reads: ReadonlyMap<ChainRef, ChainReads>,
-): readonly FlapLaunchChain[] {
-  return chains.flatMap((chain) => {
-    const read = reads.get(chain.ref);
-    const listed = chain.definition.contracts.find(
-      (item) => item.venue === "flap" && item.name === "tax-token-v3-implementation",
-    );
-    const address = listed === undefined ? undefined : parseEvmAddress(listed.address);
-    if (read === undefined || address?.ok !== true) {
-      return [];
-    }
-    return [
-      {
-        chain: chain.ref,
-        simulator: createEvmTxSimulator({ rpc: read.rpc, chain: read.evm }),
-        taxTokenImplementation: evmAccountRef(read.evm, address.value),
-      },
-    ];
   });
 }
 

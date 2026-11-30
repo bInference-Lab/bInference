@@ -384,14 +384,19 @@ describe("the launch host's quote, pin and pin status", () => {
     });
   });
 
-  it("refuses a fee in another asset than the coin", async () => {
-    const base = createFakeLauncher();
+  // A cap below the first buy's spend passes, for the money path to refuse (launch-intents.test).
+  const shaped = { fee: { asset: coin, base: 1n }, firstBuyOut: 1n, tokenDecimals: 18 } as const;
+  it.each([
+    {
+      what: "a fee in another asset than the coin",
+      value: { ...shaped, fee: { asset: usd, base: 1n } },
+    },
+    { what: "a cap on the first buy at its whole spend", value: { ...shaped, firstBuyMost: 50n } },
+    { what: "a cap on the first buy above its spend", value: { ...shaped, firstBuyMost: 51n } },
+  ] as const)("refuses $what", async ({ value }) => {
     const host = hostOf({
-      ...base,
-      quoteLaunch: async () => ({
-        ok: true,
-        value: { fee: { asset: usd, base: 1n }, firstBuyOut: 1n, tokenDecimals: 18 },
-      }),
+      ...createFakeLauncher(),
+      quoteLaunch: async () => ({ ok: true, value }),
     });
     await expect(host.quote(launch, live)).resolves.toMatchObject({ error: "decode_mismatch" });
   });

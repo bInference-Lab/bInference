@@ -1,6 +1,7 @@
 import type { ProtocolId } from "@binference/protocol";
 import { breakerNoticeTable } from "./breaker-notice-table.js";
 import { bridgeNoticeTable } from "./bridge-notice-table.js";
+import { launchNoticeTable } from "./launch-notice-table.js";
 import { dailyNothingElse, noticeTableAtMs, noticeTableParts } from "./notice-table-parts.js";
 import { orderNoticeTable } from "./order-notice-table.js";
 import { shellNoticeTable } from "./shell-notice-table.js";
@@ -13,7 +14,7 @@ export interface TableNotice extends WrittenNotice {
   readonly agent?: ProtocolId<"agent">;
 }
 
-const { tableAgent, at, agent, coinAmount, launch, movedName, padLaunch } = noticeTableParts;
+const { tableAgent, at, agent, coinAmount, launch, movedName } = noticeTableParts;
 
 /**
  * One notice of each key of spec 4, section 4, with its sections 4.2 and 4.3, as the engine
@@ -253,7 +254,6 @@ export const noticeTable: Readonly<Record<string, TableNotice>> = {
   "notice.notSigned": { key: "notice.notSigned", values: {} },
   "notice.confirmationLapsed": { key: "notice.confirmationLapsed", values: { kind: "trade" } },
   "notice.feeAboveCap": { key: "notice.feeAboveCap", values: {} },
-  "notice.launchUnsent": { key: "notice.launchUnsent", values: { reason: "launch_moved" } },
   "notice.nameMoved": { key: "notice.nameMoved", values: movedName },
   ...stakeNoticeTable,
   ...skillNoticeTable,
@@ -262,25 +262,7 @@ export const noticeTable: Readonly<Record<string, TableNotice>> = {
   ...breakerNoticeTable,
   "notice.identityMismatch": { key: "notice.identityMismatch", values: agent },
   "notice.identityDuplicate": { key: "notice.identityDuplicate", values: agent },
-  "notice.launchStopped": {
-    key: "notice.launchStopped",
-    values: { ...padLaunch, reason: "create_lapsing", private: "told" },
-    parts: { why: { key: "reason.create_lapsing", values: {} } },
-  },
-  "notice.launchNotSigned": {
-    key: "notice.launchNotSigned",
-    values: { ...padLaunch, cause: "stopped" },
-  },
-  "notice.launchStepUnsent": {
-    key: "notice.launchStepUnsent",
-    values: { ...padLaunch, cause: "lapsed", spender: "0x5c95…762b" },
-    amounts: { approved: coinAmount(6_000n) },
-  },
-  "notice.launchApprovalLeft": {
-    key: "notice.launchApprovalLeft",
-    values: { ...padLaunch, how: "reverted", spender: "0x5c95…762b" },
-    amounts: { approved: coinAmount(6_000n) },
-  },
+  ...launchNoticeTable,
   "notice.stepUnsent": { key: "notice.stepUnsent", values: {} },
   "notice.stepDropped": { key: "notice.stepDropped", values: {} },
   "notice.stepDroppedPartWay": { key: "notice.stepDroppedPartWay", values: {} },

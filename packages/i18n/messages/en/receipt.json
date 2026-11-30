@@ -10,6 +10,7 @@
   "launched": "✅ Launched {token}: first buy {result} · {explorerLink}",
   "launchedAlone": "✅ Launched {token} · {explorerLink}",
   "failed": "❌ Failed on chain: {reason} · {explorerLink}",
+  "launchFailed": "❌ Failed on chain: no token was made. The launchpad kept the {lockFee} lock fee, and the network fee was spent · {explorerLink}",
   "landed": "✅ Done on chain · {explorerLink}",
   "refused": "❌ Not sent: {reason}",
   "unknown": "⚠️ Sent, result not known yet; checking the chain",

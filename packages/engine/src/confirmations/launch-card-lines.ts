@@ -203,7 +203,10 @@ export function launchDetailLines(details: LaunchDetails): readonly CardLine[] {
     ...details.settings.map((setting): CardLine => ({
       key: launchSettingKey(setting.name),
       values: {
-        [argumentOf(setting.type)]: settingValues[setting.type](setting.value, details.pair),
+        [argumentOf(setting.type)]:
+          setting.label === undefined
+            ? settingValues[setting.type](setting.value, details.pair)
+            : text(setting.label),
       },
     })),
     ...(picture !== undefined && "uri" in picture

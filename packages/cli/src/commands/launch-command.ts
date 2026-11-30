@@ -19,6 +19,7 @@ import { loadHostConfig } from "../program/load-host-config.js";
 import { withAgent } from "./agent-choice.js";
 import { runCardAnswer } from "./card-answer-command.js";
 import { countsOwnerValue, untilCard, watchIntentMoves } from "./launch-wait.js";
+import { viewAmountText } from "./view-amount-text.js";
 import {
   chainOf,
   coinOf,
@@ -231,9 +232,10 @@ async function requestOf(
   return { ok: true, value: launchRequestOf({ ...context, reason }, options, parts) };
 }
 
-// A launch that ended before its card: its reason's words, else its code, else its state. A pair
-// binference cannot price names the terminal's next step (decision 0478): the owner's value, or,
-// once given, the coin's price the fee still needs.
+// A launch that ended before its card: its reason's words, else its code, else its state, and the
+// most a first buy can spend when its launchpad would cap it (decision 0480). A pair binference
+// cannot price names the terminal's next step (decision 0478): the owner's value, or, once given,
+// the coin's price the fee still needs.
 function reportEnded(run: CommandRun, view: IntentView, options: LaunchFlags): ExitCode {
   const reason = view.outcome?.reason;
   const { intent } = view;
@@ -244,6 +246,12 @@ function reportEnded(run: CommandRun, view: IntentView, options: LaunchFlags): E
   }
   const words = reason === undefined ? undefined : reasonText(run.formatter, reason);
   run.output.explain("launch.ended", { intent, reason: words ?? reason ?? view.state });
+  const most = view.outcome?.firstBuyMost;
+  if (most !== undefined) {
+    run.output.explain("launch.firstBuyMost", {
+      amount: viewAmountText(run.formatter, view, most),
+    });
+  }
   return 1;
 }
 

@@ -69,6 +69,7 @@ describe("launchpad/list", () => {
     const options: readonly LaunchOption[] = [
       { name: "curve", type: "choice", choices: ["flat", "steep"], default: "flat" },
       { name: "taxBps", type: "bps", min: 10, max: 1_000 },
+      { name: "paidIn", type: "choice", choices: ["self", "usdt"], choiceLabels: { usdt: "USDT" } },
     ];
     const places: Readonly<Record<string, PicturePlace | undefined>> = {
       pictured: "create_call",
@@ -88,6 +89,12 @@ describe("launchpad/list", () => {
         settings: [
           { name: "curve", type: "choice", choices: ["flat", "steep"], default: "flat" },
           { name: "taxBps", type: "bps", min: 10, max: 1_000 },
+          {
+            name: "paidIn",
+            type: "choice",
+            choices: ["self", "usdt"],
+            choiceLabels: { usdt: "USDT" },
+          },
         ],
       },
     ]);

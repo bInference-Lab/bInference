@@ -175,6 +175,20 @@ describe("the simulation check of a token launch", () => {
       const steps = [stepOf([out(coin, 2_000n), out(usd, 999_999n), got()])];
       expect(checkLaunchEffects(steps, tokenBuy)).toMatchObject({ ok: true });
     });
+
+    // A lock of the token's address pays the whole fee before the create call (decision 0480):
+    // the rounding is judged on what both steps spent, the split on their built values.
+    it.each<[string, { readonly lock: bigint; readonly buy: bigint }, boolean]>([
+      [
+        "the fee in full and the first buy less its rounding",
+        { lock: 2_000n, buy: 999_996n },
+        true,
+      ],
+      ["a spend short by more than the rounding", { lock: 1_899n, buy: 1_000_000n }, false],
+    ])("holds a lock and a create call to %s", (_case, paid, passes) => {
+      const steps = [stepOf([out(coin, paid.lock)]), stepOf([out(coin, paid.buy), got()])];
+      expect(checkLaunchEffects(steps, rounding).ok).toBe(passes);
+    });
   });
 
   it("refuses a first buy that rounds off from a launchpad that never declared it", () => {

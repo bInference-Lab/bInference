@@ -74,9 +74,17 @@ export interface ScriptedPortal extends RpcFailover {
 }
 
 const callSchema = z.tuple([
-  z.object({ to: z.literal(portalAddress), data: z.templateLiteral(["0x", z.string()]) }),
+  z.object({
+    to: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+    data: z.templateLiteral(["0x", z.string()]),
+  }),
   z.literal("latest"),
 ]);
+
+/** The key of a recorded answer of a contract other than the Portal: its address and calldata. */
+export function answerKeyAt(to: string, data: Hex): string {
+  return `${to.toLowerCase()}:${data}`;
+}
 
 const recorded = (amount: string) => parseEther(amount);
 
@@ -136,9 +144,9 @@ function replyOf<T>(answer: PortalAnswer, result: z.ZodType<T>): RpcReply<T> {
 }
 
 /**
- * A failover that answers the Portal's `eth_call`s from `answers`, for tests. A call to another
- * contract, another method or calldata it holds no answer for throws, so a test never reads past
- * what was recorded.
+ * A failover that answers `eth_call`s from `answers`, for tests: the Portal's by their calldata,
+ * another contract's by {@link answerKeyAt}. Another method, or a call it holds no answer for,
+ * throws, so a test never reads past what was recorded.
  */
 export function scriptedPortal(
   answers: ReadonlyMap<string, PortalAnswer> = recordedAnswers,
@@ -148,9 +156,10 @@ export function scriptedPortal(
     asked,
     async request(call) {
       call.signal.throwIfAborted();
-      const [{ data }] = callSchema.parse(call.params);
+      const [{ to, data }] = callSchema.parse(call.params);
       asked.push(data);
-      const answer = call.method === "eth_call" ? answers.get(data) : undefined;
+      const key = to === portalAddress ? data : answerKeyAt(to, data);
+      const answer = call.method === "eth_call" ? answers.get(key) : undefined;
       if (answer === undefined) {
         throw new Error(`No recorded answer for ${call.method} ${data}.`);
       }

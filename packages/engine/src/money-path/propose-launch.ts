@@ -15,7 +15,7 @@ import { policyFactsOf } from "./policy-facts-of.js";
 import { type LaunchPathOptions, resolveLaunch } from "./resolve-launch.js";
 import { nativeAssetOf } from "./resolve-proposal.js";
 import { startProposal, storeProposed } from "./store-proposed.js";
-import { failQuote, namesOwnWalletIn, uploadAndFollow } from "./upload-launch.js";
+import { failQuote, namesOwnWalletIn, type QuoteEnd, uploadAndFollow } from "./upload-launch.js";
 
 /** The owner's launch proposal, and the credential the owner proposed with. */
 export interface LaunchProposal {
@@ -52,6 +52,17 @@ async function policyVerdict(
 const answerWithinMs = 15_000;
 
 // A paper launch is refused by the policy with nothing read; a live one is quoted first, so the
+// A launchpad that would take less of the first buy than it spends, as a cap per wallet does, never
+// gets the upload: the owner is told the most it would take, in the first buy's asset, and the
+// amount is never shrunk (decision 0480).
+function cappedOf(run: LaunchRun, quote: LaunchQuote): QuoteEnd | undefined {
+  const spend = run.resolved.request.firstBuy;
+  const most = quote.firstBuyMost;
+  return most === undefined || spend === undefined
+    ? undefined
+    : { reason: "first_buy_capped", named: { firstBuyMost: { asset: spend.asset, base: most } } };
+}
+
 // policy judges its fee too, and then runs from the launch wallet alone (decision 0234).
 async function runLaunch(given: LaunchRun, proposed: IntentSnapshot): Promise<IntentSnapshot> {
   const { run, quote } = await quotedRunOf(given);
@@ -70,6 +81,10 @@ async function runLaunch(given: LaunchRun, proposed: IntentSnapshot): Promise<In
   }
   if (!quote.ok) {
     return failQuote(run, checked, quote.error);
+  }
+  const capped = cappedOf(run, quote.value);
+  if (capped !== undefined) {
+    return failQuote(run, checked, capped);
   }
   if (await isCeilingLacking(run)) {
     return failQuote(run, checked, "ceiling_lacks_call");

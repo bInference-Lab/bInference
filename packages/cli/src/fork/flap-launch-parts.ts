@@ -22,15 +22,20 @@ export function freshCid(): string {
 }
 
 /**
- * Flap on the fork, against BNB and the registry's USDT and USD1, launching through a fake of
- * Flap's API that answers as the recorded one did; the API itself is never reached.
+ * Flap on the fork, against BNB and the registry's USDT, USD1 and USDC, launching through a fake of
+ * Flap's API that answers as the recorded one did, with the registry's parts its launches read, and
+ * USDT and Cake as dividend tokens; the API itself is never reached.
  */
 export function flapOn(fork: Fork, api: FlapApiFake): Venue {
   const { ref: chain, nativeAsset } = fork.chain;
-  const quoteTokens = [bscToken("USDT"), bscToken("USD1")].map((token) =>
+  const quoteTokens = [bscToken("USDT"), bscToken("USD1"), bscToken("USDC")].map((token) =>
     erc20AssetRef(fork.chain, token),
   );
-  const implementation = bscContract("flap", "tax-token-v3-implementation");
+  const flap = (name: string) => evmAccountRef(fork.chain, bscContract("flap", name));
+  const dividendTokens = ["USDT", "Cake"].map((symbol) => ({
+    symbol,
+    token: erc20AssetRef(fork.chain, bscToken(symbol)),
+  }));
   return createFlapVenue({
     chains: [{ chain, nativeAsset, quoteTokens, rpc: fork.rpc }],
     launches: {
@@ -40,7 +45,11 @@ export function flapOn(fork: Fork, api: FlapApiFake): Venue {
         {
           chain,
           simulator: createEvmTxSimulator({ rpc: fork.rpc, chain: fork.chain }),
-          taxTokenImplementation: evmAccountRef(fork.chain, implementation),
+          taxTokenImplementation: flap("tax-token-v3-implementation"),
+          plainTokenImplementation: flap("standard-token-v3-implementation"),
+          swapRegistry: flap("swap-registry"),
+          gateCollection: flap("gate-collection"),
+          dividendTokens,
         },
       ],
     },

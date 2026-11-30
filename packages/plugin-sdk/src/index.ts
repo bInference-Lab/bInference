@@ -21,6 +21,7 @@ export type {
   DecodedDeposit,
   DecodedEffect,
   DecodedLaunch,
+  DecodedLaunchLock,
   DepositRef,
   DepositState,
   DepositStatus,

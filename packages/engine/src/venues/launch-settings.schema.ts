@@ -15,12 +15,14 @@ import { z } from "zod";
 
 /**
  * One launchpad setting of a launch with its value, as the launch quote keeps it and the card
- * shows it: an account as its canonical account id on the launch's chain.
+ * shows it: an account as its canonical account id on the launch's chain, and a `choice` word the
+ * launchpad labels with its label, such as a token's symbol as the registry writes it.
  */
 export interface LaunchSetting {
   readonly name: string;
   readonly type: LaunchOptionType;
   readonly value: LaunchOptionValue;
+  readonly label?: string;
 }
 
 // The largest whole number a JSON number holds exactly, which bounds a `count`.
@@ -142,6 +144,13 @@ export function settingsRefusal(
   }
 }
 
+/** A setting with its value, and the label its launchpad gives the value, if it gives one. */
+export function labeledSetting(option: LaunchOption, value: LaunchOptionValue): LaunchSetting {
+  const label = typeof value === "string" ? option.choiceLabels?.[value] : undefined;
+  const setting = { name: option.name, type: option.type, value };
+  return label === undefined ? setting : { ...setting, label };
+}
+
 /**
  * A launch's launchpad settings from a request's `venueOptions` (decision 0235), checked by the
  * schema the launchpad's declaration makes: every setting it declares, in its order, with the
@@ -162,7 +171,7 @@ export function launchSettingsOf(
   return ok(
     options.flatMap((option) => {
       const value = values[option.name];
-      return value === undefined ? [] : [{ name: option.name, type: option.type, value }];
+      return value === undefined ? [] : [labeledSetting(option, value)];
     }),
   );
 }

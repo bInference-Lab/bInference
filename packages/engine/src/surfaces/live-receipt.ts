@@ -192,18 +192,26 @@ function unsentOf(source: LiveReceiptSource): LiveReceipt {
   return { outcome: { kind: "refused", reason, values }, assets };
 }
 
-// A live intent that failed on chain: its reason, and its last transaction.
+// A live intent that failed on chain: its reason, and its last transaction; a token launch whose
+// lock of its token's address landed, the lock's fee, which stays spent (decision 0480).
 async function failedOf(
   source: LiveReceiptSource,
   call: { readonly signal: AbortSignal },
 ): Promise<LiveReceipt | undefined> {
-  const { record, transactions, chains } = source;
+  const { record, transactions, chains, history } = source;
   const last = (await transactions.ofIntent(record.id, call)).at(-1);
   if (last === undefined || record.reason === undefined) {
     return undefined;
   }
   const tx = receiptTxOf(chains, accountRefParts(last.account).chain, last.hash);
-  return { outcome: { kind: "failed", reason: record.reason, tx }, assets: {} };
+  const failed = { kind: "failed", reason: record.reason, tx } as const;
+  const lockFee = record.kind === "launchToken" ? reasonNamedOf(history)?.lockFee : undefined;
+  return lockFee === undefined
+    ? { outcome: failed, assets: {} }
+    : {
+        outcome: { ...failed, lockFee },
+        assets: intentAssetInfos(chains, record, [lockFee.asset]),
+      };
 }
 
 /**

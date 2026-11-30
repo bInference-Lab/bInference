@@ -1,5 +1,6 @@
 import {
   assetRefSchema,
+  type JsonValue,
   type LaunchpadVenue,
   type LaunchReader,
   type PriceRead,
@@ -20,6 +21,8 @@ import { parseEther } from "viem";
 import { describe, expect, it } from "vitest";
 import { createFlapVenue, flapDeclaration } from "./flap-venue.js";
 import { newTokenFunctionJson } from "./portal/launch-call.js";
+import { lockSaltFunctionJson } from "./portal/lock-call.js";
+import { newPlainTokenFunctionJson } from "./portal/plain-launch-call.js";
 import { stateCallData, swapFunctionJson } from "./portal/portal-calls.js";
 import {
   bnb,
@@ -63,6 +66,14 @@ function priceReaderOf(venue: LaunchpadVenue): PriceReader {
   }
   return { priceRead: read };
 }
+
+// A launch call the venue declares, a launch wallet's alone.
+const launchCall = (abi: JsonValue) => ({
+  contract: "portal",
+  abi,
+  walletInputs: [],
+  onlyWallet: "launch",
+});
 
 function launchReaderOf(venue: LaunchpadVenue): LaunchReader {
   const { launchEvents, readLaunches } = venue;
@@ -192,19 +203,16 @@ describe("the flap venue", () => {
     );
   });
 
-  it("declares the swap and the launch wallet's create call, the Portal as spender, no deadline", () => {
+  it("declares the swap and the launch wallet's lock and create calls, the Portal as spender, no deadline", () => {
     expect(venueOver(scriptedPortal()).contracts).toStrictEqual([
       {
         chain: bscChain,
         names: ["portal"],
         calls: [
           { contract: "portal", abi: swapFunctionJson, walletInputs: [] },
-          {
-            contract: "portal",
-            abi: newTokenFunctionJson,
-            walletInputs: [],
-            onlyWallet: "launch",
-          },
+          launchCall(lockSaltFunctionJson),
+          launchCall(newTokenFunctionJson),
+          launchCall(newPlainTokenFunctionJson),
         ],
         spenders: ["portal"],
         noDeadline: true,

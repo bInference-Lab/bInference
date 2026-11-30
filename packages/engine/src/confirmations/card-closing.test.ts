@@ -80,6 +80,17 @@ describe("receipt line", () => {
     ]);
   });
 
+  it("tells a launch that failed after its lock that the lock fee stays spent", () => {
+    const confirmed = { outcome: "confirmed", answeredBy, atMs: 5_000 } as const;
+    const tx = { hash: "0xab" as TxHash };
+    const lockFee = { asset: assetRefSchema.parse("fake:1/slip44:1"), base: 10n };
+    const line = receiptLine(confirmed, { kind: "failed", reason: "reverted", tx, lockFee });
+    expect(line).toMatchObject({
+      key: "receipt.launchFailed",
+      values: { lockFee: { type: "amount", amount: lockFee } },
+    });
+  });
+
   it("names the transaction by its hash on a chain with no explorer", () => {
     const confirmed = { outcome: "confirmed", answeredBy, atMs: 5_000 } as const;
     const tx = { hash: "0xab" as TxHash };

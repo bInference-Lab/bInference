@@ -72,7 +72,9 @@ export interface RegisteringMove {
 
 /** A refusal that ends the intent, with what its words name (decision 0327). */
 export interface NamingMove {
-  readonly trigger: IntentTrigger<"stake_refused">;
+  readonly trigger: IntentTrigger<
+    "stake_refused" | "step_unsent" | "step_reverted" | "step_cancelled" | "step_dropped"
+  >;
   readonly named: ReasonNamed;
 }
 

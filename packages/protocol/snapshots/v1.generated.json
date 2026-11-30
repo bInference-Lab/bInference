@@ -507,6 +507,13 @@
         "intent.launch_tax_rate",
         "intent.launch_tax_shares",
         "intent.launch_dividend_minimum",
+        "intent.launch_tax_needed",
+        "intent.launch_tax_unused",
+        "intent.launch_shares_over",
+        "intent.launch_dividend_minimum_needed",
+        "intent.launch_dividend_unused",
+        "intent.launch_anti_farmer_too_long",
+        "intent.launch_zero_address",
         "intent.launch_wallet_missing",
         "intent.bridge_wallet_missing",
         "intent.bridge_wallet_only",
@@ -7589,6 +7596,23 @@
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
+                "firstBuyMost": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string"
+                    },
+                    "base": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                    }
+                  },
+                  "required": [
+                    "asset",
+                    "base"
+                  ],
+                  "additionalProperties": false
+                },
                 "txHashes": {
                   "type": "array",
                   "items": {
@@ -12965,6 +12989,18 @@
                             "pattern": "^[a-z][a-zA-Z0-9]{0,31}$"
                           }
                         },
+                        "choiceLabels": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-zA-Z0-9]{0,31}$"
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          }
+                        },
                         "min": {
                           "type": "integer",
                           "minimum": 0,
@@ -16436,6 +16472,23 @@
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
+                "firstBuyMost": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string"
+                    },
+                    "base": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                    }
+                  },
+                  "required": [
+                    "asset",
+                    "base"
+                  ],
+                  "additionalProperties": false
+                },
                 "txHashes": {
                   "type": "array",
                   "items": {
@@ -18326,6 +18379,23 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "firstBuyMost": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string"
+                    },
+                    "base": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                    }
+                  },
+                  "required": [
+                    "asset",
+                    "base"
+                  ],
+                  "additionalProperties": false
                 },
                 "txHashes": {
                   "type": "array",
@@ -20760,6 +20830,23 @@
                         "minimum": 0,
                         "maximum": 9007199254740991
                       },
+                      "firstBuyMost": {
+                        "type": "object",
+                        "properties": {
+                          "asset": {
+                            "type": "string"
+                          },
+                          "base": {
+                            "type": "string",
+                            "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                          }
+                        },
+                        "required": [
+                          "asset",
+                          "base"
+                        ],
+                        "additionalProperties": false
+                      },
                       "txHashes": {
                         "type": "array",
                         "items": {
@@ -22673,6 +22760,23 @@
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
+                "firstBuyMost": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string"
+                    },
+                    "base": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                    }
+                  },
+                  "required": [
+                    "asset",
+                    "base"
+                  ],
+                  "additionalProperties": false
+                },
                 "txHashes": {
                   "type": "array",
                   "items": {
@@ -24570,6 +24674,23 @@
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
+                "firstBuyMost": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string"
+                    },
+                    "base": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                    }
+                  },
+                  "required": [
+                    "asset",
+                    "base"
+                  ],
+                  "additionalProperties": false
+                },
                 "txHashes": {
                   "type": "array",
                   "items": {
@@ -26465,6 +26586,23 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "firstBuyMost": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string"
+                    },
+                    "base": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                    }
+                  },
+                  "required": [
+                    "asset",
+                    "base"
+                  ],
+                  "additionalProperties": false
                 },
                 "txHashes": {
                   "type": "array",
@@ -38192,6 +38330,23 @@
                                 "minimum": 0,
                                 "maximum": 9007199254740991
                               },
+                              "firstBuyMost": {
+                                "type": "object",
+                                "properties": {
+                                  "asset": {
+                                    "type": "string"
+                                  },
+                                  "base": {
+                                    "type": "string",
+                                    "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                                  }
+                                },
+                                "required": [
+                                  "asset",
+                                  "base"
+                                ],
+                                "additionalProperties": false
+                              },
                               "txHashes": {
                                 "type": "array",
                                 "items": {
@@ -41857,6 +42012,23 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "firstBuyMost": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "string"
+                    },
+                    "base": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9]\\d{0,77})$"
+                    }
+                  },
+                  "required": [
+                    "asset",
+                    "base"
+                  ],
+                  "additionalProperties": false
                 },
                 "txHashes": {
                   "type": "array",

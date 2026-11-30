@@ -10,6 +10,7 @@
   "launched": "✅ 已发射 {token}：首笔买入 {result} · {explorerLink}",
   "launchedAlone": "✅ 已发射 {token} · {explorerLink}",
   "failed": "❌ 链上失败：{reason} · {explorerLink}",
+  "launchFailed": "❌ 链上失败：没有创建代币。发射台保留了 {lockFee} 的地址锁定手续费，网络费也已花费 · {explorerLink}",
   "landed": "✅ 已在链上完成 · {explorerLink}",
   "refused": "❌ 未发送：{reason}",
   "unknown": "⚠️ 已发送，结果待确认；正在检查链上记录",

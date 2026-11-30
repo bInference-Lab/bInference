@@ -1,5 +1,5 @@
 import { type AssetTransfer, assetRefSchema, type TxSimulator } from "@binference/chain";
-import { err, idSchema } from "@binference/core";
+import { err, idSchema, ok } from "@binference/core";
 import { createManualClock, createSeededRandom } from "@binference/core/testing";
 import type { IntentRequest, IntentView } from "@binference/protocol";
 import { describe, expect, it } from "vitest";
@@ -12,12 +12,28 @@ import type { IntentStore } from "../ports.js";
 import { createUploadShelf } from "../uploads/upload-shelf.js";
 import {
   proposeIntent as propose,
+  testCreateAbi,
   testLaunch as launch,
   type Launching,
   testLaunchEngine as engineOver,
   testLaunchWallet as launchWallet,
   testPad as pad,
 } from "./test-launches.js";
+
+// The calls a launchpad names for a launch: none with its buyback on, its create call else.
+const buybackMakesNoCall = (options: Readonly<Record<string, unknown>>) =>
+  options["buyback"] === true ? [] : [testCreateAbi];
+
+// A launch proposed on a launchpad that names no call for a buyback, from a launch wallet whose
+// ceiling holds none of its calls.
+async function overBuyback(venueOptions: { readonly buyback: boolean }): Promise<IntentView> {
+  const made = await engineOver({
+    createCall: { isHeld: false },
+    overrides: { launchCallsFor: buybackMakesNoCall },
+    pin: { never: true },
+  });
+  return propose(made.test, { ...launch, venueOptions });
+}
 
 // The card of an intent that opened one; a test that needs it fails without it.
 function cardOf(view: IntentView): NonNullable<IntentView["card"]>["card"] {
@@ -335,6 +351,32 @@ describe("a token launch refused before any upload", () => {
     ]);
     expect(lacking.launcher.uploads()).toStrictEqual([]);
     expect(held.launcher.uploads()).toHaveLength(1);
+  });
+
+  it("asks the ceiling only for the calls the launchpad names for the launch's settings", async () => {
+    const views = [await overBuyback({ buyback: true }), await overBuyback({ buyback: false })];
+    expect(views.map((view) => [view.state, view.outcome?.reason])).toStrictEqual([
+      ["quoted", undefined],
+      ["failed_check", "ceiling_lacks_call"],
+    ]);
+  });
+
+  it("ends first_buy_capped before any upload, naming the most the first buy can spend", async () => {
+    const coin = assetRefSchema.parse("fake:1/slip44:1");
+    const capped = async () =>
+      ok({
+        fee: { asset: coin, base: 2_000n },
+        tokenDecimals: 18,
+        firstBuyOut: 1_000n,
+        firstBuyMost: 7n,
+      });
+    const { test, launcher } = await engineOver({ overrides: { quoteLaunch: capped } });
+    const view = await propose(test);
+    expect(view).toMatchObject({
+      state: "failed_check",
+      outcome: { reason: "first_buy_capped", firstBuyMost: { asset: coin, base: 7n } },
+    });
+    expect(launcher.uploads()).toStrictEqual([]);
   });
 
   it("ends before any card when a first buy with no minimum simulates below its minimum", async () => {

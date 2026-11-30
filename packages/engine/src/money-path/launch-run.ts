@@ -1,7 +1,7 @@
 import type { LaunchOptionValue, LaunchQuote, LaunchQuoteFailure } from "@binference/chain";
 import type { Result } from "@binference/core";
 import type { HostedLaunch } from "../venues/launch-calls.js";
-import type { LaunchSetting } from "../venues/launch-settings.schema.js";
+import { type LaunchSetting, labeledSetting } from "../venues/launch-settings.schema.js";
 import type { VenueFailure } from "../venues/venue-host.js";
 import type { AdvanceParts } from "./advance-intent.js";
 import { hostedLaunchOf, type LaunchPathOptions, type ResolvedLaunch } from "./resolve-launch.js";
@@ -37,8 +37,8 @@ function withQuotedSettings(run: LaunchRun, quote: LaunchQuote): LaunchRun {
   }
   const declared = run.options.launch.host.launchOptions(resolved.request.venue);
   const added = quoted.flatMap(([name, value]: readonly [string, LaunchOptionValue]) => {
-    const type = declared.find((option) => option.name === name)?.type;
-    return type === undefined ? [] : [{ name, type, value }];
+    const option = declared.find((item) => item.name === name);
+    return option === undefined ? [] : [labeledSetting(option, value)];
   });
   const order = declared.map((option) => option.name);
   const launchSettings = [...resolved.launchSettings, ...added].toSorted(

@@ -36,6 +36,11 @@ export interface LaunchSettingView {
   readonly name: string;
   readonly type: LaunchOptionType;
   readonly choices?: readonly string[];
+  /**
+   * How a surface shows some of `choices`: a word that names a registry token, by its symbol as
+   * the registry writes it, the same in every language; a word with none shows as itself.
+   */
+  readonly choiceLabels?: Readonly<Record<string, string>>;
   readonly min?: number;
   readonly max?: number;
   readonly default?: LaunchOptionValue;
@@ -72,6 +77,7 @@ export const launchpadViewSchema: z.ZodType<LaunchpadView> = z.object({
         name: settingName,
         type: z.enum(launchOptionTypes),
         choices: z.array(settingName).max(64).exactOptional(),
+        choiceLabels: z.record(settingName, z.string().min(1).max(32)).exactOptional(),
         min: z.int().nonnegative().exactOptional(),
         max: z.int().nonnegative().exactOptional(),
         default: z.union([z.number(), z.boolean(), z.string().max(512)]).exactOptional(),

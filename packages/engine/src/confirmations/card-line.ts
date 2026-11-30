@@ -152,6 +152,7 @@ export const cardKeys = [
   "receipt.unsent",
   "receipt.unknown",
   "receipt.failed",
+  "receipt.launchFailed",
   "receipt.bridgeSent",
   "receipt.bridgeDelivered",
   "receipt.bridgeRefunded",

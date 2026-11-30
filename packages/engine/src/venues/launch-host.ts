@@ -138,9 +138,10 @@ export interface LaunchHost {
   /**
    * The JSON ABI entry of each call only a launch wallet makes on the launchpad, such as its
    * create call, which the launch wallet's ceiling must allow (decision 0271); none for a venue
-   * the host does not hold.
+   * the host does not hold. With a launch's settings, only those its launchpad names for them
+   * (decision 0480), else every one.
    */
-  launchWalletCalls(venue: string): readonly JsonValue[];
+  launchWalletCalls(venue: string, settings?: readonly LaunchSetting[]): readonly JsonValue[];
   /**
    * Whether the launchpad declares that its calls on the chain pay back what their contract rounds
    * off (decision 0476), so a launch's first buy may spend up to 1 basis point of itself less.

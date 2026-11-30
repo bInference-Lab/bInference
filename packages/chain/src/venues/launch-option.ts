@@ -55,6 +55,12 @@ export interface LaunchOption {
    */
   readonly default?: LaunchOptionValue;
   /**
+   * How a card, a draft and `launchpad/list` show some of a `choice`'s words: a word that names a
+   * registry token, by its symbol as the registry writes it, the same in every language. A word
+   * with no label shows through its setting's own message. Given for a `choice` alone.
+   */
+  readonly choiceLabels?: Readonly<Record<string, string>>;
+  /**
    * A request may leave the setting out (decision 0280): the launchpad's quote then names its
    * value (`LaunchQuote.settings`), which the card shows and the create call writes, or the
    * launch runs without it. Given for a setting with no default alone.
@@ -77,6 +83,13 @@ export interface LaunchOption {
 const wordSchema = z.string().regex(/^[a-z][a-zA-Z0-9]{0,31}$/);
 
 const isUnique = (values: readonly string[]): boolean => new Set(values).size === values.length;
+
+// A label is a symbol as a registry writes it: letters, digits and a dot, at most 32 of them.
+const labelSchema = z.string().regex(/^[\p{L}\p{N}.]{1,32}$/u);
+
+// Every label names a word the choice takes.
+const isLabelShaped = (option: LaunchOption): boolean =>
+  Object.keys(option.choiceLabels ?? {}).every((word) => option.choices?.includes(word) === true);
 
 // The largest whole number a JSON number holds exactly, which bounds a `count`.
 const largestCount = 9_007_199_254_740_991;
@@ -117,6 +130,7 @@ export const launchOptionSchema: z.ZodType<LaunchOption> = z
       .min(1)
       .refine(isUnique, { message: "A choice repeats." })
       .exactOptional(),
+    choiceLabels: z.record(wordSchema, labelSchema).exactOptional(),
     min: z.int().nonnegative().exactOptional(),
     max: z.int().nonnegative().exactOptional(),
     default: z.union([z.number(), z.boolean(), z.string()]).exactOptional(),
@@ -126,7 +140,8 @@ export const launchOptionSchema: z.ZodType<LaunchOption> = z
   })
   .refine(isShaped, { message: "Bounds or choices do not fit the setting's type." })
   .refine(isOutsideShaped, { message: "Only an account may be outside the install." })
-  .refine(isOptionalShaped, { message: "An optional or worked-out setting has no default." });
+  .refine(isOptionalShaped, { message: "An optional or worked-out setting has no default." })
+  .refine(isLabelShaped, { message: "A label names a word the choice does not take." });
 
 /** Checks a launchpad's settings: each as {@link launchOptionSchema} says, each name once. */
 export const launchOptionsSchema: z.ZodType<readonly LaunchOption[]> = z

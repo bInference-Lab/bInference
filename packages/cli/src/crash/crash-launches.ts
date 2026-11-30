@@ -128,12 +128,14 @@ export async function launchAndTap(
     readonly launcher: CrashLauncher;
     readonly pair: CrashLaunchPair;
     readonly tap: boolean;
+    /** The launch locks its token's address first (decision 0480). */
+    readonly isLocked?: boolean;
   },
 ): Promise<void> {
   const client = await connectClient(install.machine);
   try {
     const image = await uploadPicture(client, install);
-    const terms = crashLaunchTerms(launch.pair);
+    const terms = crashLaunchTerms(launch.pair, { isLocked: launch.isLocked === true });
     const request = { ...terms, kind: "launchToken", agent: launch.launcher.agent, image } as const;
     await client.call("intent/propose", request, call());
     const until = { deadline: Date.now() + 60_000, isCardAnEnd: true };

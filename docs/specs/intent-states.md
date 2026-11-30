@@ -234,7 +234,13 @@ launches), `start_unpriced` (its launchpad works out the starting market cap fro
 price, which binference lacks), `start_unreachable` (no starting price its launchpad can set fits
 the starting market cap), `dry_run_failed` (its steps failed when run unsent at the latest
 block) and `pair_closed` (its launchpad's API does not open launches against the pair now), each
-from its launchpad's quote before any upload ([decision 0284](../DECISIONS.md#d0284));
+from its launchpad's quote before any upload ([decision 0284](../DECISIONS.md#d0284)), as are
+`gate_unavailable` (its launchpad no longer lets the gate's collection gate a launch),
+`gate_not_held` (its gated first buy comes from a launch wallet that holds none of the gate's
+collection), `dividend_token_refused` (its launchpad cannot pay dividends in that token against the
+pair), `pair_refused` (its launchpad's curves do not trade against the pair, or it does not launch
+against it now) and `first_buy_capped` (its launchpad would take only part of the first buy, naming
+the most it would take) ([decision 0480](../DECISIONS.md#d0480));
 `upload_region`, `upload_busy`, `upload_picture`, `upload_pair_closed`, `upload_settings` and
 `upload_words` for a launch whose launchpad's API refused its upload for this machine or its
 region, for too many requests, or for its picture, its raise, a setting or a word, before the card,
@@ -805,7 +811,12 @@ move tells a late bridge's arrival with `notice.bridgeArrived` and a refund with
 never signed has no card to close; the owner gets `notice.notSigned` instead
 ([decision 0109](../DECISIONS.md#d0109)). A token launch gets words of its own: `notice.launchNotSigned` in
 place of `notice.notSigned`, and `notice.launchStepUnsent`, which names the exact approval that
-still stands, in place of `notice.stepUnsent` ([decision 0289](../DECISIONS.md#d0289)). A move from
+still stands, in place of `notice.stepUnsent` ([decision 0289](../DECISIONS.md#d0289)), and the fee
+a lock of the token's address paid once it landed ([decision 0480](../DECISIONS.md#d0480)). A launch
+whose create call reverted, was cancelled or dropped once a step before it landed gets
+`notice.launchFailedPartWay`, in place of `notice.stepDroppedPartWay` for a dropped one, and a landed
+lock's fee and its network fee leave the coin's position as a departure at that end, named on the
+move for the receipt ([decision 0480](../DECISIONS.md#d0480)). A move from
 `confirmed` to `expired` at recovery has none either; the owner gets `notice.confirmationLapsed`
 ([decision 0120](../DECISIONS.md#d0120)). A dropped step's notice is `notice.stepDropped`, or
 `notice.stepDroppedPartWay` once an earlier step landed ([decision 0115](../DECISIONS.md#d0115)).
