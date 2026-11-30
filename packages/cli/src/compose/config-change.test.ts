@@ -175,7 +175,7 @@ describe("config/change", () => {
     expect(notices).toStrictEqual([
       {
         key: "notice.configChanged",
-        values: { changed: "logging.level", afterRestart: "none", proxy: "none" },
+        values: { changed: "logging.level", afterRestart: "none", restartKeys: "", proxy: "none" },
       },
     ]);
     await test.closers.closeAll(live().signal);

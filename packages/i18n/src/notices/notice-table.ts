@@ -244,7 +244,7 @@ export const noticeTable: Readonly<Record<string, TableNotice>> = {
   },
   "notice.configChanged": {
     key: "notice.configChanged",
-    values: { changed: "owner.locale", afterRestart: "none", proxy: "none" },
+    values: { changed: "owner.locale", afterRestart: "none", restartKeys: "", proxy: "none" },
   },
   "notice.unknownTx": { key: "notice.unknownTx", values: { wallet: "Main", nonce: "42" } },
   "notice.fillDiffers": { key: "notice.fillDiffers", values: {} },

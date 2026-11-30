@@ -1,4 +1,4 @@
-import { type CardLinePiece, createFormatter } from "@binference/i18n";
+import { type CardLinePiece, createFormatter, type MessagePiece } from "@binference/i18n";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { type FormattedText, parseFakeHtml } from "../testing/fake-html.js";
@@ -153,6 +153,49 @@ describe("a card line's pieces as runs", () => {
         expect(shown.text).toBe(`A View on ${url.host.replace(/^www\./u, "")} B`);
         expect(linksOf(shown)).toStrictEqual([url.href]);
       }),
+    );
+  });
+});
+
+describe("a plain message's pieces as runs", () => {
+  // A notice's pieces: its values carry no card type, so each is text.
+  const message: readonly MessagePiece[] = [
+    { kind: "words", text: "Run `binference skill show " },
+    { kind: "value", name: "proposal", text: "skp_1" },
+    { kind: "words", text: "` for " },
+    { kind: "value", name: "address", text: "0x9F3c…41aB" },
+    { kind: "words", text: " of " },
+    { kind: "value", name: "agent", text: "<b>main</b>" },
+    { kind: "words", text: ": " },
+    { kind: "value", name: "statusUrl", text: "https://bridge.test/transfer/0xd1" },
+  ];
+
+  it("reads its values as text: code by their argument, a page to open as a link", () => {
+    expect(pieceRuns(message, english)).toStrictEqual([
+      { text: "Run ", marks: [] },
+      { text: "binference skill show ", marks: [code] },
+      { text: "skp_1", marks: [code] },
+      { text: " for ", marks: [] },
+      { text: "0x9F3c…41aB", marks: [code] },
+      { text: " of ", marks: [] },
+      { text: "<b>main</b>", marks: [] },
+      { text: ": ", marks: [] },
+      {
+        text: "View on bridge.test",
+        marks: [{ kind: "link", href: "https://bridge.test/transfer/0xd1" }],
+      },
+    ]);
+  });
+
+  it("shows a status page that is no web address as its own text, never a link", () => {
+    fc.assert(
+      fc.property(
+        texts.filter((text) => !isWebAddress(text)),
+        (text) => {
+          const runs = pieceRuns([{ kind: "value", name: "statusUrl", text }], english);
+          expect(runs.flatMap((run) => run.marks)).toStrictEqual([]);
+        },
+      ),
     );
   });
 });

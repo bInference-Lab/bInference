@@ -1,7 +1,8 @@
-import { BinferenceError, createSecret } from "@binference/core";
+import { BinferenceError, createSecret, idSchema } from "@binference/core";
 import { createSeededRandom } from "@binference/core/testing";
 import type { EngineCaller } from "@binference/engine";
 import type { NoticeStore } from "@binference/engine/notices";
+import type { CardCopyStore } from "@binference/engine/surfaces";
 import {
   createMemoryCardCopyStore,
   createMemoryOwnerStore,
@@ -26,7 +27,7 @@ const ownerId = 7_012_345_678;
 const [selfHosted] = skeletonCompositions;
 const alarm = String.fromCodePoint(0x1f534);
 const dayMs = 86_400_000;
-const frozenText = `${alarm} main is frozen from the CLI. Unfreeze on the Safety screen of the console or the Mini App, or with \`binference unfreeze\` in the terminal.`;
+const frozenText = `${alarm} main is frozen from the CLI. Unfreeze on the Safety screen of the console or the Mini App, or with binference unfreeze in the terminal.`;
 const cli: EngineCaller = {
   credential: "tok_0190f1c2-3a4b-7c5d-8e6f-000000000001",
   client: { kind: "cli", version: "test" },
@@ -56,6 +57,8 @@ function stoppingOnceBeforeSent(store: NoticeStore): NoticeStore {
 interface Bot extends ComposedSkeleton {
   readonly telegram: ComposedTelegram;
   readonly botApi: FakeBotApi;
+  /** Where the bot keeps each card message it sent. */
+  readonly copies: CardCopyStore;
 }
 
 interface BotOptions {
@@ -75,19 +78,15 @@ async function bot(options: BotOptions = {}): Promise<Bot> {
     await owners.bind({ userId: ownerId, pairedAtMs: 1 }, live);
   }
   const api = new Api(fakeBotToken, { fetch: botApi.fetch });
-  const telegram = {
-    api,
-    owners,
-    copies: createMemoryCardCopyStore(),
-    botToken: createSecret(fakeBotToken),
-  };
+  const copies = createMemoryCardCopyStore();
+  const telegram = { api, owners, copies, botToken: createSecret(fakeBotToken) };
   const parts = selfHosted?.parts() ?? never();
   const notices = options.notices?.(parts.stores.notices) ?? parts.stores.notices;
   const skeleton = await composeSkeleton(
     { ...parts, stores: { ...parts.stores, notices } },
     { telegram },
   );
-  return { ...skeleton, telegram: skeleton.composed.telegram ?? never(), botApi };
+  return { ...skeleton, telegram: skeleton.composed.telegram ?? never(), botApi, copies };
 }
 
 async function freezeFromCli(test: Bot): Promise<void> {
@@ -176,6 +175,27 @@ describe("the engine's notices in the owner's chat", () => {
     await test.clock.advance(5_000);
     await test.telegram.idle();
     expect(test.botApi.sent().map((sent) => sent.text)).toStrictEqual([frozenText]);
+  });
+
+  it("sends a notice about an intent as an answer to the message of its card", async () => {
+    const test = await bot();
+    const intent = idSchema("int").parse("int_0190f1c2-3a4b-7c5d-8e6f-000000000009");
+    const copy = { ref: "cardRef_00001001", intent, cardVersion: 1, sentAtMs: testNowMs };
+    await test.copies.keep({ ...copy, chatId: ownerId, messageId: 1001 }, live);
+    test.telegram.start();
+    test.composed.publish({
+      topic: "notice",
+      kind: "notice/new",
+      data: { key: "notice.feeAboveCap", agent: testAgent, intent, values: {} },
+    });
+    await test.telegram.idle();
+    expect(test.botApi.sent()).toStrictEqual([
+      {
+        chatId: ownerId,
+        text: `main · ${String.fromCodePoint(0x26a0, 0xfe0f)} A trade waited because the network fee was above your cap, and its confirmation ran out. Confirm it again on its new card, or cancel it.`,
+        replyTo: 1001,
+      },
+    ]);
   });
 
   it("stores nothing and sends nothing for an auto trade's receipt, which names its intent", async () => {

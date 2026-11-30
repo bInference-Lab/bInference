@@ -8,13 +8,15 @@ import {
 } from "@binference/core";
 import type { AgentStore } from "@binference/engine";
 import type { NoticeDelivery, NoticeStore } from "@binference/engine/notices";
-import { noticeText, type OwnerStore } from "@binference/engine/surfaces";
+import type { CardCopyStore, OwnerStore } from "@binference/engine/surfaces";
 import type { Formatter, MessageLocale } from "@binference/i18n";
+import type { RichLine } from "@binference/rich-text";
 import type { Api } from "grammy";
 import { createOwnerFormatters } from "../format/owner-formatters.js";
 import { type BotCalls, createBotCalls } from "../ingress/bot-calls.js";
-import { splitText } from "../split/split-text.js";
+import { splitRichLines } from "../split/split-rich-lines.js";
 import { backoffAfter, type DeliveryFate, deliveryFateOf } from "./delivery-fate.js";
+import { noticeLines } from "./notice-lines.js";
 import {
   createNoticePlaces,
   type NoticePlace,
@@ -66,6 +68,8 @@ export interface NoticeOutboxOptions {
    * every notice goes to the chat itself.
    */
   readonly topics?: NoticeTopics;
+  /** Where each card version was posted, so a notice about an intent answers its card. */
+  readonly copies: Pick<CardCopyStore, "ofIntent">;
   /** The chains whose coins and tokens a notice's amounts name. */
   readonly chains: ChainRegistry;
   /** The owner's language and timezone as they are now, read for each notice. */
@@ -83,6 +87,12 @@ interface Send extends OutboxCall {
 /** A delivery with the place in the chat it goes to. */
 interface Placed extends Send {
   readonly threadId?: number;
+}
+
+/** A notice's messages to send, and the card message the first answers. */
+interface NoticeMessage {
+  readonly parts: readonly (readonly RichLine[])[];
+  readonly replyTo?: number;
 }
 
 /** How far a send got: the parts that reached the chat, and the fault that stopped it. */
@@ -117,16 +127,19 @@ function fieldsOf(delivery: NoticeDelivery, errorCode: string): LogFields {
 }
 
 // Sends the parts one at a time, so they reach the chat in order, and stops at the first fault.
-async function sendParts(sender: Sender, send: Placed, parts: readonly string[]): Promise<Sent> {
+// Only the first answers the card.
+async function sendParts(sender: Sender, send: Placed, message: NoticeMessage): Promise<Sent> {
   const thread = send.threadId === undefined ? {} : { threadId: send.threadId };
   const target = { chatId: send.chatId, ...thread };
   const sendFrom = async (done: number): Promise<Sent> => {
-    const part = parts[done];
+    const part = message.parts[done];
     if (part === undefined) {
       return { parts: done };
     }
+    const { replyTo } = message;
+    const reply = done === 0 && replyTo !== undefined ? { replyTo } : {};
     try {
-      await sender.bot.reply(target, part, { signal: send.signal });
+      await sender.bot.replyRich(target, part, { signal: send.signal, ...reply });
     } catch (error) {
       send.signal.throwIfAborted();
       return error instanceof BinferenceError ? { parts: done, fault: error } : { parts: done };
@@ -178,26 +191,42 @@ async function settleFault(sender: Sender, send: Placed, sent: Sent): Promise<St
   return requeue(sender, send, clock.now() + fate.afterMs);
 }
 
-// The notice in the owner's language, with its agent's name before it when its place says so.
-function placedText(sender: Sender, delivery: NoticeDelivery, place: NoticePlace): string {
-  const formatter = sender.formatter();
-  const display = { formatter, chains: sender.options.chains };
-  const text = noticeText(delivery.record.notice, display);
-  if (place.kind !== "chat" || place.agentName === undefined) {
-    return text;
-  }
-  const values = { agent: place.agentName, notice: text };
-  // oxlint-disable-next-line eslint/no-restricted-properties -- the formatter's message method picks i18n text by key; no error message is read
-  return formatter.message("telegram.notice.agent", values);
-}
-
-// Draws the notice's text first: a notice that cannot be drawn fails before anything is sent.
-function textOf(sender: Sender, delivery: NoticeDelivery, place: NoticePlace): string | undefined {
+// Draws the notice's lines first: a notice that cannot be drawn fails before anything is sent.
+function linesOf(
+  sender: Sender,
+  delivery: NoticeDelivery,
+  place: NoticePlace,
+): readonly RichLine[] | undefined {
+  const display = { formatter: sender.formatter(), chains: sender.options.chains };
   try {
-    return placedText(sender, delivery, place);
+    return noticeLines(delivery.record.notice, place, display);
   } catch (error) {
     const errorCode = error instanceof BinferenceError ? error.code : "unexpected";
     sender.options.logger.warn("telegram.notice_failed", fieldsOf(delivery, errorCode));
+    return undefined;
+  }
+}
+
+// The newest message of the card the notice is about, which the notice answers. Cards go to the
+// chat itself, never to a topic, so a notice in a topic answers none; nor does one whose card has
+// no copy in this chat, or whose copies cannot be read now.
+async function cardMessageOf(
+  sender: Sender,
+  send: Send,
+  place: NoticePlace,
+): Promise<number | undefined> {
+  const { copies, logger } = sender.options;
+  const { intent } = send.delivery.record.notice;
+  if (intent === undefined || place.kind !== "chat") {
+    return undefined;
+  }
+  try {
+    const kept = await copies.ofIntent(intent, { signal: send.signal });
+    return kept.findLast((copy) => copy.chatId === send.chatId)?.messageId;
+  } catch (error) {
+    send.signal.throwIfAborted();
+    const errorCode = error instanceof BinferenceError ? error.code : "unexpected";
+    logger.info("telegram.notice_card_unread", fieldsOf(send.delivery, errorCode));
     return undefined;
   }
 }
@@ -209,18 +238,20 @@ async function deliver(sender: Sender, send: Send): Promise<Step> {
   if (place.kind === "wait") {
     return { kind: "wait", atMs: place.atMs };
   }
-  const text = textOf(sender, delivery, place);
-  if (text === undefined) {
+  const lines = linesOf(sender, delivery, place);
+  if (lines === undefined) {
     await notices.move({ id: delivery.id, from: "queued", to: "failed" }, { signal });
     return next;
   }
+  const replyTo = await cardMessageOf(sender, send, place);
   const claim = { id: delivery.id, from: "queued", to: "unknown_after_send" } as const;
   if (!(await notices.move(claim, { signal })).ok) {
     return next;
   }
-  const parts = splitText(text);
+  const parts = splitRichLines(lines);
   const placed = place.kind === "topic" ? { ...send, threadId: place.threadId } : send;
-  const sent = await sendParts(sender, placed, parts);
+  const reply = replyTo === undefined ? {} : { replyTo };
+  const sent = await sendParts(sender, placed, { parts, ...reply });
   if (sent.parts < parts.length) {
     return settleFault(sender, placed, sent);
   }
@@ -266,11 +297,13 @@ async function sendAll(sender: Sender, call: OutboxCall): Promise<OutboxPass> {
 }
 
 /**
- * Creates the outbox sender of the owner's chat (decision 0133). Each notice is written by the
- * engine's `noticeText` in the owner's language and timezone at the time it goes, and sent as
- * plain text, split at line breaks into messages Telegram takes. A notice about an agent goes to
- * the agent's topic when topics are on, or carries the agent's name (decision 0186); a topic the
- * owner deleted is made again. Before an owner is bound, nothing goes.
+ * Creates the outbox sender of the owner's chat (decision 0133). Each notice is written from the
+ * engine's `noticePieces` in the owner's language and timezone at the time it goes, and sent as
+ * Telegram HTML from the fixed tags of `rich-html.ts`, split at line breaks into messages Telegram
+ * takes; a message Telegram cannot parse goes again as its plain text. A notice about an intent
+ * answers the newest message of the intent's card in the chat, when one is kept. A notice about an
+ * agent goes to the agent's topic when topics are on, or carries the agent's name (decision 0186);
+ * a topic the owner deleted is made again. Before an owner is bound, nothing goes.
  */
 export function createNoticeOutbox(options: NoticeOutboxOptions): NoticeOutbox {
   const formatters = createOwnerFormatters();

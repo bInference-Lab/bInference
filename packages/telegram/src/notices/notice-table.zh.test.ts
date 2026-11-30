@@ -2,7 +2,7 @@ import { messages } from "@binference/i18n";
 import { noticeTable } from "@binference/i18n/testing";
 import { describe, expect, it } from "vitest";
 import { ownerId } from "../testing/update-fixtures.js";
-import { sentNoticeTable } from "./notice-table-fixtures.js";
+import { asRead, sentNoticeTable } from "./notice-table-fixtures.js";
 
 const paper = String.fromCodePoint(0x1f9ea);
 const done = String.fromCodePoint(0x2705);
@@ -116,7 +116,7 @@ const expected: Readonly<Record<string, string>> = {
     "你从 0x1adB…7fE6 解除质押的 2 FAKE 已在 binference 之外被领取，已回到你的钱包",
   "notice.stakeMintedFewer": `${warning} 你在 Pool 质押的 2 FAKE 已上链，但兑换率在上链前变动：只铸造了 1.8 FAKE，少于卡片承诺的至少 1.81 FAKE。binference 已按实际铸造的 1.8 FAKE 记账。`,
   "notice.stakeApprovalLeft": `${warning} 你在 Pool 的解除质押在授权上链后停止：Pool 仍可从此钱包动用 1.8 FAKE，但只能用于此钱包自己发起的解除质押。如仍需要，请重新发起解除质押，它会重新设置该授权。`,
-  "notice.bridgeLate": `${warning} 你跨链到 Base 的 20 FAKE 2 小时后仍未到账。binference 会继续检查。fake-cross 的状态页：https://bridge.test/transfer/0xd1`,
+  "notice.bridgeLate": `${warning} 你跨链到 Base 的 20 FAKE 2 小时后仍未到账。binference 会继续检查。fake-cross 的状态页：在 bridge.test 查看`,
   "notice.bridgeArrived": `${done} 你延迟的跨链已在 Base 到账：0x71C7…976F 收到 19.96 FAKE`,
   "notice.bridgeRefunded": `${warning} fake-cross 未完成你到 Base 的跨链，已将 20 FAKE 退回 Main`,
   "notice.identityMismatch": `${warning} main 的身份登记已上链，但注册表读回的账户和注册文件与卡片不符，因此 binference 未保存该身份。依赖它之前请先核对注册表。`,
@@ -157,7 +157,7 @@ describe("every notice in the owner's chat, in Chinese", () => {
   it("sends each notice to the owner's chat as the spec words it", async () => {
     const sent = await sentNoticeTable("zh");
     expect(sent.chats).toStrictEqual([ownerId]);
-    expect(sent.texts).toStrictEqual(expected);
+    expect(sent.texts).toStrictEqual(asRead(expected));
     expect(Object.keys(sent.texts)).toStrictEqual(Object.keys(noticeTable));
     expect(Object.keys(messages.zh).filter((key) => key.startsWith("notice."))).toHaveLength(
       Object.keys(noticeTable).length,

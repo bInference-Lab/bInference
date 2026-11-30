@@ -2,7 +2,7 @@ import { messages } from "@binference/i18n";
 import { noticeTable } from "@binference/i18n/testing";
 import { describe, expect, it } from "vitest";
 import { ownerId } from "../testing/update-fixtures.js";
-import { sentNoticeTable } from "./notice-table-fixtures.js";
+import { asRead, sentNoticeTable } from "./notice-table-fixtures.js";
 
 const paper = String.fromCodePoint(0x1f9ea);
 const done = String.fromCodePoint(0x2705);
@@ -118,7 +118,7 @@ const expected: Readonly<Record<string, string>> = {
     "2 FAKE you unstaked from 0x1adB…7fE6 was claimed outside binference and is back in your wallet",
   "notice.stakeMintedFewer": `${warning} Your stake of 2 FAKE with Pool landed after its rate moved: it minted 1.8 FAKE, less than the 1.81 FAKE its card promised. binference booked the 1.8 FAKE it minted.`,
   "notice.stakeApprovalLeft": `${warning} Your unstake from Pool stopped after its approval landed: Pool may still take 1.8 FAKE from this wallet, but only for an unstake the wallet itself asks for. Propose the unstake again if you still want it; it sets the approval anew.`,
-  "notice.bridgeLate": `${warning} Your bridge of 20 FAKE to Base has not arrived after 2 hours. binference keeps checking. fake-cross's status: https://bridge.test/transfer/0xd1`,
+  "notice.bridgeLate": `${warning} Your bridge of 20 FAKE to Base has not arrived after 2 hours. binference keeps checking. fake-cross's status: View on bridge.test`,
   "notice.bridgeArrived": `${done} Your late bridge to Base arrived: 0x71C7…976F received 19.96 FAKE`,
   "notice.bridgeRefunded": `${warning} fake-cross did not deliver your bridge to Base and paid 20 FAKE back to Main`,
   "notice.identityMismatch": `${warning} The identity registration of main landed, but the registry does not read back the account and registration file its card showed, so binference stored no identity. Check the registry before you rely on it.`,
@@ -165,6 +165,6 @@ describe("every notice in the owner's chat, in English", () => {
   it("sends each notice to the owner's chat as the spec words it", async () => {
     const sent = await sentNoticeTable("en");
     expect(sent.chats).toStrictEqual([ownerId]);
-    expect(sent.texts).toStrictEqual(expected);
+    expect(sent.texts).toStrictEqual(asRead(expected));
   });
 });

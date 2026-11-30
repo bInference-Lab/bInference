@@ -29,16 +29,23 @@ export type ProxyUse = "held" | "auth" | "refused" | "unreachable" | "noAnswer";
 /**
  * The notice that a reload of `config.json5` changed settings (decision 0118): every changed key,
  * those that apply only after a restart, `none` when every change applies now, and how a changed
- * proxy failed its first use, `none` when it did not (decision 0347).
+ * proxy failed its first use, `none` when it did not (decision 0347). The keys a restart applies
+ * also go in `restartKeys`, which the message names bare, so its text stays a value of its own
+ * and never markup (decision 0474); `afterRestart` picks the sentence.
  */
 export function configChangedNotice(changed: {
   readonly keys: readonly string[];
   readonly afterRestart: readonly string[];
   readonly proxy?: ProxyUse;
 }): EnginePush {
-  const afterRestart = changed.afterRestart.length === 0 ? "none" : changed.afterRestart.join(", ");
+  const restartKeys = changed.afterRestart.join(", ");
   return noticePush({
     key: "notice.configChanged",
-    values: { changed: changed.keys.join(", "), afterRestart, proxy: changed.proxy ?? "none" },
+    values: {
+      changed: changed.keys.join(", "),
+      afterRestart: restartKeys === "" ? "none" : restartKeys,
+      restartKeys,
+      proxy: changed.proxy ?? "none",
+    },
   });
 }

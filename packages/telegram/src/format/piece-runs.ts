@@ -1,26 +1,42 @@
-import type { CardLinePiece, Formatter } from "@binference/i18n";
+import type { CardLinePiece, Formatter, MessagePiece } from "@binference/i18n";
 import type { RichMark, RichRun } from "@binference/rich-text";
 
-type ValuePiece = Extract<CardLinePiece, { readonly kind: "value" }>;
+/**
+ * A piece runs are drawn from: a card line's, whose value names its card type, or a plain
+ * message's, such as a notice's, whose every value is text.
+ */
+export type RunPiece = CardLinePiece | MessagePiece;
+
+type ValuePiece = Extract<RunPiece, { readonly kind: "value" }>;
 
 /** A backtick of a message's own words, which opens or closes `code`. */
 interface Tick {
   readonly kind: "tick";
 }
 
-type Token = CardLinePiece | Tick;
+type Token = RunPiece | Tick;
 
 const tick: Tick = { kind: "tick" };
 const codeMark: RichMark = { kind: "code" };
-// The text values a card shows whole and in `code`, so the owner taps a full address to copy it.
-// An account or a hash a card shortens (`0xAbCd…Ef12`) stays plain: a copy of it is of no use.
+// The text values a card or a notice shows whole and in `code`, so the owner taps a full address
+// to copy it. An account or a hash a card shortens (`0xAbCd…Ef12`) stays plain: a copy of it is of
+// no use.
 const codeArguments: ReadonlySet<string> = new Set(["address", "recipient"]);
+// The text values that are a page to open: a receipt's explorer page, and a late bridge's status
+// page at its venue.
+const linkArguments: ReadonlySet<string> = new Set(["explorerLink", "statusUrl"]);
 const webProtocols: ReadonlySet<string> = new Set(["https:", "http:"]);
 
-// A receipt's explorer page as a link labelled with the explorer's host, when the value is a web
-// address; anything else stays its text.
-function explorerRun(piece: ValuePiece, formatter: Formatter): RichRun | undefined {
-  const url = piece.name === "explorerLink" && piece.type === "text" ? URL.parse(piece.text) : null;
+// A card line's value names its card type; every value of a plain message is text.
+function typeOf(piece: ValuePiece): string {
+  return "type" in piece ? piece.type : "text";
+}
+
+// A page to open as a link labelled with its host, when the value is a web address; anything else
+// stays its text.
+function linkRun(piece: ValuePiece, formatter: Formatter): RichRun | undefined {
+  const isLink = linkArguments.has(piece.name) && typeOf(piece) === "text";
+  const url = isLink ? URL.parse(piece.text) : null;
   if (url === null || !webProtocols.has(url.protocol)) {
     return undefined;
   }
@@ -33,11 +49,11 @@ function explorerRun(piece: ValuePiece, formatter: Formatter): RichRun | undefin
 }
 
 // A value is never read as markup: it shows as its text, in `code` when it is a full address, or
-// as a link when it is a receipt's explorer page.
+// as a link when it is a page to open.
 function valueRun(piece: ValuePiece, formatter: Formatter): RichRun {
-  const isCode = piece.type === "text" && codeArguments.has(piece.name);
+  const isCode = typeOf(piece) === "text" && codeArguments.has(piece.name);
   return (
-    explorerRun(piece, formatter) ?? {
+    linkRun(piece, formatter) ?? {
       text: piece.text,
       marks: isCode ? [codeMark] : [],
     }
@@ -45,7 +61,7 @@ function valueRun(piece: ValuePiece, formatter: Formatter): RichRun {
 }
 
 // A message's words split at their backticks; a value stays whole.
-function tokensOf(pieces: readonly CardLinePiece[]): readonly Token[] {
+function tokensOf(pieces: readonly RunPiece[]): readonly Token[] {
   return pieces.flatMap((piece): readonly Token[] =>
     piece.kind === "value"
       ? [piece]
@@ -63,16 +79,14 @@ function inCode(run: RichRun): RichRun {
 }
 
 /**
- * A card line's pieces as runs for Telegram: the text between a pair of backticks in the message's
- * own words shows in `code` without them, and a backtick with no partner stays text. A value never
- * becomes markup from its text: it shows as itself, in `code` for the full addresses of the text
- * values `address` and `recipient`, and `explorerLink` as a link labelled with the explorer's host
- * when it is an `https:` or `http:` address. A shortened account or hash stays plain.
+ * A card line's or a message's pieces as runs for Telegram: the text between a pair of backticks
+ * in the message's own words shows in `code` without them, and a backtick with no partner stays
+ * text. A value never becomes markup from its text: it shows as itself, in `code` for the full
+ * addresses of the text values `address` and `recipient`, and `explorerLink` and `statusUrl` as a
+ * link labelled with the page's host when it is an `https:` or `http:` address. A shortened
+ * account or hash stays plain. Every value of a plain message's pieces is text.
  */
-export function pieceRuns(
-  pieces: readonly CardLinePiece[],
-  formatter: Formatter,
-): readonly RichRun[] {
+export function pieceRuns(pieces: readonly RunPiece[], formatter: Formatter): readonly RichRun[] {
   const tokens = tokensOf(pieces);
   const ticks = tokens.filter((token) => token.kind === "tick").length;
   const paired = ticks - (ticks % 2);

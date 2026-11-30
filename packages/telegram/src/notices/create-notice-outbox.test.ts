@@ -1,10 +1,11 @@
 import { BinferenceError, type Id, idSchema } from "@binference/core";
 import { createManualClock, createMemoryLogger } from "@binference/core/testing";
 import { type NoticeStore, noticeRecordOf } from "@binference/engine/notices";
-import { type Notice, noticeText } from "@binference/engine/surfaces";
+import { type CardCopyStore, type Notice, noticeText } from "@binference/engine/surfaces";
 import {
   createMemoryAgentStore,
   createMemoryAgentTopicStore,
+  createMemoryCardCopyStore,
   createMemoryNoticeStore,
   createMemoryOwnerStore,
   testAgent,
@@ -27,8 +28,12 @@ const frozen: Notice = {
   agent: testAgent,
   values: { agent: "main", surface: "cli" },
 };
-const lockedText = `${String.fromCodePoint(0x1f534)} binference restarted and is locked. Run \`binference unlock\`.`;
-const frozenText = `${String.fromCodePoint(0x1f534)} main is frozen from the CLI. Unfreeze on the Safety screen of the console or the Mini App, or with \`binference unfreeze\` in the terminal.`;
+// What a reader sees: each command of the words in code, without its backticks.
+const lockedText = `${String.fromCodePoint(0x1f534)} binference restarted and is locked. Run binference unlock.`;
+const frozenText = `${String.fromCodePoint(0x1f534)} main is frozen from the CLI. Unfreeze on the Safety screen of the console or the Mini App, or with binference unfreeze in the terminal.`;
+const intent = idSchema("int").parse("int_0190f1c2-3a4b-7c5d-8e6f-00000000000a");
+const aboutCard: Notice = { key: "notice.feeAboveCap", intent, values: {} };
+const aboutCardText = `${String.fromCodePoint(0x26a0, 0xfe0f)} A trade waited because the network fee was above your cap, and its confirmation ran out. Confirm it again on its new card, or cancel it.`;
 
 const engineStopped = new BinferenceError({ code: "test.stopped", message: "The engine stopped." });
 
@@ -55,6 +60,8 @@ interface SetUpOptions {
   readonly store?: (store: NoticeStore) => NoticeStore;
   /** Whether the bot has topics on at BotFather, and `telegram.topicsPerAgent` is on. */
   readonly topics?: { readonly bot: boolean; readonly config: boolean };
+  /** Wraps the card copies, as a test of a read that fails does. */
+  readonly copies?: (store: CardCopyStore) => Pick<CardCopyStore, "ofIntent">;
 }
 
 async function setUp(options: SetUpOptions = {}) {
@@ -71,6 +78,7 @@ async function setUp(options: SetUpOptions = {}) {
   const owner: { locale: MessageLocale } = { locale: "en" };
   const topicStore = createMemoryAgentTopicStore();
   const topics = { isOn: () => options.topics?.config ?? false, store: topicStore };
+  const copies = createMemoryCardCopyStore();
   const outboxOn = (notices: NoticeStore) =>
     createNoticeOutbox({
       api: new Api(fakeBotToken, { fetch: botApi.fetch }),
@@ -78,6 +86,7 @@ async function setUp(options: SetUpOptions = {}) {
       notices,
       agents,
       topics,
+      copies: options.copies?.(copies) ?? copies,
       chains: testChains(),
       display: () => ({ locale: owner.locale, timeZone: "UTC" }),
       clock,
@@ -109,7 +118,22 @@ async function setUp(options: SetUpOptions = {}) {
     outboxOn,
     delivered,
     topicStore,
+    copies,
   };
+}
+
+// The code entity Telegram makes over a command in a notice's text.
+function code(text: string, command: string) {
+  return { type: "code", offset: text.indexOf(command), length: command.length };
+}
+
+// The card message of `intent` in a chat, as the cards keep it once sent.
+async function keepCard(
+  copies: CardCopyStore,
+  at: { readonly chatId: number; readonly messageId: number; readonly cardVersion: number },
+): Promise<void> {
+  const ref = `cardRef_${String(at.messageId).padStart(8, "0")}`;
+  await copies.keep({ ref, intent, sentAtMs: nowMs, ...at }, live);
 }
 
 // Each argument a notice's English message names, such as `{agent}` or `{mode, select}`, set to
@@ -124,7 +148,7 @@ function valuesOf(key: string): Readonly<Record<string, string>> {
 const noticeKeys = Object.keys(messages.en).filter((key) => key.startsWith("notice."));
 
 describe("the owner's notices from the outbox", () => {
-  it("sends each waiting notice oldest first, as plain text, and marks it sent", async () => {
+  it("sends each waiting notice oldest first, its commands in code, and marks it sent", async () => {
     const test = await setUp();
     await test.record(locked);
     await test.record(frozen);
@@ -133,8 +157,24 @@ describe("the owner's notices from the outbox", () => {
       { chatId: ownerId, text: lockedText },
       { chatId: ownerId, text: frozenText },
     ]);
-    expect(test.botApi.messages().map((message) => message.entities)).toStrictEqual([[], []]);
+    expect(test.botApi.messages().map((message) => message.entities)).toStrictEqual([
+      [code(lockedText, "binference unlock")],
+      [code(frozenText, "binference unfreeze")],
+    ]);
     await expect(test.delivered()).resolves.toStrictEqual(["sent", "sent"]);
+  });
+
+  it("sends a notice Telegram cannot parse once more as plain text, and marks it sent", async () => {
+    const test = await setUp();
+    await test.record(locked);
+    test.botApi.failNext("sendMessage", {
+      status: 400,
+      description: "Bad Request: can't parse entities: unexpected end tag",
+    });
+    await expect(test.outbox.send(live)).resolves.toStrictEqual({ kind: "done" });
+    expect(test.botApi.sent()).toStrictEqual([{ chatId: ownerId, text: lockedText }]);
+    expect(test.botApi.messages().map((message) => message.entities)).toStrictEqual([[]]);
+    await expect(test.delivered()).resolves.toStrictEqual(["sent"]);
   });
 
   it("stops after the notice a pass runs through, so a later one waits for its own turn", async () => {
@@ -161,8 +201,11 @@ describe("the owner's notices from the outbox", () => {
       chains: testChains(),
     };
     const texts = test.botApi.sent().map((sent) => sent.text);
+    // Each pair of backticks in the words shows its text in code, without them.
     expect(texts).toStrictEqual(
-      noticeKeys.map((key) => noticeText({ key, values: valuesOf(key) }, display)),
+      noticeKeys.map((key) =>
+        noticeText({ key, values: valuesOf(key) }, display).replaceAll("`", ""),
+      ),
     );
     expect(texts.filter((text) => /[{}]/u.test(text))).toStrictEqual([]);
     expect(noticeKeys).toContain("notice.lowGas");
@@ -411,5 +454,93 @@ describe("the agent's place in the owner's chat", () => {
         fields: { agentId: testAgent, errorCode: "telegram.api_refused" },
       }),
     );
+  });
+});
+
+describe("a notice about an intent in the owner's chat", () => {
+  it("answers the newest message of the intent's card in the owner's chat", async () => {
+    const test = await setUp();
+    await keepCard(test.copies, { chatId: ownerId, messageId: 1001, cardVersion: 1 });
+    await keepCard(test.copies, { chatId: ownerId, messageId: 1004, cardVersion: 2 });
+    await keepCard(test.copies, { chatId: ownerId + 1, messageId: 1005, cardVersion: 2 });
+    await test.record(aboutCard);
+    await test.outbox.send(live);
+    expect(test.botApi.sent()).toStrictEqual([
+      { chatId: ownerId, text: aboutCardText, replyTo: 1004 },
+    ]);
+  });
+
+  it("still answers the card when Telegram cannot parse the notice and it goes as plain text", async () => {
+    const test = await setUp();
+    await keepCard(test.copies, { chatId: ownerId, messageId: 1004, cardVersion: 1 });
+    await test.record(aboutCard);
+    test.botApi.failNext("sendMessage", {
+      status: 400,
+      description: "Bad Request: can't parse entities: unexpected end tag",
+    });
+    await test.outbox.send(live);
+    expect(test.botApi.sent()).toStrictEqual([
+      { chatId: ownerId, text: aboutCardText, replyTo: 1004 },
+    ]);
+    expect(test.botApi.messages().map((message) => message.entities)).toStrictEqual([[]]);
+  });
+
+  it("goes on its own when the card has no copy in the owner's chat", async () => {
+    const test = await setUp();
+    await keepCard(test.copies, { chatId: ownerId + 1, messageId: 1005, cardVersion: 1 });
+    await test.record(aboutCard);
+    await test.record(locked);
+    await test.outbox.send(live);
+    expect(test.botApi.sent()).toStrictEqual([
+      { chatId: ownerId, text: aboutCardText },
+      { chatId: ownerId, text: lockedText },
+    ]);
+  });
+
+  it("goes on its own when the copies cannot be read, and logs it", async () => {
+    const broken = new BinferenceError({ code: "store.busy", message: "The store is busy." });
+    const test = await setUp({
+      copies: () => ({
+        ofIntent: async () => {
+          await Promise.resolve();
+          throw broken;
+        },
+      }),
+    });
+    await test.record(aboutCard);
+    await test.outbox.send(live);
+    expect(test.botApi.sent()).toStrictEqual([{ chatId: ownerId, text: aboutCardText }]);
+    expect(test.logger.records()).toContainEqual(
+      expect.objectContaining({
+        event: "telegram.notice_card_unread",
+        fields: { intentId: intent, errorCode: "store.busy" },
+      }),
+    );
+  });
+
+  it("answers the card with its first message only, when it splits", async () => {
+    const test = await setUp();
+    await keepCard(test.copies, { chatId: ownerId, messageId: 1001, cardVersion: 1 });
+    const long: Notice = {
+      key: "notice.walletHeld",
+      intent,
+      values: { wallet: "w".repeat(3_000) },
+      after: [{ key: "alert.woke", values: { agent: "a".repeat(3_000) } }],
+    };
+    await test.record(long);
+    await test.outbox.send(live);
+    expect(test.botApi.sent().map((sent) => sent.replyTo)).toStrictEqual([1001, undefined]);
+    await expect(test.delivered()).resolves.toStrictEqual(["sent"]);
+  });
+
+  it("answers no card from the agent's topic, since cards go to the chat itself", async () => {
+    const test = await setUp({ topics: { bot: true, config: true } });
+    await keepCard(test.copies, { chatId: ownerId, messageId: 1001, cardVersion: 1 });
+    await test.record({ ...aboutCard, agent: testAgent });
+    await test.outbox.send(live);
+    const [topic] = test.botApi.topics();
+    expect(test.botApi.sent()).toStrictEqual([
+      { chatId: ownerId, text: aboutCardText, threadId: topic?.threadId },
+    ]);
   });
 });

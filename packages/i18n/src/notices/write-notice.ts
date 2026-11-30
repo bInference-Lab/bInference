@@ -2,6 +2,8 @@ import type { Amount, AssetRef } from "@binference/chain";
 import type { AssetInfo, AssetInfos, NoticePartView } from "@binference/protocol";
 import { addressPartOf, shortAddress } from "../cards/short-address.js";
 import type { Formatter } from "../format/create-formatter.js";
+import type { MessageValues } from "../format/format-message.js";
+import type { MessagePiece } from "../format/message-pieces.js";
 import { displayOutsideText } from "../format/outside-text.js";
 
 /** A notice as a surface writes it: its message and arguments, and the messages that follow it. */
@@ -48,10 +50,25 @@ function listText(items: readonly string[], formatter: Formatter): string {
   return items.join(formatter.locale === "zh" ? String.fromCodePoint(0x3001) : ", ");
 }
 
-// A message with its arguments filled in: each time as the day and time in the owner's timezone,
+// An argument a message gained after notices were stored without it, by the argument it was split
+// from: a stored `notice.configChanged` names its restart keys only in `afterRestart`, the value
+// `none` when there are none.
+const splitArguments: Readonly<Record<string, readonly (readonly [string, string])[]>> = {
+  "notice.configChanged": [["restartKeys", "afterRestart"]],
+};
+
+// The values of a notice stored before its message gained an argument, with that argument filled
+// from the one it was split from, so the notice still writes.
+function storedValues(part: NoticePartView): Readonly<Record<string, string>> {
+  const missing = (splitArguments[part.key] ?? []).filter(([name]) => !(name in part.values));
+  const filled = missing.map(([name, from]) => [name, part.values[from] ?? ""] as const);
+  return { ...part.values, ...Object.fromEntries(filled) };
+}
+
+// A message's arguments as it takes them: each time as the day and time in the owner's timezone,
 // each amount in its token's units and symbol, each list joined as the owner's language lists
 // words, and each part as its own message, written first.
-function messageText(part: NoticePartView, writing: NoticeWriting): string {
+function valuesOf(part: NoticePartView, writing: NoticeWriting): MessageValues {
   const { formatter } = writing;
   const times = Object.entries(part.times ?? {}).map(
     ([name, atMs]: readonly [string, number]) => [name, formatter.dateTime(atMs)] as const,
@@ -68,8 +85,28 @@ function messageText(part: NoticePartView, writing: NoticeWriting): string {
       [name, listText(items, formatter)] as const,
   );
   const filled = [...times, ...amounts, ...lists, ...parts];
-  const values = { ...part.values, ...Object.fromEntries(filled) };
-  return formatter.message(part.key, values);
+  return { ...storedValues(part), ...Object.fromEntries(filled) };
+}
+
+function messageText(part: NoticePartView, writing: NoticeWriting): string {
+  return writing.formatter.message(part.key, valuesOf(part, writing));
+}
+
+/**
+ * A notice as the owner reads it (spec 4, section 4), as pieces: its message first, then each
+ * message that follows it, each a line of its own, written as {@link writeNotice} writes them. A
+ * line's pieces are its message's own words and each value that fills a bare `{name}` argument
+ * apart, so a surface marks up a value by its argument and never reads its text as markup; a part
+ * is one value, written whole in the owner's language. The texts of a line's pieces joined are
+ * that line of {@link writeNotice}.
+ */
+export function writeNoticePieces(
+  notice: WrittenNotice,
+  writing: NoticeWriting,
+): readonly (readonly MessagePiece[])[] {
+  return [notice, ...(notice.after ?? [])].map((part) =>
+    writing.formatter.pieces(part.key, valuesOf(part, writing)),
+  );
 }
 
 /**
@@ -80,6 +117,7 @@ function messageText(part: NoticePartView, writing: NoticeWriting): string {
  * it as plain text, or escapes it for its own markup.
  */
 export function writeNotice(notice: WrittenNotice, writing: NoticeWriting): string {
-  const after = (notice.after ?? []).map((part) => messageText(part, writing));
-  return [messageText(notice, writing), ...after].join("\n");
+  return writeNoticePieces(notice, writing)
+    .map((pieces) => pieces.map((piece) => piece.text).join(""))
+    .join("\n");
 }

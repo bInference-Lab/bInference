@@ -94,6 +94,7 @@ describe("the settings reload", () => {
         values: {
           changed: "engine.port, logging.level",
           afterRestart: "engine.port",
+          restartKeys: "engine.port",
           proxy: "none",
         },
       },
@@ -120,7 +121,12 @@ describe("the settings reload", () => {
     expect(notices(reload.pushes)).toStrictEqual([
       {
         key: "notice.configChanged",
-        values: { changed: "network.noProxy", afterRestart: "none", proxy: "held" },
+        values: {
+          changed: "network.noProxy",
+          afterRestart: "none",
+          restartKeys: "",
+          proxy: "held",
+        },
       },
     ]);
     await reload.closers.closeAll(live().signal);

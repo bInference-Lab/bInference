@@ -18,9 +18,9 @@ The root [AGENTS.md](../../AGENTS.md) applies here. Rules for this package:
 - Values are formatted before they reach a message: `{amount}` gets `formatter.tokenAmount(...)`.
   ICU `plural` takes a count. Never build a sentence by joining messages.
 - `formatter.pieces` writes a message as its own words and each value of a bare `{name}` argument
-  apart, and `cardLinePieces` a card line so (decision 0473): a surface marks up a value by its
-  argument and type, never by its text. The pieces' texts joined are what `message` and
-  `cardLineText` give.
+  apart, `cardLinePieces` a card line so (decision 0473) and `writeNoticePieces` each line of a
+  notice: a surface marks up a value by its argument and type, never by its text. The pieces'
+  texts joined are what `message`, `cardLineText` and `writeNotice` give.
 - Numbers and money read the same in both languages (`$1.20`, `0.005 BNB`), so the amount
   formats are en-US; dates and plurals follow the language. Amounts stay `bigint` until `Intl`
   formats their exact decimal text.

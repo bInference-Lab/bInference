@@ -41,6 +41,13 @@ export interface BotCalls {
    */
   say(target: ReplyTarget, text: string, options: SendOptions): Promise<void>;
   /**
+   * Sends lines that fit one message as Telegram HTML drawn only from the fixed tags of
+   * `rich-html.ts`, with no link preview, as a reply to `replyTo` and with the buttons when given.
+   * A message Telegram answers with a 400 it cannot parse, which it never sent, goes once more as
+   * its plain text, with no parse mode.
+   */
+  replyRich(target: ReplyTarget, lines: readonly RichLine[], options: SendOptions): Promise<void>;
+  /**
    * Sends lines as Telegram HTML drawn only from the fixed tags of `rich-html.ts`, in messages of
    * at most 4,096 characters split at line breaks, one at a time, with no link preview. A message
    * Telegram cannot parse goes once more as its plain text, with no parse mode.
@@ -163,25 +170,32 @@ function sayWith(reply: BotCalls["reply"]): BotCalls["say"] {
 }
 
 // A message Telegram cannot parse as HTML goes again as its plain text, so the owner still gets it.
+function replyRichWith(api: Api, reply: BotCalls["reply"]): BotCalls["replyRich"] {
+  return async (target, lines, options) => {
+    try {
+      await callBotApi("sendMessage", options.signal, async (signal) =>
+        api.sendMessage(
+          target.chatId,
+          richHtmlOf(lines),
+          { ...sendOptionsOf(target, options), parse_mode: "HTML" },
+          signal,
+        ),
+      );
+    } catch (error) {
+      if (!isEntitiesUnparsed(error)) {
+        throw error;
+      }
+      await reply(target, richPlainOf(lines), options);
+    }
+  };
+}
+
 function sayRichWith(api: Api, reply: BotCalls["reply"]): BotCalls["sayRich"] {
+  const replyRich = replyRichWith(api, reply);
   return async (target, lines, options) => {
     await splitRichLines(lines).reduce(async (previous, piece) => {
       await previous;
-      try {
-        await callBotApi("sendMessage", options.signal, async (signal) =>
-          api.sendMessage(
-            target.chatId,
-            richHtmlOf(piece),
-            { ...sendOptionsOf(target, options), parse_mode: "HTML" },
-            signal,
-          ),
-        );
-      } catch (error) {
-        if (!isEntitiesUnparsed(error)) {
-          throw error;
-        }
-        await reply(target, richPlainOf(piece), options);
-      }
+      await replyRich(target, piece, options);
     }, Promise.resolve());
   };
 }
@@ -195,6 +209,7 @@ export function createBotCalls(api: Api): BotCalls {
   return {
     reply,
     say: sayWith(reply),
+    replyRich: replyRichWith(api, reply),
     sayRich: sayRichWith(api, reply),
     sayPhoto: async (target, photo, options) =>
       sayFileWith(api, "sendPhoto", sayRichWith(api, reply))(

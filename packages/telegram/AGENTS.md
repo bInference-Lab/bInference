@@ -47,8 +47,10 @@ Rules for this package:
   symbols and names, the agent's reason, venue and client names) through `displayOutsideText`;
   `src/format/piece-runs.ts` turns the pieces into runs, backtick-paired words into `code`, the
   full addresses of `address` and `recipient` into `code` (a shortened account or hash stays
-  plain), and a receipt's `explorerLink` into a link labelled with its host only when it is a web
-  address, its `href` escaped for the attribute, never markup from a value's text.
+  plain), and a receipt's `explorerLink` and a late bridge's `statusUrl` into a link labelled with
+  its host only when it is a web address, its `href` escaped for the attribute, never markup from
+  a value's text. It reads a plain message's pieces, such as a notice's, the same way, every value
+  as text.
   The header is bold, the warnings a quote, the agent's reason and the expiry in italics; a receipt
   keeps the header (`card.header.done`, bold) and action line its `CardSettling.summary` gives
   above its own line. A
@@ -70,8 +72,15 @@ Rules for this package:
   uploads as photos, read whole into bytes by the fetch layer, at most 10 MB. The files the agent sent go as documents (`src/chat/sent-documents.ts`, decision 0400), and the videos and speech it made (`chat/media`, read from `media/read`, `src/chat/made-media-messages.ts`, decision 0405) as a video Telegram plays in place under 50 MB and a voice note with no caption. A refusal is answered with the error message of its code. The menu is registered with
   `setMyCommands` for private chats, in English and in Chinese.
 - The engine's notices of spec 4, section 4 go to the owner's chat from the outbox through
-  `createNoticeOutbox` (decision 0133), written by the engine's `noticeText` in the owner's
-  language and timezone when each goes, as plain text. A delivery is marked `unknown_after_send`
+  `createNoticeOutbox` (decision 0133), written from the engine's `noticePieces` in the owner's
+  language and timezone when each goes. `src/notices/notice-lines.ts` draws each of its lines
+  from its pieces through `piece-runs.ts`, the agent's name before it in bold, and they go as
+  Telegram HTML from `rich-html.ts`, split by `split-rich-lines.ts`; a message Telegram answers
+  with a 400 it cannot parse goes once more as its plain text. A notice about an intent answers
+  the newest message of the intent's card in the chat (`CardCopyStore.ofIntent`), with its first
+  message only: cards go to the chat itself, so a notice in a topic answers none, and neither does
+  one whose card has no copy in the chat or whose copies cannot be read
+  (`telegram.notice_card_unread`). A delivery is marked `unknown_after_send`
   before its `sendMessage` and never sent again from there: the Bot API has no idempotency key, so
   a send that timed out or lost its answer may already show in the chat. Only a refusal Telegram
   answered, or a connection that never opened (`isUnsent` of `telegram.unreachable`), puts it back

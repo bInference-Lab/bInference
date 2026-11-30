@@ -3,6 +3,7 @@ import { createManualClock, createMemoryLogger } from "@binference/core/testing"
 import { noticeRecordOf } from "@binference/engine/notices";
 import {
   createMemoryAgentStore,
+  createMemoryCardCopyStore,
   createMemoryNoticeStore,
   createMemoryOwnerStore,
   testAgentDraft,
@@ -16,6 +17,16 @@ import { ownerId } from "../testing/update-fixtures.js";
 import { createNoticeOutbox } from "./create-notice-outbox.js";
 
 const live = { signal: new AbortController().signal };
+
+/**
+ * The spec's words of each notice as a reader sees them in Telegram: the text between a pair of
+ * backticks shows in `code`, without them.
+ */
+export function asRead(words: Readonly<Record<string, string>>): Readonly<Record<string, string>> {
+  return Object.fromEntries(
+    Object.entries(words).map(([key, text]) => [key, text.replaceAll("`", "")]),
+  );
+}
 
 /** What the owner's chat showed for the notice table: each key's text, and where it went. */
 export interface SentTable {
@@ -52,6 +63,7 @@ export async function sentNoticeTable(
     owners,
     notices,
     agents,
+    copies: createMemoryCardCopyStore(),
     chains: testChains(),
     display: () => ({ locale, timeZone: "UTC" }),
     clock: createManualClock(noticeTableAtMs),

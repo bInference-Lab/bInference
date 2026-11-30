@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { testChains } from "../operations/test-engine.js";
 import { lockedNotice } from "../pushes/locked-notice.js";
 import { noticePush, noticeSchema } from "../pushes/notice-push.js";
-import { noticeText } from "./notice-text.js";
+import { noticePieces, noticeText } from "./notice-text.js";
 
 const display = {
   formatter: createFormatter({ locale: "en", timeZone: "UTC" }),
@@ -127,6 +127,26 @@ describe("a notice as the owner reads it", () => {
       "main is looking into it.",
       "3 more matches did not wake main: at most 10 wake-ups an hour.",
     ]);
+  });
+
+  it("writes the same notice line by line as pieces, each line's pieces joined its text", () => {
+    const push = noticePush({
+      key: "notice.lowGas",
+      values: { wallet: "Main" },
+      amounts: { balance: { asset: coin, base: 15n * 10n ** 14n } },
+      after: [{ key: "alert.woke", values: { agent: "main" } }],
+    });
+    const notice = received(push);
+    const lines = noticePieces(notice, display);
+    expect(lines.map((pieces) => pieces.filter((piece) => piece.kind === "value"))).toStrictEqual([
+      [
+        { kind: "value", name: "wallet", text: "Main" },
+        { kind: "value", name: "balance", text: "0.0015 FAKE" },
+      ],
+      [{ kind: "value", name: "agent", text: "main" }],
+    ]);
+    const joined = lines.map((pieces) => pieces.map((piece) => piece.text).join(""));
+    expect(joined.join("\n")).toBe(noticeText(notice, display));
   });
 
   it("refuses parts nested deeper than two levels below the notice", () => {

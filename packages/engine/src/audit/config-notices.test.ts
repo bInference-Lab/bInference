@@ -15,7 +15,7 @@ describe("the config reload notices", () => {
     const now = configChangedNotice({ keys: ["logging.level"], afterRestart: [] });
     expect(now.data).toStrictEqual({
       key: "notice.configChanged",
-      values: { changed: "logging.level", afterRestart: "none", proxy: "none" },
+      values: { changed: "logging.level", afterRestart: "none", restartKeys: "", proxy: "none" },
     });
     expect(wordsOf(now, english)).toBe(
       "Settings changed in config.json5: logging.level. They apply now.",

@@ -113,7 +113,7 @@ describe("the owner's settings changed from Telegram", () => {
     ).toStrictEqual([
       {
         key: "notice.configChanged",
-        values: { changed: "owner.locale", afterRestart: "none", proxy: "none" },
+        values: { changed: "owner.locale", afterRestart: "none", restartKeys: "", proxy: "none" },
       },
     ]);
     await closers.closeAll(live().signal);
