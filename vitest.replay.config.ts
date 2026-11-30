@@ -1,4 +1,5 @@
 import { defineConfig, type ViteUserConfig } from "vitest/config";
+import { oneFileAtATime } from "./config/vitest/one-worker.js";
 import { sourceResolution } from "./config/vitest/source-resolution.js";
 
 // The replay suite: the `*.replay.test.ts` files in each package's src/fork/, which drive today's
@@ -12,8 +13,8 @@ const config: ViteUserConfig = defineConfig({
     globalSetup: ["config/vitest/fork-setup.ts"],
     setupFiles: ["config/vitest/replay-test-setup.ts"],
     // Every replay mines the one shared fork and is timed against the wall clock, so files take
-    // turns.
-    fileParallelism: false,
+    // turns, whatever `VITEST_MAX_WORKERS` says.
+    ...oneFileAtATime(),
     testTimeout: 300_000,
     hookTimeout: 120_000,
   },
