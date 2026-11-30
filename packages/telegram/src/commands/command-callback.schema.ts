@@ -5,14 +5,15 @@ import {
   replyStreamSchema,
 } from "@binference/engine/surfaces";
 import type { MessageLocale } from "@binference/i18n";
+import { type ProtocolId, protocolIdSchema } from "@binference/protocol";
 import { z } from "zod";
 import {
   cancelCallbackData,
+  type CancelPress,
+  cancelPressOf,
   goCallbackData,
   type GoPress,
   goPressOf,
-  type WaitingChange,
-  waitingChangeOf,
 } from "./notice-callback.js";
 import { type SkillChoice, skillCallbackData, skillChoiceOf } from "./skill-callback.js";
 
@@ -31,24 +32,42 @@ export const halvableLimits = [
 export type HalvableLimit = (typeof halvableLimits)[number];
 
 /**
+ * A press of a `/limits` button that halves a limit of the agent its reply names; a button sent
+ * before the reply named one halves the limit of the agent the chat talks to.
+ */
+export interface HalvePress {
+  readonly limit: HalvableLimit;
+  readonly agent?: ProtocolId<"agent">;
+}
+
+/**
  * What a fast command's button asks for (spec 4, section 2): halve a limit of `/limits`, or set
  * the owner's language from `/lang`, pick a model from `/ai`, set how replies show from
  * `/replies`, or apply, reject or accept a skill from `/skills` (decision 0408). A notice's button
  * runs a fast command that changes nothing, or cancels the change that waits it announced.
  */
 export type CommandCallback =
-  | { readonly kind: "halve"; readonly limit: HalvableLimit }
+  | ({ readonly kind: "halve" } & HalvePress)
   | { readonly kind: "language"; readonly locale: MessageLocale }
   | { readonly kind: "model"; readonly digest: string }
   | { readonly kind: "replies"; readonly choice: ReplyChoice }
   | { readonly kind: "skill"; readonly choice: SkillChoice }
   | ({ readonly kind: "go" } & GoPress)
-  | { readonly kind: "cancel"; readonly waiting: WaitingChange };
+  | ({ readonly kind: "cancel" } & CancelPress);
 
 /** A `/replies` button's one setting: how replies grow, or how reasoning shows (decision 0377). */
 export type ReplyChoice = { readonly stream: ReplyStream } | { readonly reasoning: ReasoningShown };
 
-const halvePattern = /^bnf1:t:h:(\w{1,32})$/;
+// A limit by its one-letter code and the agent the reply names: 9 + 1 + 1 + 40, 51 bytes. The
+// limit's field name alone is the form buttons carried before, which stays readable.
+const halvePattern = /^bnf1:t:h:([pdvo]):(agt_[0-9a-f-]{36})$/;
+const earlierHalvePattern = /^bnf1:t:h:(\w{1,32})$/;
+const halveCodes: { readonly [L in HalvableLimit]: string } = {
+  perTradeUsdMicros: "p",
+  rollingDayUsdMicros: "d",
+  slippageRegistryBps: "v",
+  slippageOtherBps: "o",
+};
 const languagePattern = /^bnf1:l:s:(en|zh)$/;
 const modelPattern = /^bnf1:m:s:([\w-]{16})$/;
 const streamPattern = /^bnf1:r:m:(progress|partial)$/;
@@ -68,13 +87,31 @@ function isHalvable(name: string): name is HalvableLimit {
   return limits.has(name);
 }
 
+function halvePressOf(data: string): HalvePress | undefined {
+  const found = halvePattern.exec(data);
+  const limit = halvableLimits.find((name) => halveCodes[name] === found?.[1]);
+  const agent = protocolIdSchema("agent").safeParse(found?.[2]);
+  if (limit !== undefined && agent.success) {
+    return { limit, agent: agent.data };
+  }
+  const earlier = earlierHalvePattern.exec(data)?.[1];
+  return earlier !== undefined && isHalvable(earlier) ? { limit: earlier } : undefined;
+}
+
+function halveCallbackData(press: HalvePress): string {
+  const { limit, agent } = press;
+  return agent === undefined ? `bnf1:t:h:${limit}` : `bnf1:t:h:${halveCodes[limit]}:${agent}`;
+}
+
 /**
- * The callback data of a fast command's button, within Telegram's 64 bytes: `bnf1:t:h:<limit>`
- * for a `/limits` button, the limit named by its field, `bnf1:l:s:<en|zh>` for a `/lang` button,
- * `bnf1:r:m:<progress|partial>` and `bnf1:r:t:<off|streamed|kept>` for a `/replies` button,
- * `bnf1:m:s:<digest>` for an `/ai` button, and `bnf1:k:<a|r|c>:<id>` for a `/skills` button; a
- * notice's `bnf1:g:<command>[:<agent>]` and `bnf1:p:<r|l|s>[:<agent>]`. Only a notice's button
- * names an agent, the one its notice is about: every other press acts on the chat's.
+ * The callback data of a fast command's button, within Telegram's 64 bytes:
+ * `bnf1:t:h:<limit>:<agent>` for a `/limits` button, the limit by a letter (`p` per trade, `d` a
+ * day, `v` slippage on verified tokens, `o` on others) and the agent its reply names,
+ * `bnf1:l:s:<en|zh>` for a `/lang` button, `bnf1:r:m:<progress|partial>` and
+ * `bnf1:r:t:<off|streamed|kept>` for a `/replies` button, `bnf1:m:s:<digest>` for an `/ai`
+ * button, and `bnf1:k:<a|r|c>:<id>` for a `/skills` button; a notice's or a view's
+ * `bnf1:g:<command>[:<agent>]`, and `bnf1:p:<r|l|s>:...` for a cancel (see
+ * {@link cancelCallbackData}).
  */
 export function commandCallbackData(callback: CommandCallback): string {
   if (callback.kind === "skill") {
@@ -84,7 +121,7 @@ export function commandCallbackData(callback: CommandCallback): string {
     return goCallbackData(callback);
   }
   if (callback.kind === "cancel") {
-    return cancelCallbackData(callback.waiting);
+    return cancelCallbackData(callback);
   }
   if (callback.kind === "model") {
     return `bnf1:m:s:${callback.digest}`;
@@ -93,7 +130,7 @@ export function commandCallbackData(callback: CommandCallback): string {
     const { choice } = callback;
     return "stream" in choice ? `bnf1:r:m:${choice.stream}` : `bnf1:r:t:${choice.reasoning}`;
   }
-  return callback.kind === "halve" ? `bnf1:t:h:${callback.limit}` : `bnf1:l:s:${callback.locale}`;
+  return callback.kind === "halve" ? halveCallbackData(callback) : `bnf1:l:s:${callback.locale}`;
 }
 
 // A notice's button, which runs a fast command or cancels a change that waits.
@@ -102,8 +139,8 @@ function noticeButtonOf(data: string): CommandCallback | undefined {
   if (go !== undefined) {
     return { kind: "go", ...go };
   }
-  const waiting = waitingChangeOf(data);
-  return waiting === undefined ? undefined : { kind: "cancel", waiting };
+  const cancel = cancelPressOf(data);
+  return cancel === undefined ? undefined : { kind: "cancel", ...cancel };
 }
 
 // A `/skills`, `/replies` or notice button's choice, which each reads from its own form of data.
@@ -133,8 +170,8 @@ function callbackOf(data: string): CommandCallback | undefined {
   if (locale === "en" || locale === "zh") {
     return { kind: "language", locale };
   }
-  const limit = halvePattern.exec(data)?.[1];
-  return limit !== undefined && isHalvable(limit) ? { kind: "halve", limit } : undefined;
+  const halve = halvePressOf(data);
+  return halve === undefined ? undefined : { kind: "halve", ...halve };
 }
 
 /**

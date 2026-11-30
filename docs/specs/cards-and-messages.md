@@ -86,9 +86,12 @@ names the keys and fixes the wording.
 - Callback data: `bnf1:<kind>:<decision>:<ref>`, at most 64 bytes. `kind` is `c` (card); `decision`
   is `y` (confirm) or `n` (cancel); `ref` is a random 12-byte base64url reference stored with the
   card version, never an id the presser could guess.
-- A `/limits` button carries `bnf1:t:h:<limit>`: it halves the limit its field names
-  (`perTradeUsdMicros`, `rollingDayUsdMicros`, `slippageRegistryBps` or `slippageOtherBps`) for the
-  only agent. It names no id: a press can only make the owner's own limit stricter. A `/lang`
+- A `/limits` button carries `bnf1:t:h:<limit>:<agent>`: it halves the limit its letter names
+  (`p` the per-trade cap, `d` the 24-hour cap, `v` the slippage limit on verified tokens, `o` on
+  other tokens) for the agent the reply names, so a press after `/use` picked another agent still
+  acts on the limits it showed. A press can only make the owner's own limit stricter. A button
+  sent before replies named an agent carries `bnf1:t:h:<limit>` with the limit's field name, and
+  halves it for the agent the chat talks to. A `/lang`
   button carries `bnf1:l:s:<en|zh>`: it sets the owner's language. A `/replies` button carries
   `bnf1:r:m:<progress|partial>` or `bnf1:r:t:<off|streamed|kept>`: it sets
   `telegram.replies.stream` or `telegram.replies.reasoning` ([decision 0377](../DECISIONS.md#d0377)).
@@ -120,11 +123,16 @@ names the keys and fixes the wording.
   fast command that changes nothing (`wallet`, `skills`, `status`, `balance`, `positions`,
   `orders`, `limits`, `spend` or `help`) as if the owner typed it, for the agent the notice is
   about (`bnf1:g:<command>` for a notice about none, for the chat's agent), or
-  `bnf1:p:r:<address>`, `bnf1:p:l:<agent>` or
-  `bnf1:p:s:<agent>`, which cancels the new rescue address the notice named, the agent's looser
-  limits or its looser send level that wait. `<address>` is the address part of the rescue
+  `bnf1:p:r:<address>`, `bnf1:p:l:<agent>:<at>` or `bnf1:p:s:<agent>:<at>`, which cancels the new
+  rescue address the notice named, the agent's looser limits or its looser send level that take
+  effect at `<at>`, epoch milliseconds in base 36. `<address>` is the address part of the rescue
   address's account, letters and digits, at most 55 of them so the data fits 64 bytes; a notice
-  whose address does not fit gets no button. A cancel is braking
+  whose address does not fit gets no button. The same cancel under the reply that shows the
+  change carries its letter in upper case, `bnf1:p:R:<address>` under `/status` and
+  `bnf1:p:L:<agent>:<at>` under `/limits`, and the press draws that reply again once it is done.
+  A press cancels only the change its message showed: another rescue address, or looser limits
+  or a looser send level that take effect at another moment, are left waiting and the press says
+  so (`telegram.notice.otherWaits`). A cancel is braking
   ([rule 11](../ARCHITECTURE.md#rule-11)): it runs `safety/cancelRescueChange`,
   `limit/cancelPending` or `sendLevel/cancelPending` as the owner on Telegram once a read says the
   change still waits, for a rescue only while the address waiting is the one the data names. A

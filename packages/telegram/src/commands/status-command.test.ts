@@ -117,7 +117,7 @@ describe("the /status hub", () => {
       [
         {
           text: "Cancel the change",
-          data: "bnf1:p:r:0x00000000000000000000000000000000000000b2",
+          data: "bnf1:p:R:0x00000000000000000000000000000000000000b2",
           style: "danger",
         },
       ],
@@ -129,11 +129,18 @@ describe("the /status hub", () => {
     const engine = rescueChanging();
     const bot = await startCommandBot(engine.handlers);
     await bot.send("/status");
-    await pressOn(bot, "bnf1:p:r:0x00000000000000000000000000000000000000b2");
+    await pressOn(bot, "bnf1:p:R:0x00000000000000000000000000000000000000b2");
     expect(engine.cancels).toStrictEqual(["safety/cancelRescueChange"]);
     expect(bot.botApi.answers().map((answer) => answer.text)).toStrictEqual([undefined]);
-    // The cancel's row goes; the views stay under the status.
-    expect(bot.botApi.messages()[0]?.buttons).toStrictEqual(views);
+    // The status shows again as it stands: no change waits, and the views stay under it.
+    const [message] = bot.botApi.messages();
+    expect(message?.text).not.toContain("The rescue address changes to");
+    expect(message?.text.split("\n").slice(0, 3)).toStrictEqual([
+      "binference 2026.10.0 is running.",
+      "",
+      "Rescue address: 0x00000000000000000000000000000000000000a1",
+    ]);
+    expect(message?.buttons).toStrictEqual(views);
   });
 
   it("sends the machine's command alone when the waiting address fits no button", async () => {

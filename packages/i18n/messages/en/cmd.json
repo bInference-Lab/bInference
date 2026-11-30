@@ -95,7 +95,7 @@
   "limits.heading": "Limits of {agent} in effect now:",
   "limits.item": "{name}: {value}",
   "limits.pendingHeading": "These looser limits apply at {when}. Not you? Tap Cancel looser limits below, or run `binference limit cancel` on the machine.",
-  "limits.tapToHalve": "Each button halves its limit at once; a second tap halves it again. Nothing here loosens a limit.",
+  "limits.tapToHalve": "Each Halve button halves its limit at once; a second tap halves it again. Nothing here loosens a limit.",
   "limits.halve": "{limit, select, perTradeUsdMicros {Halve the per-trade cap} rollingDayUsdMicros {Halve the 24-hour cap} slippageRegistryBps {Halve the slippage limit on verified tokens} slippageOtherBps {Halve the slippage limit on other tokens} other {Halve the limit}}",
   "limits.halved": "{name} is {value} now.",
   "limits.lowest": "{name} is {value} already, the lowest it goes.",

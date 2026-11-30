@@ -1,6 +1,6 @@
 import type { ButtonRows } from "../ingress/bot-calls.js";
 import { commandCallbackData, commandCallbackSchema } from "./command-callback.schema.js";
-import type { GoPress, PressableCommand, WaitingChange } from "./notice-callback.js";
+import type { CancelPress, GoPress, PressableCommand } from "./notice-callback.js";
 
 /** A button whose press the fast commands take: its label, its callback data and its colour. */
 export type PressButton = Extract<ButtonRows[number][number], { readonly data: string }>;
@@ -20,8 +20,8 @@ export function goButton(go: GoPress, text: string): PressButton {
  * The red button that cancels a change that waits, or none when its data is not one the fast
  * commands read back, such as a rescue address too long for Telegram's 64 bytes.
  */
-export function cancelButton(waiting: WaitingChange, text: string): PressButton | undefined {
-  const data = commandCallbackData({ kind: "cancel", waiting });
+export function cancelButton(press: CancelPress, text: string): PressButton | undefined {
+  const data = commandCallbackData({ kind: "cancel", ...press });
   return commandCallbackSchema.safeParse(data).success
     ? { text, data, style: "danger" }
     : undefined;

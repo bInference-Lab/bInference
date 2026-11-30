@@ -147,7 +147,9 @@ Rules for this package:
   A status line that says the turn's card waits (`turn.proposalWaits`, `turn.moreProposals`) is
   kept by the cards shown while the turn ran (`src/chat/waiting-lines.ts`) and deleted once one
   of them closes for good, so it never outlives its card.
-- A fast command's button carries `bnf1:t:h:<limit>` (a `/limits` button halves that limit) or
+- A fast command's button carries `bnf1:t:h:<limit>:<agent>` (a `/limits` button halves that
+  limit, by its one-letter code, of the agent its reply names; the earlier `bnf1:t:h:<field>`
+  halves it for the chat's agent) or
   `bnf1:l:s:<en|zh>` (a `/lang` button sets `owner.locale` through `config/change`, decision 0134) or `bnf1:r:<m|t>:<choice>` (a `/replies` button sets one key of `telegram.replies`,
   decision 0377), the only settings the chat changes at once, or `bnf1:k:<a|r|c>:<id>` (a
   `/skills` button applies or rejects a skill proposal, or accepts a waiting skill at the hash its
@@ -155,14 +157,17 @@ Rules for this package:
   button (`src/notices/notice-buttons.ts`, decision 0474): `bnf1:g:<command>:<agent>` runs a fast
   command of `pressableCommands`, the ones that change nothing, as if the owner typed it, for the
   agent the notice is about (`pickedAgent` answers that agent), and keeps the button;
-  `bnf1:p:r:<address>`, `bnf1:p:l:<agent>` and `bnf1:p:s:<agent>` cancel the new rescue
-  address the notice named (its address part, a button only when the data fits 64 bytes), the
-  looser limits or the looser send level that wait (`src/commands/cancel-waiting.ts`): a read of
-  what waits first, the rescue's address compared, then the cancel, the press answered with no
-  words, the refusal's error message, `telegram.notice.nothingWaits` or, while a newer rescue
-  address waits, `telegram.notice.otherWaits`, then the pressed button's row removed through
-  `dropPressedRow`, the other rows kept from the keyboard Telegram sends with the press
-  (`ButtonPress.keyboard`, read in `chat-update.schema.ts`), every button when it sends none.
+  `bnf1:p:r:<address>`, `bnf1:p:l:<agent>:<at>` and `bnf1:p:s:<agent>:<at>` cancel the new
+  rescue address the notice named (its address part, a button only when the data fits 64 bytes),
+  the looser limits or the looser send level that take effect at `<at>`
+  (`src/commands/cancel-waiting.ts`): a read of what waits first, the rescue's address or the
+  change's moment compared, then the cancel, the press answered with no words, the refusal's
+  error message, `telegram.notice.nothingWaits` or, while another change waits,
+  `telegram.notice.otherWaits`, then the pressed button's row removed through `dropPressedRow`,
+  the other rows kept from the keyboard Telegram sends with the press (`ButtonPress.keyboard`,
+  read in `chat-update.schema.ts`), every button when it sends none. The same cancel under
+  `/status` (`bnf1:p:R:<address>`) or `/limits` (`bnf1:p:L:<agent>:<at>`) draws that reply
+  again instead, as it stands after the press.
   The same buttons, made by `src/commands/press-buttons.ts`, sit under fast-command replies
   (decision 0475): `goRows` under `/status`, `/balance`, `/positions` and `/orders` opens the views
   they relate to, labelled `cmd.go.*`, for the chat's agent, and `cancelButton` under `/status` and

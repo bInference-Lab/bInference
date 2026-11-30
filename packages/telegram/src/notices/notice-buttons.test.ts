@@ -207,7 +207,7 @@ describe("a notice's buttons in Telegram", () => {
     await test.press(first);
     expect([engine.ran, engine.waits.rescue]).toStrictEqual([[], otherRescueAddress]);
     expect(test.bot.botApi.answers().map((answer) => answer.text)).toStrictEqual([
-      "A newer rescue address waits. This button cancels only the one its notice named; /status shows the newer one.",
+      "A newer rescue address waits. This button cancels only the one its message named; /status shows the newer one.",
     ]);
     expect(test.now(first)?.buttons).toStrictEqual([]);
   });
@@ -259,14 +259,29 @@ describe("a notice's buttons in Telegram", () => {
     const limits = await test.show(limitNotice);
     const level = await test.show(sendLevelNotice);
     expect([limits.buttons, level.buttons]).toStrictEqual([
-      [[{ text: "Cancel looser limits", data: `bnf1:p:l:${agent}`, style: "danger" }]],
-      [[{ text: "Cancel the change", data: `bnf1:p:s:${agent}`, style: "danger" }]],
+      [[{ text: "Cancel looser limits", data: `bnf1:p:l:${agent}:mv3mgvk0`, style: "danger" }]],
+      [[{ text: "Cancel the change", data: `bnf1:p:s:${agent}:mv3mgvk0`, style: "danger" }]],
     ]);
     await test.press(limits);
     await test.press(level);
     expect(engine.ran).toStrictEqual([
       ["limit/cancelPending", { agent }],
       ["sendLevel/cancelPending", { agent }],
+    ]);
+  });
+
+  it("cancels nothing when another change waits than the one the notice announced", async () => {
+    const engine = waitingEngine();
+    const test = await noticeBot(engine.handlers);
+    const earlier = { times: { when: nowMs - 1 } };
+    const limits = await test.show({ ...limitNotice, ...earlier });
+    const level = await test.show({ ...sendLevelNotice, ...earlier });
+    await test.press(limits);
+    await test.press(level);
+    expect(engine.ran).toStrictEqual([]);
+    expect(test.bot.botApi.answers().map((answer) => answer.text)).toStrictEqual([
+      "Other looser limits wait. This button cancels only the ones its message showed; /limits shows them.",
+      "Another send level change waits. This button cancels only the one its message showed.",
     ]);
   });
 

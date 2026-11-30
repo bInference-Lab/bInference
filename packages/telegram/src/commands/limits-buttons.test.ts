@@ -22,6 +22,13 @@ const limits = {
   slippageRegistryBps: bpsSchema.parse(50),
   slippageOtherBps: bpsSchema.parse(1),
 } as unknown as LimitsView;
+// Looser limits that wait a day, and the cancel under `/limits` bound to that moment.
+const pending = { changes: { perTradeUsdMicros: 500_000_000n }, effectiveAt: 86_400_000 };
+const cancelLimits = `bnf1:p:L:${agent}:1ffuo0`;
+
+function halve(code: "p" | "d" | "v" | "o", of: string = agent): string {
+  return `bnf1:t:h:${code}:${of}`;
+}
 
 /** How a test's engine answers: its limits at the start, and a refusal of every `limit/set`. */
 interface KeeperOptions {
@@ -35,6 +42,7 @@ interface KeeperOptions {
  */
 function limitKeeper({ refusal, start = limits }: KeeperOptions) {
   const sets: unknown[] = [];
+  const setFor: unknown[] = [];
   const cancels: unknown[] = [];
   let current = start;
   const handlers: OwnerChatHandlers = {
@@ -42,6 +50,7 @@ function limitKeeper({ refusal, start = limits }: KeeperOptions) {
     "limit/get": async () => Promise.resolve(ok(current)),
     "limit/set": async ({ args }) => {
       sets.push(args.changes);
+      setFor.push(args.agent);
       current = { ...current, ...args.changes };
       return Promise.resolve(refusal === undefined ? ok(current) : err(refusal));
     },
@@ -52,7 +61,7 @@ function limitKeeper({ refusal, start = limits }: KeeperOptions) {
       return Promise.resolve(ok(current));
     },
   };
-  return { handlers, sets, cancels };
+  return { handlers, sets, setFor, cancels };
 }
 
 async function shownLimits(options: KeeperOptions = {}) {
@@ -69,21 +78,16 @@ describe("the /limits buttons", () => {
   it("show a button for each cap and slippage limit above zero", async () => {
     const { bot } = await shownLimits();
     expect(bot.botApi.messages()[0]?.buttons).toStrictEqual([
-      [{ text: "Halve the per-trade cap", data: "bnf1:t:h:perTradeUsdMicros" }],
-      [
-        {
-          text: "Halve the slippage limit on verified tokens",
-          data: "bnf1:t:h:slippageRegistryBps",
-        },
-      ],
-      [{ text: "Halve the slippage limit on other tokens", data: "bnf1:t:h:slippageOtherBps" }],
+      [{ text: "Halve the per-trade cap", data: halve("p") }],
+      [{ text: "Halve the slippage limit on verified tokens", data: halve("v") }],
+      [{ text: "Halve the slippage limit on other tokens", data: halve("o") }],
     ]);
   });
 
   it("halve a limit at a tap, show the limits again, and halve it again at the next", async () => {
     const { bot, keeper, press } = await shownLimits();
-    await press("bnf1:t:h:perTradeUsdMicros");
-    await press("bnf1:t:h:perTradeUsdMicros");
+    await press(halve("p"));
+    await press(halve("p"));
     expect(keeper.sets).toStrictEqual([
       { perTradeUsdMicros: 50_000_000n },
       { perTradeUsdMicros: 25_000_000n },
@@ -97,50 +101,80 @@ describe("the /limits buttons", () => {
     expect(message?.buttons).toHaveLength(3);
   });
 
+  it("halve the limit of the agent the reply names, not the one the chat talks to now", async () => {
+    const other = protocolIdSchema("agent").parse("agt_0190f1c2-3a4b-7c5d-8e6f-0000000000b2");
+    const { keeper, press } = await shownLimits();
+    await press(halve("p", other));
+    expect(keeper.setFor).toStrictEqual([other]);
+  });
+
+  it("halve for the chat's agent at a button sent before replies named one", async () => {
+    const { keeper, press } = await shownLimits();
+    await press("bnf1:t:h:perTradeUsdMicros");
+    expect([keeper.sets, keeper.setFor]).toStrictEqual([
+      [{ perTradeUsdMicros: 50_000_000n }],
+      [agent],
+    ]);
+  });
+
   it("keep the bold heading, the command in code and the cancel of looser limits after a halving", async () => {
-    const pending = { changes: { perTradeUsdMicros: 500_000_000n }, effectiveAt: 86_400_000 };
     const { bot, press } = await shownLimits({ start: { ...limits, pending } });
-    await press("bnf1:t:h:slippageOtherBps");
+    await press(halve("o"));
     const [message] = bot.botApi.messages();
     expect(bot.marks(0)).toStrictEqual([
       ["bold", `Limits of ${agent} in effect now:`],
       ["code", "binference limit cancel"],
     ]);
     expect(message?.buttons.map(([button]) => button)).toStrictEqual([
-      { text: "Cancel looser limits", data: `bnf1:p:l:${agent}`, style: "danger" },
-      { text: "Halve the per-trade cap", data: "bnf1:t:h:perTradeUsdMicros" },
-      {
-        text: "Halve the slippage limit on verified tokens",
-        data: "bnf1:t:h:slippageRegistryBps",
-      },
+      { text: "Cancel looser limits", data: cancelLimits, style: "danger" },
+      { text: "Halve the per-trade cap", data: halve("p") },
+      { text: "Halve the slippage limit on verified tokens", data: halve("v") },
     ]);
   });
 
-  it("cancel the looser limits that wait and keep the halving buttons", async () => {
-    const pending = { changes: { perTradeUsdMicros: 500_000_000n }, effectiveAt: 86_400_000 };
+  it("cancel the looser limits that wait, then show the limits again without them", async () => {
     const { bot, keeper, press } = await shownLimits({ start: { ...limits, pending } });
-    await press(`bnf1:p:l:${agent}`);
+    expect(bot.texts()[0]).toContain("These looser limits apply at");
+    await press(cancelLimits);
     expect(keeper.cancels).toStrictEqual([{ agent }]);
-    expect(bot.botApi.messages()[0]?.buttons.map(([button]) => button?.data)).toStrictEqual([
-      "bnf1:t:h:perTradeUsdMicros",
-      "bnf1:t:h:slippageRegistryBps",
-      "bnf1:t:h:slippageOtherBps",
+    const [message] = bot.botApi.messages();
+    expect(message?.text).not.toContain("These looser limits apply at");
+    expect(message?.text.split("\n").at(-1)).toBe(
+      "Each Halve button halves its limit at once; a second tap halves it again. Nothing here loosens a limit.",
+    );
+    expect(message?.buttons.map(([button]) => button?.data)).toStrictEqual([
+      halve("p"),
+      halve("v"),
+      halve("o"),
+    ]);
+  });
+
+  it("cancel nothing when other looser limits wait than the ones the reply showed", async () => {
+    const later = { ...pending, effectiveAt: 86_400_001 };
+    const { bot, keeper, press } = await shownLimits({ start: { ...limits, pending: later } });
+    await press(cancelLimits);
+    expect(keeper.cancels).toStrictEqual([]);
+    expect(bot.botApi.answers().map((answer) => answer.text)).toStrictEqual([
+      "Other looser limits wait. This button cancels only the ones its message showed; /limits shows them.",
+    ]);
+    expect(bot.botApi.messages()[0]?.buttons[0]).toStrictEqual([
+      { text: "Cancel looser limits", data: `bnf1:p:L:${agent}:1ffuo1`, style: "danger" },
     ]);
   });
 
   it("halve a rate down to zero, rounding down, and then take its button away", async () => {
     const { bot, keeper, press } = await shownLimits();
-    await press("bnf1:t:h:slippageOtherBps");
+    await press(halve("o"));
     expect(keeper.sets).toStrictEqual([{ slippageOtherBps: 0 }]);
     expect(bot.botApi.messages()[0]?.buttons.map(([button]) => button?.data)).toStrictEqual([
-      "bnf1:t:h:perTradeUsdMicros",
-      "bnf1:t:h:slippageRegistryBps",
+      halve("p"),
+      halve("v"),
     ]);
   });
 
   it("say a limit at zero is at its lowest, and set nothing", async () => {
     const { bot, keeper, press } = await shownLimits();
-    await press("bnf1:t:h:rollingDayUsdMicros");
+    await press(halve("d"));
     expect(keeper.sets).toStrictEqual([]);
     expect(bot.botApi.answers().map((answer) => answer.text)).toStrictEqual([
       "24-hour cap is $0.00 already, the lowest it goes.",
@@ -151,12 +185,14 @@ describe("the /limits buttons", () => {
     const { bot, keeper, press } = await shownLimits();
     await press("bnf1:t:h:venues");
     await press("bnf1:t:x:perTradeUsdMicros");
+    await press(`bnf1:t:h:x:${agent}`);
+    await press("bnf1:t:h:p:agt_not-an-id");
     expect([keeper.sets, bot.botApi.answers()]).toStrictEqual([[], []]);
   });
 
   it("say a refusal in the chat and stop the button's spinner", async () => {
     const { bot, press } = await shownLimits({ refusal: "auth.scope" });
-    await press("bnf1:t:h:perTradeUsdMicros");
+    await press(halve("p"));
     expect(bot.texts().at(-1)).toBe(
       "This client may not do that. Use the console or the CLI on the machine.",
     );

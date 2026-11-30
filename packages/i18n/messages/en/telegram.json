@@ -22,7 +22,7 @@
   "notice.depositAddress": "Deposit address",
   "notice.review": "Review",
   "notice.nothingWaits": "Nothing waits to be cancelled: the change was cancelled already, or it took effect.",
-  "notice.otherWaits": "A newer rescue address waits. This button cancels only the one its notice named; /status shows the newer one.",
+  "notice.otherWaits": "{change, select, rescue {A newer rescue address waits. This button cancels only the one its message named; /status shows the newer one.} limits {Other looser limits wait. This button cancels only the ones its message showed; /limits shows them.} other {Another send level change waits. This button cancels only the one its message showed.}}",
   "chat.agent": "{agent} · {text}",
   "chat.notDelivered": "⚠️ The agent's answer did not reach this chat. Read it in the console or with `binference chat` before you ask again.",
   "chat.noAnswer": "No response generated. Please try again.",

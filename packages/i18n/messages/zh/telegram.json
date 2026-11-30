@@ -22,7 +22,7 @@
   "notice.depositAddress": "充值地址",
   "notice.review": "查看",
   "notice.nothingWaits": "没有等待取消的更改：它已被取消，或已经生效。",
-  "notice.otherWaits": "有更新的紧急转出地址正在等待生效。此按钮只取消其通知中的那个地址；/status 会显示更新的地址。",
+  "notice.otherWaits": "{change, select, rescue {有更新的紧急转出地址正在等待生效。此按钮只取消其消息中的那个地址；/status 会显示更新的地址。} limits {另有更宽松的限额正在等待生效。此按钮只取消其消息中显示的那些；/limits 会显示它们。} other {另有转账级别更改正在等待生效。此按钮只取消其消息中显示的那个。}}",
   "chat.agent": "{agent} · {text}",
   "chat.notDelivered": "⚠️ Agent 的回答未能发送到此对话。再次提问之前，请先在控制台或用 `binference chat` 查看。",
   "chat.noAnswer": "未生成回答，请再试一次。",

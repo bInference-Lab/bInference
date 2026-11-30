@@ -247,13 +247,13 @@ async function runPress(context: PressContext, data: CommandCallback): Promise<v
     case "replies":
       return runReplyChoice(context, data.choice);
     case "halve":
-      return runHalve(context, data.limit);
+      return runHalve(context, data);
     case "language":
       return runLanguage(context, data.locale);
     case "go":
       return runPressedCommand(context, data);
     case "cancel":
-      return runCancelWaiting(context, data.waiting);
+      return runCancelWaiting(context, data);
   }
 }
 

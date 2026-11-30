@@ -1,12 +1,13 @@
 import { bpsSchema } from "@binference/core";
 import { limitLines } from "@binference/i18n";
-import type { LimitChanges, LimitsView, ResultOf } from "@binference/protocol";
+import type { LimitChanges, LimitsView, ProtocolId, ResultOf } from "@binference/protocol";
 import type { ButtonRows } from "../ingress/bot-calls.js";
 import { agentNames } from "./agent-names.js";
 import {
   commandCallbackData,
   type HalvableLimit,
   halvableLimits,
+  type HalvePress,
 } from "./command-callback.schema.js";
 import {
   type CallContext,
@@ -81,18 +82,24 @@ function isAboveZero(limits: LimitsView, limit: HalvableLimit): boolean {
   return limits[limit] > 0;
 }
 
-// The red button that cancels the looser limits that wait, as their notice carries it (decision
-// 0474), above a button for each limit to halve.
+// The red button that cancels the looser limits that wait, bound to the moment they take effect
+// (decision 0474), above a button for each limit to halve; each names the agent the reply shows.
 function buttonsOf(context: CommandContext, limits: LimitsView): ButtonRows {
-  const waiting = { change: "limits", agent: limits.agent } as const;
+  const { agent, pending } = limits;
   const label = context.words("telegram.notice.cancelLimits");
-  const cancel = limits.pending === undefined ? undefined : cancelButton(waiting, label);
+  const cancel =
+    pending === undefined
+      ? undefined
+      : cancelButton(
+          { waiting: { change: "limits", agent, at: pending.effectiveAt }, underView: true },
+          label,
+        );
   const halving = halvableLimits
     .filter((limit) => isAboveZero(limits, limit))
     .map((limit) => [
       {
         text: context.words("cmd.limits.halve", { limit }),
-        data: commandCallbackData({ kind: "halve", limit }),
+        data: commandCallbackData({ kind: "halve", limit, agent }),
       },
     ]);
   return [...(cancel === undefined ? [] : [[cancel]]), ...halving];
@@ -149,21 +156,49 @@ function limitText(context: CommandContext, limits: LimitsView, limit: HalvableL
 }
 
 /**
- * A press of a `/limits` button: halves that limit of the only agent through `limit/set`, which
- * applies a stricter limit at once and announces it (decision 0111), then shows the limits again
- * with their buttons, so another press halves it again. A limit at zero stays as it is.
+ * Draws the `/limits` a press sits under again for its agent, as they read now, such as after its
+ * cancel: the looser limits it showed gone with their button. A refused read is said in the chat,
+ * and the pressed button goes.
  */
-export async function runHalve(context: PressContext, limit: HalvableLimit): Promise<void> {
-  const agent = await chooseAgent(context);
-  const before =
-    agent === undefined ? undefined : await callOrSay(context, "limit/get", { agent: agent.id });
+export async function redrawLimits(
+  context: PressContext,
+  agent: ProtocolId<"agent">,
+): Promise<void> {
+  const view = await callOrSay(context, "limit/get", { agent });
+  await (view === undefined
+    ? context.dropPressedRow()
+    : context.editLines(
+        limitsReply(context, view, await agentNameOf(context, view)),
+        buttonsOf(context, view),
+      ));
+}
+
+// The agent a halving acts on: the one its reply named, else, for a button sent before replies
+// named one, the agent the chat talks to.
+async function halvedAgent(
+  context: PressContext,
+  press: HalvePress,
+): Promise<ProtocolId<"agent"> | undefined> {
+  return press.agent ?? (await chooseAgent(context))?.id;
+}
+
+/**
+ * A press of a `/limits` button: halves that limit of the agent its reply names through
+ * `limit/set`, which applies a stricter limit at once and announces it (decision 0111), then shows
+ * the limits again with their buttons, so another press halves it again. A limit at zero stays as
+ * it is.
+ */
+export async function runHalve(context: PressContext, press: HalvePress): Promise<void> {
+  const { limit } = press;
+  const agent = await halvedAgent(context, press);
+  const before = agent === undefined ? undefined : await callOrSay(context, "limit/get", { agent });
   if (agent === undefined || before === undefined || !isAboveZero(before, limit)) {
     const lowest = before === undefined ? undefined : limitText(context, before, limit);
     await context.answer(lowest && context.words("cmd.limits.lowest", lowest));
     return;
   }
   const changes = halves[limit](before);
-  const after = await callOrSay(context, "limit/set", { agent: agent.id, changes });
+  const after = await callOrSay(context, "limit/set", { agent, changes });
   if (after === undefined) {
     await context.answer();
     return;

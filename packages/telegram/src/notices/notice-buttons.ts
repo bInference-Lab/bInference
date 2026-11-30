@@ -26,13 +26,14 @@ function goFor(notice: Notice, command: PressableCommand): GoPress {
   return agent === undefined ? { command } : { command, agent };
 }
 
-// A looser limit or send level that waits, named by its notice's agent: a change made now has
-// nothing to cancel.
+// A looser limit or send level that waits, named by its notice's agent and the moment it takes
+// effect, so a press never cancels a later change: a change made now has nothing to cancel.
 function cancelWaiting(change: "limits" | "sendLevel", label: string): ButtonOf {
   return (words, notice) => {
     const agent = agentOf(notice);
-    return notice.values["pending"] === "yes" && agent !== undefined
-      ? cancelButton({ change, agent }, words(label))
+    const at = notice.times?.["when"];
+    return notice.values["pending"] === "yes" && agent !== undefined && at !== undefined
+      ? cancelButton({ waiting: { change, agent, at }, underView: false }, words(label))
       : undefined;
   };
 }
@@ -43,7 +44,10 @@ function cancelRescue(words: Words, notice: Notice): NoticeButton | undefined {
   const address = notice.values["address"];
   return address === undefined
     ? undefined
-    : cancelButton({ change: "rescue", address }, words("telegram.notice.cancelChange"));
+    : cancelButton(
+        { waiting: { change: "rescue", address }, underView: false },
+        words("telegram.notice.cancelChange"),
+      );
 }
 
 function review(words: Words, notice: Notice): NoticeButton {

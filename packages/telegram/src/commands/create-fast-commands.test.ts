@@ -550,7 +550,7 @@ describe("the fast commands' replies", () => {
         "These looser limits apply at Oct 11, 2026, 09:30:00. Not you? Tap Cancel looser limits below, or run binference limit cancel on the machine.",
         "Per-trade cap: $500.00",
         "",
-        "Each button halves its limit at once; a second tap halves it again. Nothing here loosens a limit.",
+        "Each Halve button halves its limit at once; a second tap halves it again. Nothing here loosens a limit.",
       ].join("\n"),
     ]);
     expect(bot.marks(0)).toStrictEqual([
@@ -558,8 +558,8 @@ describe("the fast commands' replies", () => {
       ["code", "binference limit cancel"],
     ]);
     expect(bot.botApi.messages()[0]?.buttons).toStrictEqual([
-      [{ text: "Cancel looser limits", data: `bnf1:p:l:${agent}`, style: "danger" }],
-      [{ text: "Halve the per-trade cap", data: "bnf1:t:h:perTradeUsdMicros" }],
+      [{ text: "Cancel looser limits", data: `bnf1:p:L:${agent}:mv3mgvk0`, style: "danger" }],
+      [{ text: "Halve the per-trade cap", data: `bnf1:t:h:p:${agent}` }],
     ]);
   });
 

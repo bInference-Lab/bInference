@@ -2,7 +2,7 @@ import { type AccountRef, accountRefParts } from "@binference/chain";
 import type { ResultOf } from "@binference/protocol";
 import type { ButtonRows } from "../ingress/bot-calls.js";
 import { agentNames } from "./agent-names.js";
-import { callOrSay, type CommandContext } from "./command-context.js";
+import { callOrSay, type CommandContext, type PressContext } from "./command-context.js";
 import type { PressableCommand } from "./notice-callback.js";
 import { cancelButton, goRows, type PressButton } from "./press-buttons.js";
 import { blankLine, type ReplyLine } from "./reply-lines.js";
@@ -63,7 +63,10 @@ function rescueCancel(context: CommandContext, safety: SafetyStatus): PressButto
   const label = context.words("telegram.notice.cancelChange");
   return pending === undefined
     ? undefined
-    : cancelButton({ change: "rescue", address: address(pending) }, label);
+    : cancelButton(
+        { waiting: { change: "rescue", address: address(pending) }, underView: true },
+        label,
+      );
 }
 
 // A rescue address that waits, with where its cancel is: the button under the status when it has
@@ -112,19 +115,18 @@ function healthLine(context: CommandContext, health: EngineStatus["health"]): Re
     : context.line("cmd.status.unhealthy", { fail, warn });
 }
 
-/**
- * `/status`: the engine's state and release in bold, a locked engine said so (decision 0104), the
- * breaker's hold (decision 0441) and the install's freeze, the rescue under way, the rescue
- * address with a change that waits, each agent by its name with its mode and freeze, and whether
- * a community plugin keeps its auto mode asking (decision 0350), then how many health signals
- * fail, each part apart. Under it, a red button cancels a rescue address that waits, and two
- * rows open the views it leads to (decision 0475).
- */
-export async function runStatus(context: CommandContext): Promise<void> {
+/** What `/status` shows: its lines, and its buttons under them. */
+interface StatusReply {
+  readonly lines: readonly ReplyLine[];
+  readonly buttons: ButtonRows;
+}
+
+// The status as the engine and the safety state read now; `undefined` once a refused read was said.
+async function statusReply(context: CommandContext): Promise<StatusReply | undefined> {
   const status = await callOrSay(context, "engine/status", {});
   const safety = status === undefined ? undefined : await callOrSay(context, "safety/status", {});
   if (status === undefined || safety === undefined) {
-    return;
+    return undefined;
   }
   const names = await agentNames(context);
   const cancel = rescueCancel(context, safety);
@@ -142,5 +144,32 @@ export async function runStatus(context: CommandContext): Promise<void> {
     ...(cancel === undefined ? [] : [[cancel]]),
     ...goRows(context.words, statusViews),
   ];
-  await context.sayLines(lines, { buttons });
+  return { lines, buttons };
+}
+
+/**
+ * `/status`: the engine's state and release in bold, a locked engine said so (decision 0104), the
+ * breaker's hold (decision 0441) and the install's freeze, the rescue under way, the rescue
+ * address with a change that waits, each agent by its name with its mode and freeze, and whether
+ * a community plugin keeps its auto mode asking (decision 0350), then how many health signals
+ * fail, each part apart. Under it, a red button cancels a rescue address that waits, and two
+ * rows open the views it leads to (decision 0475).
+ */
+export async function runStatus(context: CommandContext): Promise<void> {
+  const reply = await statusReply(context);
+  if (reply !== undefined) {
+    await context.sayLines(reply.lines, { buttons: reply.buttons });
+  }
+}
+
+/**
+ * Draws the `/status` a press sits under again, as it reads now, such as after its cancel: the
+ * rescue address change it showed gone with its button. A refused read is said in the chat, and
+ * the pressed button goes.
+ */
+export async function redrawStatus(context: PressContext): Promise<void> {
+  const reply = await statusReply(context);
+  await (reply === undefined
+    ? context.dropPressedRow()
+    : context.editLines(reply.lines, reply.buttons));
 }
