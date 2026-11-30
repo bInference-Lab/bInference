@@ -372,7 +372,7 @@ description: "binference 的每个命令及其参数和选项。"
 - `--website <url>`: 代币网站。
 - `--x <url>`: 代币的 X 地址。
 - `--telegram <url>`: 代币的 Telegram 地址。
-- `--set <name=value>`: 发射台的设置，格式为 name=value（名称=值），例如 taxBps=300；每个设置写一次。
+- `--set <name=value>`: 发射台的设置，格式为 name=value（名称=值），例如 buyTaxBps=300；每个设置写一次。
 - `--agent <id>`: Agent 的 ID；不填时使用唯一的 Agent。
 - `--wallet <id>`: 钱包的 ID；不填时使用 Agent 的默认钱包。
 

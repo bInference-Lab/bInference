@@ -1,5 +1,5 @@
 import { boughtLaunch, registryContracts as brewRegistry } from "@binference/brew/testing";
-import { assetRefSchema, chainRefSchema } from "@binference/chain";
+import { assetRefSchema, chainRefSchema, type Venue } from "@binference/chain";
 import {
   BinferenceError,
   bpsSchema,
@@ -14,6 +14,7 @@ import {
   createSeededRandom,
 } from "@binference/core/testing";
 import { createLaunchHost, createVenueHost, type LaunchHost } from "@binference/engine";
+import { messages } from "@binference/i18n";
 import {
   answer,
   bnb,
@@ -110,7 +111,30 @@ async function read(venues: VenuesConfig) {
   };
 }
 
+// The name of the setting each --set example of the terminal's launch messages gives.
+function setExamples(): readonly (string | undefined)[] {
+  return (["en", "zh"] as const).flatMap((locale) =>
+    ["cli.option.launchSet", "cli.launch.badSet"].map(
+      (key) => /(\w+)=\d+/u.exec(messages[locale][key] ?? "")?.[1],
+    ),
+  );
+}
+
+// Every setting the venues' launchpads take, by name.
+function launchSettingNames(venues: readonly Venue[]): readonly string[] {
+  return venues.flatMap(
+    (venue) => venue.launcher?.launchOptions.map((option) => option.name) ?? [],
+  );
+}
+
 describe("the self-hosted venues", () => {
+  it("take the setting the terminal's --set examples name, in both languages", async () => {
+    const { venues } = await read(venuesWith());
+
+    expect(setExamples()).toStrictEqual(["buyTaxBps", "buyTaxBps", "buyTaxBps", "buyTaxBps"]);
+    expect(launchSettingNames(venues)).toContain("buyTaxBps");
+  });
+
   it("read Flap's curves on each chain through that chain's one RPC failover", async () => {
     const http = createScriptedHttp([]);
     const clock = createManualClock();

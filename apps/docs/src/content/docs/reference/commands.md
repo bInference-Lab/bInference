@@ -372,7 +372,7 @@ Options:
 - `--website <url>`: The token's website.
 - `--x <url>`: The token's X address.
 - `--telegram <url>`: The token's Telegram address.
-- `--set <name=value>`: A launchpad setting as name=value, such as taxBps=300; repeat it for each setting.
+- `--set <name=value>`: A launchpad setting as name=value, such as buyTaxBps=300; repeat it for each setting.
 - `--agent <id>`: The agent's id; the only agent when left out.
 - `--wallet <id>`: The wallet's id; the agent's default wallet when left out.
 
